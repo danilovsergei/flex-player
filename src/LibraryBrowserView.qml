@@ -83,6 +83,16 @@ ColumnLayout {
     }
 
     Connections {
+        target: mainWindow
+        function onGlobalRefreshTriggered() {
+            if (mainWindow.currentTab === 1) {
+                console.warn("LibraryBrowserView: Responding to global refresh via F5");
+                applyFilters();
+            }
+        }
+    }
+
+    Connections {
         target: appCtrl
         function onCurrentLibraryIdChanged() {
             if (root.visible) {
