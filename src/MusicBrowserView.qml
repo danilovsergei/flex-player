@@ -176,6 +176,24 @@ Item {
                                 root.getPlayerView().deletePlexPlaylist(plContextMenu.playlistId);
                             }
                         }
+                        MenuItem {
+                            objectName: "plContextMenuDetails"
+                            text: "Details"
+                            contentItem: Text {
+                                text: parent.text
+                                color: "#E5A00D"
+                                font.pixelSize: 16
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            onTriggered: {
+                                var url = root.appCtrl && root.appCtrl.currentServerUrl !== "" ? root.appCtrl.currentServerUrl : (root.appCtrl ? root.appCtrl.connectionManager.activeUrl : "");
+                                var token = root.appCtrl && root.appCtrl.currentServerToken ? root.appCtrl.currentServerToken : "dummy";
+                                if (typeof mainWindow !== "undefined") {
+                                    mainWindow.openPlaylist(plContextMenu.playlistId, url, token);
+                                }
+                            }
+                        }
                     }
 
     property var appCtrl: typeof mainWindow !== "undefined" ? mainWindow.controller : null

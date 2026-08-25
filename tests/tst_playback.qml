@@ -5587,4 +5587,74 @@ TestCase {
         // Clean up
         mainWindow.appSettings.enabledLibraries = "{}";
     }
+
+    function test_124_playlist_details_context_menu() {
+        console.warn("Starting test_124_playlist_details_context_menu");
+        
+        var fakeEnabled = { "server1_2": { "id": "2", "type": "artist", "title": "Music", "serverName": "Server 1", "serverUrl": "https://127.0.0.1:32400" } };
+        mainWindow.appSettings.enabledLibraries = JSON.stringify(fakeEnabled);
+        mainWindow.appSettings.serverList = JSON.stringify([{name: "Server 1", enabled: true, connections: [{address: "127.0.0.1", port: 32400, local: true}]}]);
+        mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:32400", true);
+        mainWindow.startupLogic();
+        wait(500);
+
+        var sidebar = findChild(mainWindow, "sidebarView");
+        var libraryRepeater = findChild(sidebar, "sidebarLibraryRepeater");
+        tryVerify(function() { return libraryRepeater.count === 1; }, 5000);
+        var musicBtn = libraryRepeater.itemAt(0);
+
+        mainWindow.width = 1280;
+        mainWindow.height = 720;
+        wait(200);
+
+        tryVerify(function() { 
+            mouseClick(musicBtn, musicBtn.width/2, musicBtn.height/2);
+            wait(200);
+            return mainWindow.currentTab === 7; 
+        }, 5000, "Should open MusicBrowserView after sidebar click");
+        
+        var musicView = findChild(mainWindow, "musicBrowserView");
+        verify(musicView !== null, "MusicBrowserView was null");
+        
+        // Ensure Playlists mode
+        musicView.leftViewMode = 1;
+        musicView.loadPlexPlaylists();
+        wait(1000);
+        
+        var plexPlaylistsView = findChild(musicView, "plexPlaylistsListView");
+        plexPlaylistsView.forceLayout();
+        
+        var playlistQueueView = findChild(musicView, "playlistQueueView");
+        var plexPlaylistsModel = playlistQueueView.plexPlaylistsModel;
+        
+        tryVerify(function() { return plexPlaylistsModel.count > 0; }, 5000, "Playlists should load");
+        
+        var pItem = plexPlaylistsView.itemAtIndex(0);
+        verify(pItem !== null, "Playlist item 0 should render");
+        
+        // Right click playlist node
+        mouseClick(pItem, pItem.width / 2, pItem.height / 2, Qt.RightButton);
+        wait(500);
+        
+        var plContextMenu = findChild(musicView, "plContextMenu");
+        verify(plContextMenu !== null, "plContextMenu should exist on right click");
+        
+        var detailsBtn = findChild(plContextMenu, "plContextMenuDetails");
+        verify(detailsBtn !== null, "plContextMenuDetails should exist");
+        detailsBtn.triggered();
+        
+        tryVerify(function() { return mainWindow.currentTab === 10; }, 5000, "Should open playlist details view");
+        var pdv = findChild(mainWindow, "playlistDetailsView");
+        verify(pdv !== null, "playlistDetailsView should exist");
+        
+        tryVerify(function() { 
+            return pdv.detailsData !== null && pdv.detailsData.ratingKey === "p1"; 
+        }, 5000, "Playlist Details should load the clicked playlist");
+        
+        var pdvQueue = findChild(pdv, "playlistQueueView");
+        tryVerify(function() { return pdvQueue && pdvQueue.playlistModel && pdvQueue.playlistModel.count > 0; }, 5000, "Playlist Details tracks should load and be non empty");
+        
+        // Clean up
+        mainWindow.appSettings.enabledLibraries = "{}";
+    }
 }

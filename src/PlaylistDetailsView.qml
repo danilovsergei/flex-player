@@ -189,6 +189,7 @@ Item {
 
         PlaylistQueueView {
             id: playlistQueue
+            objectName: "playlistQueueView"
             Layout.fillWidth: true
             Layout.fillHeight: true
             isAlbumMode: true
