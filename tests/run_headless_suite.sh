@@ -5,6 +5,17 @@ IMAGE_NAME="flex-player-test"
 LOCAL_TEST_EXE="./build/flex_player_test"
 PARALLEL_JOBS=4
 
+# Concurrency Lock
+LOCKFILE="/tmp/flex_player_test_suite.lock"
+exec 9> "$LOCKFILE"
+if ! flock -n 9; then
+    echo "Error: Another instance of run_headless_suite.sh is already running."
+    echo "Please wait for it to finish or kill the previous instance."
+    # Optionally kill old containers if they are stuck
+    # docker ps -q --filter ancestor=$IMAGE_NAME | xargs -r docker stop
+    exit 1
+fi
+
 # Parse arguments
 while [[ "$#" -gt 0 ]]; do
     case $1 in
@@ -41,6 +52,10 @@ echo "--- Starting Weston Headless CI Suite ($TOTAL_TESTS tests) ---"
 echo "Parallelism: $PARALLEL_JOBS jobs"
 
 # 4. Execution Loop
+
+# 3.5 Cleanup any old test containers
+echo "Cleaning up any lingering docker containers..."
+docker ps -q --filter ancestor=$IMAGE_NAME | xargs -r docker rm -f
 CURRENT_JOBS=0
 
 for FUNC in $FUNCS; do
