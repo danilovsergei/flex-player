@@ -76,6 +76,20 @@ Item {
                                 root.getPlayerView().openSaveQueueDialogForItems(trackContextMenu.trackId);
                             }
                         }
+                        MenuItem {
+                            objectName: "trackDetailsContextMenuBtn"
+                            text: "Details"
+                            contentItem: Text {
+                                text: parent.text
+                                color: "#E5A00D"
+                                font.pixelSize: 16
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            onTriggered: {
+                                root.getPlayerView().openTrackDetails(trackContextMenu.trackId, trackContextMenu.x, trackContextMenu.y);
+                            }
+                        }
                     }
 
                     Menu {

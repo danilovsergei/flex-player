@@ -947,67 +947,7 @@ Item {
                             }
                             background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
                             onTriggered: {
-                                var rk = playlistItemContextMenu.trackRatingKey;
-                                detailsDialog.trackPath = "Loading...";
-                                detailsDialog.trackSize = "Loading...";
-                                detailsDialog.trackBitrate = "Loading...";
-                                detailsDialog.open();
-                                
-                                if (rk !== "") {
-                                    var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
-                                    var token = appCtrl.currentServerToken;
-                                    var req = new XMLHttpRequest();
-                                    
-                                    var endpoint = rk.indexOf("/library/metadata/") === 0 ? rk : ("/library/metadata/" + rk);
-                                    req.open("GET", url + endpoint);
-                                    req.setRequestHeader("X-Plex-Token", token);
-                                    req.setRequestHeader("Accept", "application/json");
-                                    req.onreadystatechange = function() {
-                                        if (req.readyState === XMLHttpRequest.DONE) {
-                                            if (req.status === 200) {
-                                                try {
-                                                    var json = JSON.parse(req.responseText);
-                                                    if (json.MediaContainer && json.MediaContainer.Metadata && json.MediaContainer.Metadata.length > 0) {
-                                                        var meta = json.MediaContainer.Metadata[0];
-                                                        var physicalPath = "Unknown";
-                                                        var sizeBytes = 0;
-                                                        var bitrate = 0;
-                                                        if (meta.Media && meta.Media.length > 0) {
-                                                            bitrate = meta.Media[0].bitrate || 0;
-                                                            if (meta.Media[0].Part && meta.Media[0].Part.length > 0) {
-                                                                var part = meta.Media[0].Part[0];
-                                                                physicalPath = part.file || "Unknown";
-                                                                sizeBytes = part.size || 0;
-                                                            }
-                                                        }
-                                                        var sMB = sizeBytes > 0 ? (sizeBytes / (1024 * 1024)).toFixed(2) + " MB" : "Unknown";
-                                                        
-                                                        detailsDialog.trackPath = physicalPath;
-                                                        detailsDialog.trackSize = sMB;
-                                                        detailsDialog.trackBitrate = bitrate > 0 ? bitrate + " kbps" : "Unknown";
-                                                    } else {
-                                                        detailsDialog.trackPath = "Failed to parse details.";
-                                                        detailsDialog.trackSize = "Failed";
-                                                        detailsDialog.trackBitrate = "Failed";
-                                                    }
-                                                } catch (e) {
-                                                    detailsDialog.trackPath = "Failed to parse details response.";
-                                                    detailsDialog.trackSize = "Error";
-                                                    detailsDialog.trackBitrate = "Error";
-                                                }
-                                            } else {
-                                                detailsDialog.trackPath = "Failed to fetch details (HTTP " + req.status + ").";
-                                                detailsDialog.trackSize = "Error";
-                                                detailsDialog.trackBitrate = "Error";
-                                            }
-                                        }
-                                    }
-                                    req.send();
-                                } else {
-                                    detailsDialog.trackPath = "No rating key available.";
-                                    detailsDialog.trackSize = "Unknown";
-                                    detailsDialog.trackBitrate = "Unknown";
-                                }
+                                root.openTrackDetails(playlistItemContextMenu.trackRatingKey, playlistItemContextMenu.clickX, playlistItemContextMenu.clickY);
                             }
                         }
                         MenuItem {
@@ -1058,19 +998,662 @@ Item {
                         }
                     }
                     
+
+                }
+            }
+        }
+        
+        DropArea {
+            id: playlistDropArea
+            objectName: "playlistDropArea"
+            anchors.fill: parent
+            enabled: !root.isAlbumMode
+            keys: ["text/plain"]
+            onEntered: function(drag) {
+                                    drag.accept(Qt.CopyAction);
+            }
+            onExited: {
+                playlistView.hoveredDropIndex = -1;
+            }
+            onPositionChanged: function(drag) {
+                var pt = playlistDropArea.mapToItem(playlistView.contentItem, drag.x, drag.y);
+                var idx = playlistView.indexAt(pt.x, pt.y);
+                if (idx !== -1) {
+                    playlistView.hoveredDropIndex = idx;
+                } else {
+                    playlistView.hoveredDropIndex = -1;
+                }
+            }
+            onDropped: function(drop) {
+                playlistView.hoveredDropIndex = -1;
+                                    if (drop.source && drop.source.dragData) {
+                    var data = drop.source.dragData;
+                    var pt = playlistDropArea.mapToItem(playlistView.contentItem, drop.x, drop.y);
+                    var insertIndex = playlistView.indexAt(pt.x, pt.y);
+                    if (insertIndex === -1) {
+                        insertIndex = playlistModel.count;
+                    }
+                    if (data.isFolder) {
+                        root.recursivelyAddFolder(data.parentId, insertIndex);
+                    } else if (data.isPlexPlaylist) {
+                        root.addPlexPlaylist(data.ratingKey, insertIndex);
+                    } else {
+                        playlistModel.insert(insertIndex, {"title": data.title, "album": data.album !== undefined ? data.album : "", "artist": data.artist !== undefined ? data.artist : "", "mediaUrl": data.mediaUrl, "duration": data.duration, "isSelected": false, "ratingKey": data.ratingKey || ""});
+                    }
+                    drop.accept();
+                }
+            }
+        }
+    }
+
+    function addPlexPlaylist(playlistId, insertIndex) {
+        console.warn("addPlexPlaylist called with playlistId: " + playlistId);
+        var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
+        var token = appCtrl.currentServerToken || "dummy";
+        if (!url) return;
+        
+        var state = { currentIndex: insertIndex !== undefined ? insertIndex : playlistModel.count };
+        var req = new XMLHttpRequest();
+        var arr = root.activeRequests; arr.push(req); root.activeRequests = arr;
+        var endpoint = "/playlists/" + playlistId + "/items";
+        console.warn("addPlexPlaylist fetching: " + url + endpoint);
+        req.open("GET", url + endpoint);
+        req.setRequestHeader("X-Plex-Token", token);
+        req.setRequestHeader("Accept", "application/json");
+        req.onreadystatechange = function() {
+            if (req.readyState === XMLHttpRequest.DONE && req.status === 200) {
+                console.warn("addPlexPlaylist DONE status 200");
+                try {
+                    var json = JSON.parse(req.responseText);
+                    var items = (json.MediaContainer && json.MediaContainer.Metadata) ? json.MediaContainer.Metadata : [];
+                    console.warn("Found " + items.length + " items in playlist");
+                    for (var i = 0; i < items.length; i++) {
+                        var item = items[i];
+                        if (item.type === "track") {
+                            var trackUrl = "";
+                            if (item.Media && item.Media.length > 0 && item.Media[0].Part && item.Media[0].Part.length > 0) {
+                                var partKey = item.Media[0].Part[0].key || item.Media[0].Part[0].file;
+                                trackUrl = url + partKey + "?X-Plex-Token=" + token;
+                            }
+                            var parsedAlbum2 = item.parentTitle || "";
+                            var parsedArtist2 = item.grandparentTitle || item.originalTitle || "";
+                            var parsedTitle2 = item.title || "";
+                            
+                            var trackData = {"title": parsedTitle2, "album": parsedAlbum2, "artist": parsedArtist2, "mediaUrl": trackUrl, "duration": item.duration || 0, "isSelected": false, "ratingKey": item.ratingKey || item.key || ""};
+                            if (state.currentIndex >= playlistModel.count) {
+                                playlistModel.append(trackData);
+                            } else {
+                                playlistModel.insert(state.currentIndex, trackData);
+                            }
+                            state.currentIndex++;
+                        }
+                    }
+                } catch (e) {
+                    console.error("Error parsing playlist items", e);
+                }
+                var arr2 = root.activeRequests;
+                var idx = arr2.indexOf(req);
+                if (idx !== -1) { arr2.splice(idx, 1); root.activeRequests = arr2; }
+            }
+        };
+        req.send();
+    }
+
+    function recursivelyAddFolder(folderId, insertIndex) {
+        var libId = appCtrl.currentLibraryId;
+        var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
+        var token = appCtrl.currentServerToken;
+        
+        var state = { currentIndex: insertIndex !== undefined ? insertIndex : playlistModel.count };
+        
+        function fetchDir(pId) {
+            var endpoint = "/library/sections/" + libId + "/folder";
+            if (pId !== "") endpoint += "?parent=" + pId;
+            var req = new XMLHttpRequest();
+            var arr = root.activeRequests; arr.push(req); root.activeRequests = arr;
+            console.warn("fetchDir fetching: " + endpoint);
+            req.open("GET", url + endpoint);
+            req.setRequestHeader("X-Plex-Token", token);
+            req.setRequestHeader("Accept", "application/json");
+            req.onreadystatechange = function() {
+                if (req.readyState === XMLHttpRequest.DONE && req.status === 200) {
+                    var json = JSON.parse(req.responseText);
+                    var items = [];
+                    if (json.MediaContainer && json.MediaContainer.Metadata) items = json.MediaContainer.Metadata;
+                    else if (json.MediaContainer && json.MediaContainer.Directory) items = json.MediaContainer.Directory;
+                    
+                    for (var i = 0; i < items.length; i++) {
+                        var item = items[i];
+                        var isDir = (item.type === undefined || item.type === "folder" || item.type === "artist" || item.type === "album");
+                        if (isDir) {
+                            var itemKey = item.ratingKey || item.key || "";
+                            var childPId = "";
+                            if (itemKey) {
+                                var pMatch = itemKey.match(/parent=(\d+)/);
+                                childPId = pMatch ? pMatch[1] : itemKey;
+                            }
+                            if (childPId !== "") fetchDir(childPId);
+                        } else if (item.type === "track") {
+                            var trackUrl = "";
+                            if (item.Media && item.Media.length > 0 && item.Media[0].Part && item.Media[0].Part.length > 0) {
+                                var partKey = item.Media[0].Part[0].key || item.Media[0].Part[0].file;
+                                trackUrl = url + partKey + "?X-Plex-Token=" + token;
+                            }
+                            var parsedAlbum2 = item.parentTitle || "";
+                            var parsedArtist2 = item.grandparentTitle || item.originalTitle || "";
+                            var parsedTitle2 = item.title || "";
+                            
+                            if (!parsedTitle2 || !parsedAlbum2 || !parsedArtist2) {
+                                if (item.Media && item.Media.length > 0 && item.Media[0].Part && item.Media[0].Part.length > 0) {
+                                    var filePath2 = item.Media[0].Part[0].file || "";
+                                    if (filePath2 !== "") {
+                                        var parts2 = filePath2.split("/");
+                                        if (!parsedTitle2) {
+                                            var fileName2 = parts2[parts2.length - 1];
+                                            parsedTitle2 = fileName2.replace(/\.[^/.]+$/, "");
+                                        }
+                                        if (parts2.length >= 3) {
+                                            if (!parsedAlbum2) {
+                                                parsedAlbum2 = parts2[parts2.length - 2].replace(/^\d{4}\s*-\s*/, "").replace(/^\d{4}\s+/, "").replace(/!$/, "").trim();
+                                            }
+                                            if (!parsedArtist2) {
+                                                var aStr2 = parts2[parts2.length - 3].trim();
+                                                if (aStr2 === aStr2.toUpperCase() && aStr2.length > 1) {
+                                                    aStr2 = aStr2.charAt(0) + aStr2.slice(1).toLowerCase();
+                                                }
+                                                parsedArtist2 = aStr2;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            
+                            var trackData = {"title": parsedTitle2, "album": parsedAlbum2, "artist": parsedArtist2, "mediaUrl": trackUrl, "duration": item.duration || 0, "isSelected": false, "ratingKey": item.ratingKey || item.key || ""};
+                            if (state.currentIndex >= playlistModel.count) {
+                                playlistModel.append(trackData);
+                            } else {
+                                playlistModel.insert(state.currentIndex, trackData);
+                            }
+                            state.currentIndex++;
+                        }
+                    }
+                }
+                var arr2 = root.activeRequests;
+                var idx = arr2.indexOf(req);
+                if (idx !== -1) { arr2.splice(idx, 1); root.activeRequests = arr2; }
+            }
+            req.send();
+        }
+        
+        fetchDir(folderId);
+    }
+
+    function getQueueRatingKeys() {
+        var keys = [];
+        for (var i = 0; i < playlistModel.count; i++) {
+            var rk = playlistModel.get(i).ratingKey;
+            if (rk) keys.push(rk);
+        }
+        return keys.join(",");
+    }
+
+    function getSelectedOrCurrentRatingKeys() {
+        var keys = [];
+        var hasSelection = false;
+        for (var i = 0; i < playlistModel.count; i++) {
+            var m = playlistModel.get(i);
+            if (m && m.isSelected && m.ratingKey) {
+                hasSelection = true;
+                keys.push(m.ratingKey);
+            }
+        }
+        if (!hasSelection && playlistView.currentIndex >= 0 && playlistView.currentIndex < playlistModel.count) {
+            var cm = playlistModel.get(playlistView.currentIndex);
+            if (cm && cm.ratingKey) keys.push(cm.ratingKey);
+        }
+        return keys.join(",");
+    }
+
+    function saveQueueAsNewPlaylist(title, keysStr) {
+        var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
+        var token = appCtrl.currentServerToken || "dummy";
+        if (!url) return;
+        if (!keysStr) keysStr = getQueueRatingKeys();
+        if (!keysStr) return;
+        
+        var req = new XMLHttpRequest();
+        req.open("GET", url + "/");
+        req.setRequestHeader("X-Plex-Token", token);
+        req.setRequestHeader("Accept", "application/json");
+        req.onreadystatechange = function() {
+            if (req.readyState === XMLHttpRequest.DONE && req.status === 200) {
+                var json = JSON.parse(req.responseText);
+                var machineId = json.MediaContainer.machineIdentifier;
+                
+                var postReq = new XMLHttpRequest();
+                var uri = "server://" + machineId + "/com.plexapp.plugins.library/library/metadata/" + keysStr;
+                postReq.open("POST", url + "/playlists?type=audio&smart=0&title=" + encodeURIComponent(title) + "&uri=" + encodeURIComponent(uri));
+                postReq.setRequestHeader("X-Plex-Token", token);
+                postReq.setRequestHeader("Accept", "application/json");
+                postReq.onreadystatechange = function() {
+                    if (postReq.readyState === XMLHttpRequest.DONE) {
+                        console.warn("Created playlist:", postReq.status);
+                        root.loadPlexPlaylists();
+                    }
+                };
+                postReq.send();
+            }
+        };
+        req.send();
+    }
+
+    function replacePlaylistWithQueue(playlistId, keysStr) {
+        var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
+        var token = appCtrl.currentServerToken || "dummy";
+        if (!url) return;
+        if (!keysStr) keysStr = getQueueRatingKeys();
+        if (!keysStr) return;
+        
+        var req = new XMLHttpRequest();
+        req.open("GET", url + "/");
+        req.setRequestHeader("X-Plex-Token", token);
+        req.setRequestHeader("Accept", "application/json");
+        req.onreadystatechange = function() {
+            if (req.readyState === XMLHttpRequest.DONE && req.status === 200) {
+                var json = JSON.parse(req.responseText);
+                var machineId = json.MediaContainer.machineIdentifier;
+                
+                var delReq = new XMLHttpRequest();
+                delReq.open("DELETE", url + "/playlists/" + playlistId + "/items");
+                delReq.setRequestHeader("X-Plex-Token", token);
+                delReq.setRequestHeader("Accept", "application/json");
+                delReq.onreadystatechange = function() {
+                    if (delReq.readyState === XMLHttpRequest.DONE) {
+                        var putReq = new XMLHttpRequest();
+                        var uri = "server://" + machineId + "/com.plexapp.plugins.library/library/metadata/" + keysStr;
+                        putReq.open("PUT", url + "/playlists/" + playlistId + "/items?uri=" + encodeURIComponent(uri));
+                        putReq.setRequestHeader("X-Plex-Token", token);
+                        putReq.setRequestHeader("Accept", "application/json");
+                        putReq.onreadystatechange = function() {
+                            if (putReq.readyState === XMLHttpRequest.DONE) {
+                                console.warn("Replaced playlist:", putReq.status);
+                                root.loadPlexPlaylists();
+                            }
+                        };
+                        putReq.send();
+                    }
+                };
+                delReq.send();
+            }
+        };
+        req.send();
+    }
+
+    function openSaveQueueDialogForItems(targetKeys) {
+        saveQueueDialog.targetKeys = targetKeys;
+        saveQueueDialog.isSelectionMode = true;
+        if (plexPlaylistsModel.count === 0) root.loadPlexPlaylists();
+        saveQueueDialog.open();
+    }
+
+    function openTrackDetails(rk, cx, cy) {
+        detailsDialog.trackPath = "Loading...";
+        detailsDialog.trackSize = "Loading...";
+        detailsDialog.trackBitrate = "Loading...";
+        detailsDialog.clickX = cx;
+        detailsDialog.clickY = cy;
+        detailsDialog.open();
+        
+        if (rk !== "") {
+            var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
+            var token = appCtrl.currentServerToken;
+            var req = new XMLHttpRequest();
+            
+            var endpoint = rk.indexOf("/library/metadata/") === 0 ? rk : ("/library/metadata/" + rk);
+            req.open("GET", url + endpoint);
+            req.setRequestHeader("X-Plex-Token", token);
+            req.setRequestHeader("Accept", "application/json");
+            req.onreadystatechange = function() {
+                if (req.readyState === XMLHttpRequest.DONE) {
+                    if (req.status === 200) {
+                        try {
+                            var json = JSON.parse(req.responseText);
+                            if (json.MediaContainer && json.MediaContainer.Metadata && json.MediaContainer.Metadata.length > 0) {
+                                var meta = json.MediaContainer.Metadata[0];
+                                var physicalPath = "Unknown";
+                                var sizeBytes = 0;
+                                var bitrate = 0;
+                                if (meta.Media && meta.Media.length > 0) {
+                                    bitrate = meta.Media[0].bitrate || 0;
+                                    if (meta.Media[0].Part && meta.Media[0].Part.length > 0) {
+                                        var part = meta.Media[0].Part[0];
+                                        physicalPath = part.file || "Unknown";
+                                        sizeBytes = part.size || 0;
+                                    }
+                                }
+                                var sMB = sizeBytes > 0 ? (sizeBytes / (1024 * 1024)).toFixed(2) + " MB" : "Unknown";
+                                
+                                detailsDialog.trackPath = physicalPath;
+                                detailsDialog.trackSize = sMB;
+                                detailsDialog.trackBitrate = bitrate > 0 ? bitrate + " kbps" : "Unknown";
+                            } else {
+                                detailsDialog.trackPath = "Failed to parse details.";
+                                detailsDialog.trackSize = "Failed";
+                                detailsDialog.trackBitrate = "Failed";
+                            }
+                        } catch (e) {
+                            detailsDialog.trackPath = "Failed to parse details response.";
+                            detailsDialog.trackSize = "Error";
+                            detailsDialog.trackBitrate = "Error";
+                        }
+                    } else {
+                        detailsDialog.trackPath = "Failed to fetch details (HTTP " + req.status + ").";
+                        detailsDialog.trackSize = "Error";
+                        detailsDialog.trackBitrate = "Error";
+                    }
+                }
+            }
+            req.send();
+        } else {
+            detailsDialog.trackPath = "No rating key available.";
+            detailsDialog.trackSize = "Unknown";
+            detailsDialog.trackBitrate = "Unknown";
+        }
+    }
+
+    function appendQueueToPlaylist(playlistId, keysStr) {
+        var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
+        var token = appCtrl.currentServerToken || "dummy";
+        if (!url) return;
+        if (!keysStr) keysStr = getQueueRatingKeys();
+        if (!keysStr) return;
+        
+        var req = new XMLHttpRequest();
+        req.open("GET", url + "/");
+        req.setRequestHeader("X-Plex-Token", token);
+        req.setRequestHeader("Accept", "application/json");
+        req.onreadystatechange = function() {
+            if (req.readyState === XMLHttpRequest.DONE && req.status === 200) {
+                var json = JSON.parse(req.responseText);
+                var machineId = json.MediaContainer.machineIdentifier;
+                
+                var putReq = new XMLHttpRequest();
+                var uri = "server://" + machineId + "/com.plexapp.plugins.library/library/metadata/" + keysStr;
+                putReq.open("PUT", url + "/playlists/" + playlistId + "/items?uri=" + encodeURIComponent(uri));
+                putReq.setRequestHeader("X-Plex-Token", token);
+                putReq.setRequestHeader("Accept", "application/json");
+                putReq.onreadystatechange = function() {
+                    if (putReq.readyState === XMLHttpRequest.DONE) {
+                        console.warn("Appended to playlist:", putReq.status);
+                        root.loadPlexPlaylists();
+                    }
+                };
+                putReq.send();
+            }
+        };
+        req.send();
+    }
+
+
+    function deletePlexPlaylist(playlistId) {
+        var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
+        var token = appCtrl.currentServerToken || "dummy";
+        if (!url) return;
+        
+        var req = new XMLHttpRequest();
+        req.open("DELETE", url + "/playlists/" + playlistId);
+        req.setRequestHeader("X-Plex-Token", token);
+        req.setRequestHeader("Accept", "application/json");
+        req.onreadystatechange = function() {
+            if (req.readyState === XMLHttpRequest.DONE) {
+                console.warn("Deleted playlist:", req.status);
+                root.loadPlexPlaylists();
+            }
+        };
+        req.send();
+    }
+
+    Popup {
+        id: saveQueueDialog
+        objectName: "saveQueueDialog"
+        property string selectedPlaylistId: ""
+        property string selectedPlaylistTitle: ""
+        property bool isSelectionMode: false
+        property string targetKeys: ""
+        
+        onOpened: {
+            playlistNameInput.text = "";
+            selectedPlaylistId = "";
+            selectedPlaylistTitle = "";
+            existingPlaylistsView.forceLayout();
+        }
+
+        anchors.centerIn: parent
+        width: 400
+        height: 550
+        modal: true
+        focus: true
+        padding: 0
+        background: Rectangle {
+            color: "#111"
+            border.color: "#444"
+            radius: 8
+        }
+        
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 20
+            spacing: 15
+            
+            Text {
+                text: saveQueueDialog.isSelectionMode ? "Append or Create playlist" : "Save Queue to Playlist"
+                color: "white"
+                font.pixelSize: 18
+                font.bold: true
+            }
+            
+            Rectangle {
+                Layout.fillWidth: true
+                height: 40
+                color: "#222"
+                radius: 4
+                border.color: "#444"
+                
+                TextInput {
+                    id: playlistNameInput
+                    objectName: "playlistNameInput"
+                    anchors.fill: parent
+                    anchors.margins: 10
+                    color: "white"
+                    verticalAlignment: TextInput.AlignVCenter
+                    font.pixelSize: 14
+                    clip: true
+                    
+                    onTextChanged: {
+                        if (text !== saveQueueDialog.selectedPlaylistTitle) {
+                            saveQueueDialog.selectedPlaylistId = "";
+                            saveQueueDialog.selectedPlaylistTitle = "";
+                        }
+                    }
+                    
+                    Text {
+                        text: "Search or enter playlist name..."
+                        color: "#888"
+                        font.pixelSize: 14
+                        visible: parent.text === ""
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                }
+            }
+            
+            ListView {
+                id: existingPlaylistsView
+                objectName: "existingPlaylistsView"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                model: plexPlaylistsModel
+                
+                ScrollBar.vertical: ScrollBar {
+                    active: hovered || existingPlaylistsView.moving
+                    policy: ScrollBar.AsNeeded
+                    background: Rectangle { color: "transparent" }
+                    contentItem: Rectangle {
+                        implicitWidth: 6
+                        radius: 3
+                        color: parent.active ? "#80ffffff" : "#40ffffff"
+                    }
+                }
+                
+                delegate: ItemDelegate {
+                    objectName: "plOpt_" + model.ratingKey
+                    property string searchText: playlistNameInput.text
+                    property string myTitle: model.title !== undefined ? model.title : ""
+                    property bool match: searchText === "" || (myTitle !== "" && myTitle.toLowerCase().indexOf(searchText.toLowerCase()) !== -1)
+                    width: ListView.view.width
+                    height: match ? 50 : 0
+                    visible: match
+                    text: myTitle !== "" ? myTitle : "Unnamed Playlist"
+                    
+                    contentItem: Text {
+                        text: parent.text
+                        color: "white"
+                        font.pixelSize: 14
+                        verticalAlignment: Text.AlignVCenter
+                        leftPadding: 10
+                        elide: Text.ElideRight
+                        font.bold: saveQueueDialog.selectedPlaylistId === model.ratingKey
+                    }
+                    
+                    background: Rectangle {
+                        color: saveQueueDialog.selectedPlaylistId === model.ratingKey ? "#444" : (parent.hovered ? "#333" : "transparent")
+                        radius: 4
+                    }
+                    
+                    onClicked: {
+                        saveQueueDialog.selectedPlaylistId = model.ratingKey;
+                        saveQueueDialog.selectedPlaylistTitle = model.title;
+                        playlistNameInput.text = model.title;
+                    }
+                }
+            }
+            
+            Item {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 40
+                visible: playlistNameInput.text !== "" || saveQueueDialog.selectedPlaylistId !== ""
+                
+                RowLayout {
+                    anchors.fill: parent
+                    spacing: 10
+                    
+                    // Create New Button
+                Rectangle {
+                    id: createPlaylistBtn
+                    objectName: "createPlaylistBtn"
+                    Layout.fillWidth: true
+                    height: 40
+                    visible: saveQueueDialog.selectedPlaylistId === "" && playlistNameInput.text !== ""
+                    radius: 4
+                    color: cpMouse.containsMouse ? Qt.lighter(typeof mainWindow !== "undefined" ? mainWindow.plexOrange : "#e5a00d", 1.1) : (typeof mainWindow !== "undefined" ? mainWindow.plexOrange : "#e5a00d")
+                    
+                    Text {
+                        text: "Save as New Playlist"
+                        color: "white"
+                        font.bold: true
+                        anchors.centerIn: parent
+                    }
+                    
+                    MouseArea {
+                        id: cpMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (playlistNameInput.text !== "") {
+                                root.saveQueueAsNewPlaylist(playlistNameInput.text, saveQueueDialog.targetKeys);
+                                saveQueueDialog.close();
+                            }
+                        }
+                    }
+                }
+                
+                // Replace Button
+                Rectangle {
+                    id: replacePlaylistBtn
+                    objectName: "replacePlaylistBtn"
+                    Layout.fillWidth: true
+                    height: 40
+                    visible: saveQueueDialog.selectedPlaylistId !== "" && !saveQueueDialog.isSelectionMode
+                    radius: 4
+                    color: repMouse.containsMouse ? Qt.lighter(typeof mainWindow !== "undefined" ? mainWindow.plexOrange : "#e5a00d", 1.1) : (typeof mainWindow !== "undefined" ? mainWindow.plexOrange : "#e5a00d")
+                    
+                    Text {
+                        text: "Update Playlist"
+                        color: "white"
+                        font.bold: true
+                        anchors.centerIn: parent
+                    }
+                    
+                    MouseArea {
+                        id: repMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            root.replacePlaylistWithQueue(saveQueueDialog.selectedPlaylistId, saveQueueDialog.targetKeys);
+                            saveQueueDialog.close();
+                        }
+                    }
+                }
+                
+                // Append Button
+                Rectangle {
+                    id: appendPlaylistBtn
+                    objectName: "appendPlaylistBtn"
+                    Layout.fillWidth: true
+                    height: 40
+                    visible: saveQueueDialog.selectedPlaylistId !== ""
+                    radius: 4
+                    color: appMouse.containsMouse ? "#555" : "#444"
+                    
+                    Text {
+                        text: "Append to Playlist"
+                        color: "white"
+                        font.bold: true
+                        anchors.centerIn: parent
+                    }
+                    
+                    MouseArea {
+                        id: appMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            root.appendQueueToPlaylist(saveQueueDialog.selectedPlaylistId, saveQueueDialog.targetKeys);
+                            saveQueueDialog.close();
+                        }
+                    }
+                }
+            }
+            }
+        }
+    }
                     Dialog {
                         id: detailsDialog
                         objectName: "detailsDialog"
                         property string trackPath: ""
                         property string trackSize: ""
                         property string trackBitrate: ""
+                        property real clickX: 0
+                        property real clickY: 0
                         
                         width: 600
                         height: 400
                         
                         parent: Overlay.overlay
-                        x: Math.min(Math.max(0, playlistItemContextMenu.clickX), parent ? parent.width - width : 0)
-                        y: Math.min(Math.max(0, playlistItemContextMenu.clickY), parent ? parent.height - height : 0)
+                        x: Math.min(Math.max(0, detailsDialog.clickX), parent ? parent.width - width : 0)
+                        y: Math.min(Math.max(0, detailsDialog.clickY), parent ? parent.height - height : 0)
                         modal: true
                         dim: true
                         
@@ -1376,579 +1959,4 @@ Item {
                             }
                         }
                     }
-                }
-            }
-        }
-        
-        DropArea {
-            id: playlistDropArea
-            objectName: "playlistDropArea"
-            anchors.fill: parent
-            enabled: !root.isAlbumMode
-            keys: ["text/plain"]
-            onEntered: function(drag) {
-                                    drag.accept(Qt.CopyAction);
-            }
-            onExited: {
-                playlistView.hoveredDropIndex = -1;
-            }
-            onPositionChanged: function(drag) {
-                var pt = playlistDropArea.mapToItem(playlistView.contentItem, drag.x, drag.y);
-                var idx = playlistView.indexAt(pt.x, pt.y);
-                if (idx !== -1) {
-                    playlistView.hoveredDropIndex = idx;
-                } else {
-                    playlistView.hoveredDropIndex = -1;
-                }
-            }
-            onDropped: function(drop) {
-                playlistView.hoveredDropIndex = -1;
-                                    if (drop.source && drop.source.dragData) {
-                    var data = drop.source.dragData;
-                    var pt = playlistDropArea.mapToItem(playlistView.contentItem, drop.x, drop.y);
-                    var insertIndex = playlistView.indexAt(pt.x, pt.y);
-                    if (insertIndex === -1) {
-                        insertIndex = playlistModel.count;
-                    }
-                    if (data.isFolder) {
-                        root.recursivelyAddFolder(data.parentId, insertIndex);
-                    } else if (data.isPlexPlaylist) {
-                        root.addPlexPlaylist(data.ratingKey, insertIndex);
-                    } else {
-                        playlistModel.insert(insertIndex, {"title": data.title, "album": data.album !== undefined ? data.album : "", "artist": data.artist !== undefined ? data.artist : "", "mediaUrl": data.mediaUrl, "duration": data.duration, "isSelected": false, "ratingKey": data.ratingKey || ""});
-                    }
-                    drop.accept();
-                }
-            }
-        }
-    }
-
-    function addPlexPlaylist(playlistId, insertIndex) {
-        console.warn("addPlexPlaylist called with playlistId: " + playlistId);
-        var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
-        var token = appCtrl.currentServerToken || "dummy";
-        if (!url) return;
-        
-        var state = { currentIndex: insertIndex !== undefined ? insertIndex : playlistModel.count };
-        var req = new XMLHttpRequest();
-        var arr = root.activeRequests; arr.push(req); root.activeRequests = arr;
-        var endpoint = "/playlists/" + playlistId + "/items";
-        console.warn("addPlexPlaylist fetching: " + url + endpoint);
-        req.open("GET", url + endpoint);
-        req.setRequestHeader("X-Plex-Token", token);
-        req.setRequestHeader("Accept", "application/json");
-        req.onreadystatechange = function() {
-            if (req.readyState === XMLHttpRequest.DONE && req.status === 200) {
-                console.warn("addPlexPlaylist DONE status 200");
-                try {
-                    var json = JSON.parse(req.responseText);
-                    var items = (json.MediaContainer && json.MediaContainer.Metadata) ? json.MediaContainer.Metadata : [];
-                    console.warn("Found " + items.length + " items in playlist");
-                    for (var i = 0; i < items.length; i++) {
-                        var item = items[i];
-                        if (item.type === "track") {
-                            var trackUrl = "";
-                            if (item.Media && item.Media.length > 0 && item.Media[0].Part && item.Media[0].Part.length > 0) {
-                                var partKey = item.Media[0].Part[0].key || item.Media[0].Part[0].file;
-                                trackUrl = url + partKey + "?X-Plex-Token=" + token;
-                            }
-                            var parsedAlbum2 = item.parentTitle || "";
-                            var parsedArtist2 = item.grandparentTitle || item.originalTitle || "";
-                            var parsedTitle2 = item.title || "";
-                            
-                            var trackData = {"title": parsedTitle2, "album": parsedAlbum2, "artist": parsedArtist2, "mediaUrl": trackUrl, "duration": item.duration || 0, "isSelected": false, "ratingKey": item.ratingKey || item.key || ""};
-                            if (state.currentIndex >= playlistModel.count) {
-                                playlistModel.append(trackData);
-                            } else {
-                                playlistModel.insert(state.currentIndex, trackData);
-                            }
-                            state.currentIndex++;
-                        }
-                    }
-                } catch (e) {
-                    console.error("Error parsing playlist items", e);
-                }
-                var arr2 = root.activeRequests;
-                var idx = arr2.indexOf(req);
-                if (idx !== -1) { arr2.splice(idx, 1); root.activeRequests = arr2; }
-            }
-        };
-        req.send();
-    }
-
-    function recursivelyAddFolder(folderId, insertIndex) {
-        var libId = appCtrl.currentLibraryId;
-        var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
-        var token = appCtrl.currentServerToken;
-        
-        var state = { currentIndex: insertIndex !== undefined ? insertIndex : playlistModel.count };
-        
-        function fetchDir(pId) {
-            var endpoint = "/library/sections/" + libId + "/folder";
-            if (pId !== "") endpoint += "?parent=" + pId;
-            var req = new XMLHttpRequest();
-            var arr = root.activeRequests; arr.push(req); root.activeRequests = arr;
-            console.warn("fetchDir fetching: " + endpoint);
-            req.open("GET", url + endpoint);
-            req.setRequestHeader("X-Plex-Token", token);
-            req.setRequestHeader("Accept", "application/json");
-            req.onreadystatechange = function() {
-                if (req.readyState === XMLHttpRequest.DONE && req.status === 200) {
-                    var json = JSON.parse(req.responseText);
-                    var items = [];
-                    if (json.MediaContainer && json.MediaContainer.Metadata) items = json.MediaContainer.Metadata;
-                    else if (json.MediaContainer && json.MediaContainer.Directory) items = json.MediaContainer.Directory;
-                    
-                    for (var i = 0; i < items.length; i++) {
-                        var item = items[i];
-                        var isDir = (item.type === undefined || item.type === "folder" || item.type === "artist" || item.type === "album");
-                        if (isDir) {
-                            var itemKey = item.ratingKey || item.key || "";
-                            var childPId = "";
-                            if (itemKey) {
-                                var pMatch = itemKey.match(/parent=(\d+)/);
-                                childPId = pMatch ? pMatch[1] : itemKey;
-                            }
-                            if (childPId !== "") fetchDir(childPId);
-                        } else if (item.type === "track") {
-                            var trackUrl = "";
-                            if (item.Media && item.Media.length > 0 && item.Media[0].Part && item.Media[0].Part.length > 0) {
-                                var partKey = item.Media[0].Part[0].key || item.Media[0].Part[0].file;
-                                trackUrl = url + partKey + "?X-Plex-Token=" + token;
-                            }
-                            var parsedAlbum2 = item.parentTitle || "";
-                            var parsedArtist2 = item.grandparentTitle || item.originalTitle || "";
-                            var parsedTitle2 = item.title || "";
-                            
-                            if (!parsedTitle2 || !parsedAlbum2 || !parsedArtist2) {
-                                if (item.Media && item.Media.length > 0 && item.Media[0].Part && item.Media[0].Part.length > 0) {
-                                    var filePath2 = item.Media[0].Part[0].file || "";
-                                    if (filePath2 !== "") {
-                                        var parts2 = filePath2.split("/");
-                                        if (!parsedTitle2) {
-                                            var fileName2 = parts2[parts2.length - 1];
-                                            parsedTitle2 = fileName2.replace(/\.[^/.]+$/, "");
-                                        }
-                                        if (parts2.length >= 3) {
-                                            if (!parsedAlbum2) {
-                                                parsedAlbum2 = parts2[parts2.length - 2].replace(/^\d{4}\s*-\s*/, "").replace(/^\d{4}\s+/, "").replace(/!$/, "").trim();
-                                            }
-                                            if (!parsedArtist2) {
-                                                var aStr2 = parts2[parts2.length - 3].trim();
-                                                if (aStr2 === aStr2.toUpperCase() && aStr2.length > 1) {
-                                                    aStr2 = aStr2.charAt(0) + aStr2.slice(1).toLowerCase();
-                                                }
-                                                parsedArtist2 = aStr2;
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            
-                            var trackData = {"title": parsedTitle2, "album": parsedAlbum2, "artist": parsedArtist2, "mediaUrl": trackUrl, "duration": item.duration || 0, "isSelected": false, "ratingKey": item.ratingKey || item.key || ""};
-                            if (state.currentIndex >= playlistModel.count) {
-                                playlistModel.append(trackData);
-                            } else {
-                                playlistModel.insert(state.currentIndex, trackData);
-                            }
-                            state.currentIndex++;
-                        }
-                    }
-                }
-                var arr2 = root.activeRequests;
-                var idx = arr2.indexOf(req);
-                if (idx !== -1) { arr2.splice(idx, 1); root.activeRequests = arr2; }
-            }
-            req.send();
-        }
-        
-        fetchDir(folderId);
-    }
-
-    function getQueueRatingKeys() {
-        var keys = [];
-        for (var i = 0; i < playlistModel.count; i++) {
-            var rk = playlistModel.get(i).ratingKey;
-            if (rk) keys.push(rk);
-        }
-        return keys.join(",");
-    }
-
-    function getSelectedOrCurrentRatingKeys() {
-        var keys = [];
-        var hasSelection = false;
-        for (var i = 0; i < playlistModel.count; i++) {
-            var m = playlistModel.get(i);
-            if (m && m.isSelected && m.ratingKey) {
-                hasSelection = true;
-                keys.push(m.ratingKey);
-            }
-        }
-        if (!hasSelection && playlistView.currentIndex >= 0 && playlistView.currentIndex < playlistModel.count) {
-            var cm = playlistModel.get(playlistView.currentIndex);
-            if (cm && cm.ratingKey) keys.push(cm.ratingKey);
-        }
-        return keys.join(",");
-    }
-
-    function saveQueueAsNewPlaylist(title, keysStr) {
-        var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
-        var token = appCtrl.currentServerToken || "dummy";
-        if (!url) return;
-        if (!keysStr) keysStr = getQueueRatingKeys();
-        if (!keysStr) return;
-        
-        var req = new XMLHttpRequest();
-        req.open("GET", url + "/");
-        req.setRequestHeader("X-Plex-Token", token);
-        req.setRequestHeader("Accept", "application/json");
-        req.onreadystatechange = function() {
-            if (req.readyState === XMLHttpRequest.DONE && req.status === 200) {
-                var json = JSON.parse(req.responseText);
-                var machineId = json.MediaContainer.machineIdentifier;
-                
-                var postReq = new XMLHttpRequest();
-                var uri = "server://" + machineId + "/com.plexapp.plugins.library/library/metadata/" + keysStr;
-                postReq.open("POST", url + "/playlists?type=audio&smart=0&title=" + encodeURIComponent(title) + "&uri=" + encodeURIComponent(uri));
-                postReq.setRequestHeader("X-Plex-Token", token);
-                postReq.setRequestHeader("Accept", "application/json");
-                postReq.onreadystatechange = function() {
-                    if (postReq.readyState === XMLHttpRequest.DONE) {
-                        console.warn("Created playlist:", postReq.status);
-                        root.loadPlexPlaylists();
-                    }
-                };
-                postReq.send();
-            }
-        };
-        req.send();
-    }
-
-    function replacePlaylistWithQueue(playlistId, keysStr) {
-        var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
-        var token = appCtrl.currentServerToken || "dummy";
-        if (!url) return;
-        if (!keysStr) keysStr = getQueueRatingKeys();
-        if (!keysStr) return;
-        
-        var req = new XMLHttpRequest();
-        req.open("GET", url + "/");
-        req.setRequestHeader("X-Plex-Token", token);
-        req.setRequestHeader("Accept", "application/json");
-        req.onreadystatechange = function() {
-            if (req.readyState === XMLHttpRequest.DONE && req.status === 200) {
-                var json = JSON.parse(req.responseText);
-                var machineId = json.MediaContainer.machineIdentifier;
-                
-                var delReq = new XMLHttpRequest();
-                delReq.open("DELETE", url + "/playlists/" + playlistId + "/items");
-                delReq.setRequestHeader("X-Plex-Token", token);
-                delReq.setRequestHeader("Accept", "application/json");
-                delReq.onreadystatechange = function() {
-                    if (delReq.readyState === XMLHttpRequest.DONE) {
-                        var putReq = new XMLHttpRequest();
-                        var uri = "server://" + machineId + "/com.plexapp.plugins.library/library/metadata/" + keysStr;
-                        putReq.open("PUT", url + "/playlists/" + playlistId + "/items?uri=" + encodeURIComponent(uri));
-                        putReq.setRequestHeader("X-Plex-Token", token);
-                        putReq.setRequestHeader("Accept", "application/json");
-                        putReq.onreadystatechange = function() {
-                            if (putReq.readyState === XMLHttpRequest.DONE) {
-                                console.warn("Replaced playlist:", putReq.status);
-                                root.loadPlexPlaylists();
-                            }
-                        };
-                        putReq.send();
-                    }
-                };
-                delReq.send();
-            }
-        };
-        req.send();
-    }
-
-    function openSaveQueueDialogForItems(targetKeys) {
-        saveQueueDialog.targetKeys = targetKeys;
-        saveQueueDialog.isSelectionMode = true;
-        if (plexPlaylistsModel.count === 0) root.loadPlexPlaylists();
-        saveQueueDialog.open();
-    }
-
-    function appendQueueToPlaylist(playlistId, keysStr) {
-        var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
-        var token = appCtrl.currentServerToken || "dummy";
-        if (!url) return;
-        if (!keysStr) keysStr = getQueueRatingKeys();
-        if (!keysStr) return;
-        
-        var req = new XMLHttpRequest();
-        req.open("GET", url + "/");
-        req.setRequestHeader("X-Plex-Token", token);
-        req.setRequestHeader("Accept", "application/json");
-        req.onreadystatechange = function() {
-            if (req.readyState === XMLHttpRequest.DONE && req.status === 200) {
-                var json = JSON.parse(req.responseText);
-                var machineId = json.MediaContainer.machineIdentifier;
-                
-                var putReq = new XMLHttpRequest();
-                var uri = "server://" + machineId + "/com.plexapp.plugins.library/library/metadata/" + keysStr;
-                putReq.open("PUT", url + "/playlists/" + playlistId + "/items?uri=" + encodeURIComponent(uri));
-                putReq.setRequestHeader("X-Plex-Token", token);
-                putReq.setRequestHeader("Accept", "application/json");
-                putReq.onreadystatechange = function() {
-                    if (putReq.readyState === XMLHttpRequest.DONE) {
-                        console.warn("Appended to playlist:", putReq.status);
-                        root.loadPlexPlaylists();
-                    }
-                };
-                putReq.send();
-            }
-        };
-        req.send();
-    }
-
-
-    function deletePlexPlaylist(playlistId) {
-        var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
-        var token = appCtrl.currentServerToken || "dummy";
-        if (!url) return;
-        
-        var req = new XMLHttpRequest();
-        req.open("DELETE", url + "/playlists/" + playlistId);
-        req.setRequestHeader("X-Plex-Token", token);
-        req.setRequestHeader("Accept", "application/json");
-        req.onreadystatechange = function() {
-            if (req.readyState === XMLHttpRequest.DONE) {
-                console.warn("Deleted playlist:", req.status);
-                root.loadPlexPlaylists();
-            }
-        };
-        req.send();
-    }
-
-    Popup {
-        id: saveQueueDialog
-        objectName: "saveQueueDialog"
-        property string selectedPlaylistId: ""
-        property string selectedPlaylistTitle: ""
-        property bool isSelectionMode: false
-        property string targetKeys: ""
-        
-        onOpened: {
-            playlistNameInput.text = "";
-            selectedPlaylistId = "";
-            selectedPlaylistTitle = "";
-            existingPlaylistsView.forceLayout();
-        }
-
-        anchors.centerIn: parent
-        width: 400
-        height: 550
-        modal: true
-        focus: true
-        padding: 0
-        background: Rectangle {
-            color: "#111"
-            border.color: "#444"
-            radius: 8
-        }
-        
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: 20
-            spacing: 15
-            
-            Text {
-                text: saveQueueDialog.isSelectionMode ? "Append or Create playlist" : "Save Queue to Playlist"
-                color: "white"
-                font.pixelSize: 18
-                font.bold: true
-            }
-            
-            Rectangle {
-                Layout.fillWidth: true
-                height: 40
-                color: "#222"
-                radius: 4
-                border.color: "#444"
-                
-                TextInput {
-                    id: playlistNameInput
-                    objectName: "playlistNameInput"
-                    anchors.fill: parent
-                    anchors.margins: 10
-                    color: "white"
-                    verticalAlignment: TextInput.AlignVCenter
-                    font.pixelSize: 14
-                    clip: true
-                    
-                    onTextChanged: {
-                        if (text !== saveQueueDialog.selectedPlaylistTitle) {
-                            saveQueueDialog.selectedPlaylistId = "";
-                            saveQueueDialog.selectedPlaylistTitle = "";
-                        }
-                    }
-                    
-                    Text {
-                        text: "Search or enter playlist name..."
-                        color: "#888"
-                        font.pixelSize: 14
-                        visible: parent.text === ""
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-                }
-            }
-            
-            ListView {
-                id: existingPlaylistsView
-                objectName: "existingPlaylistsView"
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                model: plexPlaylistsModel
-                
-                ScrollBar.vertical: ScrollBar {
-                    active: hovered || existingPlaylistsView.moving
-                    policy: ScrollBar.AsNeeded
-                    background: Rectangle { color: "transparent" }
-                    contentItem: Rectangle {
-                        implicitWidth: 6
-                        radius: 3
-                        color: parent.active ? "#80ffffff" : "#40ffffff"
-                    }
-                }
-                
-                delegate: ItemDelegate {
-                    objectName: "plOpt_" + model.ratingKey
-                    property string searchText: playlistNameInput.text
-                    property string myTitle: model.title !== undefined ? model.title : ""
-                    property bool match: searchText === "" || (myTitle !== "" && myTitle.toLowerCase().indexOf(searchText.toLowerCase()) !== -1)
-                    width: ListView.view.width
-                    height: match ? 50 : 0
-                    visible: match
-                    text: myTitle !== "" ? myTitle : "Unnamed Playlist"
-                    
-                    contentItem: Text {
-                        text: parent.text
-                        color: "white"
-                        font.pixelSize: 14
-                        verticalAlignment: Text.AlignVCenter
-                        leftPadding: 10
-                        elide: Text.ElideRight
-                        font.bold: saveQueueDialog.selectedPlaylistId === model.ratingKey
-                    }
-                    
-                    background: Rectangle {
-                        color: saveQueueDialog.selectedPlaylistId === model.ratingKey ? "#444" : (parent.hovered ? "#333" : "transparent")
-                        radius: 4
-                    }
-                    
-                    onClicked: {
-                        saveQueueDialog.selectedPlaylistId = model.ratingKey;
-                        saveQueueDialog.selectedPlaylistTitle = model.title;
-                        playlistNameInput.text = model.title;
-                    }
-                }
-            }
-            
-            Item {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 40
-                visible: playlistNameInput.text !== "" || saveQueueDialog.selectedPlaylistId !== ""
-                
-                RowLayout {
-                    anchors.fill: parent
-                    spacing: 10
-                    
-                    // Create New Button
-                Rectangle {
-                    id: createPlaylistBtn
-                    objectName: "createPlaylistBtn"
-                    Layout.fillWidth: true
-                    height: 40
-                    visible: saveQueueDialog.selectedPlaylistId === "" && playlistNameInput.text !== ""
-                    radius: 4
-                    color: cpMouse.containsMouse ? Qt.lighter(typeof mainWindow !== "undefined" ? mainWindow.plexOrange : "#e5a00d", 1.1) : (typeof mainWindow !== "undefined" ? mainWindow.plexOrange : "#e5a00d")
-                    
-                    Text {
-                        text: "Save as New Playlist"
-                        color: "white"
-                        font.bold: true
-                        anchors.centerIn: parent
-                    }
-                    
-                    MouseArea {
-                        id: cpMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            if (playlistNameInput.text !== "") {
-                                root.saveQueueAsNewPlaylist(playlistNameInput.text, saveQueueDialog.targetKeys);
-                                saveQueueDialog.close();
-                            }
-                        }
-                    }
-                }
-                
-                // Replace Button
-                Rectangle {
-                    id: replacePlaylistBtn
-                    objectName: "replacePlaylistBtn"
-                    Layout.fillWidth: true
-                    height: 40
-                    visible: saveQueueDialog.selectedPlaylistId !== "" && !saveQueueDialog.isSelectionMode
-                    radius: 4
-                    color: repMouse.containsMouse ? Qt.lighter(typeof mainWindow !== "undefined" ? mainWindow.plexOrange : "#e5a00d", 1.1) : (typeof mainWindow !== "undefined" ? mainWindow.plexOrange : "#e5a00d")
-                    
-                    Text {
-                        text: "Update Playlist"
-                        color: "white"
-                        font.bold: true
-                        anchors.centerIn: parent
-                    }
-                    
-                    MouseArea {
-                        id: repMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            root.replacePlaylistWithQueue(saveQueueDialog.selectedPlaylistId, saveQueueDialog.targetKeys);
-                            saveQueueDialog.close();
-                        }
-                    }
-                }
-                
-                // Append Button
-                Rectangle {
-                    id: appendPlaylistBtn
-                    objectName: "appendPlaylistBtn"
-                    Layout.fillWidth: true
-                    height: 40
-                    visible: saveQueueDialog.selectedPlaylistId !== ""
-                    radius: 4
-                    color: appMouse.containsMouse ? "#555" : "#444"
-                    
-                    Text {
-                        text: "Append to Playlist"
-                        color: "white"
-                        font.bold: true
-                        anchors.centerIn: parent
-                    }
-                    
-                    MouseArea {
-                        id: appMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            root.appendQueueToPlaylist(saveQueueDialog.selectedPlaylistId, saveQueueDialog.targetKeys);
-                            saveQueueDialog.close();
-                        }
-                    }
-                }
-            }
-            }
-        }
-    }
 }

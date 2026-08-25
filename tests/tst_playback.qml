@@ -700,7 +700,7 @@ TestCase {
         songItem = playlistView.itemAtIndex(0);
         verify(songItem !== null, "songItem must exist at index 0");
         var firstItemModel = playlistModel.get(0);
-        var detailsDialog = findChild(songItem, "detailsDialog");
+        var detailsDialog = findChild(mainWindow, "detailsDialog");
         verify(detailsDialog !== null, "Details dialog should exist within delegate");
         
         // Since triggering context menu visually in Wayland test might be flaky, we can manually trigger the Details item action
