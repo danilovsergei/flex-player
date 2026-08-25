@@ -13,6 +13,171 @@ Item {
         serverName: typeof mainWindow !== "undefined" && mainWindow.controller ? mainWindow.controller.currentServerName : ""
     }
 
+                    Menu {
+                        id: trackContextMenu
+                        objectName: "trackContextMenu"
+                        property string trackId: ""
+                        property string trackTitle: ""
+                        property string trackAlbum: ""
+                        property string trackArtist: ""
+                        property string trackMediaUrl: ""
+                        property int trackDuration: 0
+                        onAboutToShow: {
+                            if (root.getPlayerView().plexPlaylistsModel.count === 0) {
+                                root.loadPlexPlaylists();
+                            }
+                            root.getPlayerView().fetchLatestPlaylist();
+                        }
+                        background: Rectangle {
+                            color: "#222"
+                            radius: 4
+                            border.color: "#444"
+                            border.width: 1
+                        }
+                        MenuItem {
+                            text: "Add to Queue"
+                            contentItem: Text {
+                                text: parent.text
+                                color: "#E5A00D"
+                                font.pixelSize: 16
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            onTriggered: {
+                                root.getPlayerView().playlistModel.append({"title": trackContextMenu.trackTitle, "album": trackContextMenu.trackAlbum, "artist": trackContextMenu.trackArtist, "mediaUrl": trackContextMenu.trackMediaUrl, "duration": trackContextMenu.trackDuration, "isSelected": false});
+                            }
+                        }
+                        MenuItem {
+                            objectName: "trackAppendLatestContextMenuBtn"
+                            visible: root.getPlayerView().latestPlaylistId !== ""
+                            text: "Add to \"" + root.getPlayerView().latestPlaylistTitle + "\" Playlist"
+                            contentItem: Text {
+                                text: parent.text
+                                color: "#E5A00D"
+                                font.pixelSize: 16
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            onTriggered: {
+                                root.getPlayerView().appendQueueToPlaylist(root.getPlayerView().latestPlaylistId, trackContextMenu.trackId);
+                            }
+                        }
+                        MenuItem {
+                            objectName: "trackAppendContextMenuBtn"
+                            text: "Add to Playlist"
+                            contentItem: Text {
+                                text: parent.text
+                                color: "#E5A00D"
+                                font.pixelSize: 16
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            onTriggered: {
+                                root.getPlayerView().openSaveQueueDialogForItems(trackContextMenu.trackId);
+                            }
+                        }
+                    }
+
+                    Menu {
+                        id: contextMenu
+                        objectName: "contextMenu"
+                        property string folderId: ""
+                        onAboutToShow: {
+                            if (root.getPlayerView().plexPlaylistsModel.count === 0) {
+                                root.loadPlexPlaylists();
+                            }
+                            root.getPlayerView().fetchLatestPlaylist();
+                        }
+                        background: Rectangle {
+                            color: "#222"
+                            radius: 4
+                            border.color: "#444"
+                            border.width: 1
+                        }
+                        MenuItem {
+                            text: "Add to Queue"
+                            contentItem: Text {
+                                text: parent.text
+                                color: "#E5A00D"
+                                font.pixelSize: 16
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            onTriggered: {
+                                root.recursivelyAddFolder(contextMenu.folderId, root.getPlayerView().playlistModel.count);
+                            }
+                        }
+                        MenuItem {
+                            objectName: "folderAppendLatestContextMenuBtn"
+                            visible: root.getPlayerView().latestPlaylistId !== ""
+                            text: "Add to \"" + root.getPlayerView().latestPlaylistTitle + "\" Playlist"
+                            contentItem: Text {
+                                text: parent.text
+                                color: "#E5A00D"
+                                font.pixelSize: 16
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            onTriggered: {
+                                root.getPlayerView().appendQueueToPlaylist(root.getPlayerView().latestPlaylistId, contextMenu.folderId);
+                            }
+                        }
+                        MenuItem {
+                            objectName: "folderAppendContextMenuBtn"
+                            text: "Add to Playlist"
+                            contentItem: Text {
+                                text: parent.text
+                                color: "#E5A00D"
+                                font.pixelSize: 16
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            onTriggered: {
+                                root.getPlayerView().openSaveQueueDialogForItems(contextMenu.folderId);
+                            }
+                        }
+                    }
+
+                    Menu {
+                        id: plContextMenu
+                        objectName: "plContextMenu"
+                        property string playlistId: ""
+                        background: Rectangle {
+                            color: "#222"
+                            radius: 4
+                            border.color: "#444"
+                            border.width: 1
+                        }
+                        MenuItem {
+                            objectName: "plContextMenuAdd"
+                            text: "Add to Queue"
+                            contentItem: Text {
+                                text: parent.text
+                                color: "#E5A00D"
+                                font.pixelSize: 16
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            onTriggered: {
+                                root.addPlexPlaylist(plContextMenu.playlistId, root.getPlayerView().playlistModel.count);
+                            }
+                        }
+                        MenuItem {
+                            objectName: "plContextMenuDelete"
+                            text: "Delete Playlist"
+                            contentItem: Text {
+                                text: parent.text
+                                color: "#E5A00D"
+                                font.pixelSize: 16
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            onTriggered: {
+                                root.getPlayerView().deletePlexPlaylist(plContextMenu.playlistId);
+                            }
+                        }
+                    }
+
     property var appCtrl: typeof mainWindow !== "undefined" ? mainWindow.controller : null
     property var appSettings: typeof mainWindow !== "undefined" ? mainWindow.appSettings : null
     
@@ -416,10 +581,17 @@ Item {
                             onClicked: function(mouse) {
                                 console.warn("Tree item clicked! index=" + index + " isFolder=" + model.isFolder + " title=" + model.title + " parentId=" + model.parentId);
                                 if (mouse.button === Qt.RightButton) {
+                                    root.getPlayerView().fetchLatestPlaylist();
                                     if (model.isFolder) {
                                         contextMenu.folderId = model.parentId;
                                         contextMenu.popup();
                                     } else {
+                                        trackContextMenu.trackId = model.nodeId || "";
+                                        trackContextMenu.trackTitle = model.title || "";
+                                        trackContextMenu.trackAlbum = model.album !== undefined ? model.album : "";
+                                        trackContextMenu.trackArtist = model.artist !== undefined ? model.artist : "";
+                                        trackContextMenu.trackMediaUrl = model.mediaUrl || "";
+                                        trackContextMenu.trackDuration = model.duration || 0;
                                         trackContextMenu.popup();
                                     }
                                 } else {
@@ -462,54 +634,9 @@ Item {
                         property var dragData: {"title": model.title, "album": model.album !== undefined ? model.album : "", "artist": model.artist !== undefined ? model.artist : "", "mediaUrl": model.mediaUrl, "duration": model.duration, "isFolder": model.isFolder, "parentId": model.parentId, "ratingKey": model.nodeId || ""}
                     }
                     
-                    Menu {
-                        id: trackContextMenu
-                        objectName: "trackContextMenu"
-                        background: Rectangle {
-                            color: "#222"
-                            radius: 4
-                            border.color: "#444"
-                            border.width: 1
-                        }
-                        MenuItem {
-                            text: "Add to Queue"
-                            contentItem: Text {
-                                text: parent.text
-                                color: "#E5A00D"
-                                font.pixelSize: 16
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
-                            onTriggered: {
-                                playlistQueue.playlistModel.append({"title": model.title, "album": model.album !== undefined ? model.album : "", "artist": model.artist !== undefined ? model.artist : "", "mediaUrl": model.mediaUrl, "duration": model.duration, "isSelected": false});
-                            }
-                        }
-                    }
 
-                    Menu {
-                        id: contextMenu
-                        objectName: "contextMenu"
-                        property string folderId: ""
-                        background: Rectangle {
-                            color: "#222"
-                            radius: 4
-                            border.color: "#444"
-                            border.width: 1
-                        }
-                        MenuItem {
-                            text: "Add to Queue"
-                            contentItem: Text {
-                                text: parent.text
-                                color: "#E5A00D"
-                                font.pixelSize: 16
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
-                            onTriggered: {
-                                root.recursivelyAddFolder(contextMenu.folderId, playlistQueue.playlistModel.count);
-                            }
-                        }
-                    }
+
+
                 }
             }
             
@@ -611,31 +738,7 @@ Item {
                         property var dragData: {"title": model.title, "isPlexPlaylist": true, "ratingKey": model.ratingKey || ""}
                     }
                     
-                    Menu {
-                        id: plContextMenu
-                        objectName: "plContextMenu"
-                        property string playlistId: ""
-                        background: Rectangle {
-                            color: "#222"
-                            radius: 4
-                            border.color: "#444"
-                            border.width: 1
-                        }
-                        MenuItem {
-                            objectName: "plContextMenuAdd"
-                            text: "Add to Queue"
-                            contentItem: Text {
-                                text: parent.text
-                                color: "#E5A00D"
-                                font.pixelSize: 16
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
-                            onTriggered: {
-                                root.addPlexPlaylist(plContextMenu.playlistId, playlistQueue.playlistModel.count);
-                            }
-                        }
-                    }
+
                 }
             }
         } // end StackLayout

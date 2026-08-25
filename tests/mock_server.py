@@ -152,6 +152,14 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
             col_id = path.split("/")[3]
             if col_id in COLLECTIONS:
                 del COLLECTIONS[col_id]
+        elif path.startswith("/playlists/"):
+            parts = path.split("/")
+            if len(parts) == 3: # /playlists/{id}
+                pid = parts[2]
+                global DELETED_PLAYLISTS
+                if 'DELETED_PLAYLISTS' not in globals():
+                    DELETED_PLAYLISTS = []
+                DELETED_PLAYLISTS.append(pid)
 
         self.send_response(200)
         self.send_header('Content-type', 'application/json')
@@ -389,17 +397,22 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
                     }
                 }
             else:
+                base_playlists = [
+                    { "ratingKey": "p1", "title": "Chill Vibes", "playlistType": "audio", "leafCount": 15, "smart": False },
+                    { "ratingKey": "p2", "title": "Workout Mix", "playlistType": "audio", "leafCount": 42, "smart": True },
+                    { "ratingKey": "p3", "title": "Video Playlist", "playlistType": "video", "leafCount": 5, "smart": False },
+                    { "ratingKey": "p4", "title": "Ambient Sounds", "playlistType": "audio", "leafCount": 10, "smart": False },
+                    { "ratingKey": "p5", "title": "Party Time", "playlistType": "audio", "leafCount": 50, "smart": False },
+                    { "ratingKey": "p6", "title": "Classical Focus", "playlistType": "audio", "leafCount": 20, "smart": False }
+                ]
+                global DELETED_PLAYLISTS
+                if 'DELETED_PLAYLISTS' in globals():
+                    base_playlists = [p for p in base_playlists if p["ratingKey"] not in DELETED_PLAYLISTS]
+                
                 response_data = {
                     "MediaContainer": {
-                        "size": 5,
-                        "Metadata": [
-                            { "ratingKey": "p1", "title": "Chill Vibes", "playlistType": "audio", "leafCount": 15, "smart": False },
-                            { "ratingKey": "p2", "title": "Workout Mix", "playlistType": "audio", "leafCount": 42, "smart": True },
-                            { "ratingKey": "p3", "title": "Video Playlist", "playlistType": "video", "leafCount": 5, "smart": False },
-                            { "ratingKey": "p4", "title": "Ambient Sounds", "playlistType": "audio", "leafCount": 10, "smart": False },
-                            { "ratingKey": "p5", "title": "Party Time", "playlistType": "audio", "leafCount": 50, "smart": False },
-                            { "ratingKey": "p6", "title": "Classical Focus", "playlistType": "audio", "leafCount": 20, "smart": False }
-                        ]
+                        "size": len(base_playlists),
+                        "Metadata": base_playlists
                     }
                 }
         elif path.startswith("/playlists/") and path.endswith("/items") and self.command in ["PUT", "DELETE"]:

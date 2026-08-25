@@ -520,7 +520,7 @@ TestCase {
         mouseClick(folderNode, folderNode.width / 2, folderNode.height / 2, Qt.RightButton);
         wait(500);
         
-        var contextMenu = findChild(folderNode, "contextMenu");
+        var contextMenu = findChild(musicView, "contextMenu");
         verify(contextMenu !== null, "contextMenu should exist");
         
         // The menu item itself should be triggered
@@ -1026,7 +1026,7 @@ TestCase {
         }, 3000, "Playlist item 0 should render");
         
         // Trigger Add to Queue
-        var plContextMenu = findChild(plItem0, "plContextMenu");
+        var plContextMenu = findChild(musicView, "plContextMenu");
         verify(plContextMenu !== null, "plContextMenu must exist");
         var plContextMenuAdd = findChild(plContextMenu, "plContextMenuAdd");
         verify(plContextMenuAdd !== null, "plContextMenuAdd must exist");
@@ -5439,7 +5439,7 @@ TestCase {
         mouseClick(trackNode, trackNode.width / 2, trackNode.height / 2, Qt.RightButton);
         wait(500);
         
-        var trackContextMenu = findChild(trackNode, "trackContextMenu");
+        var trackContextMenu = findChild(musicView, "trackContextMenu");
         verify(trackContextMenu !== null, "trackContextMenu should exist on track right click");
         
         verify(trackContextMenu.count > 0, "Track context menu should have items");
@@ -5448,6 +5448,141 @@ TestCase {
         menuItem.triggered();
         
         tryVerify(function() { return playlistView.count === 1; }, 5000, "Playlist should have 1 song after context menu Add to Queue");
+        
+        // Clean up
+        mainWindow.appSettings.enabledLibraries = "{}";
+    }
+
+    function test_122_music_tree_playlist_context_menus() {
+        console.warn("Starting test_122_music_tree_playlist_context_menus");
+        
+        var fakeEnabled = { "server1_2": { "id": "2", "type": "artist", "title": "Music", "serverName": "Server 1", "serverUrl": "https://127.0.0.1:32400" } };
+        mainWindow.appSettings.enabledLibraries = JSON.stringify(fakeEnabled);
+        mainWindow.appSettings.serverList = JSON.stringify([{name: "Server 1", enabled: true, connections: [{address: "127.0.0.1", port: 32400, local: true}]}]);
+        mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:32400", true);
+        mainWindow.startupLogic();
+        wait(500);
+
+        var sidebar = findChild(mainWindow, "sidebarView");
+        var libraryRepeater = findChild(sidebar, "sidebarLibraryRepeater");
+        tryVerify(function() { return libraryRepeater.count === 1; }, 5000);
+        var musicBtn = libraryRepeater.itemAt(0);
+
+        mainWindow.width = 1280;
+        mainWindow.height = 720;
+        wait(200);
+
+        tryVerify(function() { 
+            mouseClick(musicBtn, musicBtn.width/2, musicBtn.height/2);
+            wait(200);
+            return mainWindow.currentTab === 7; 
+        }, 5000, "Should open MusicBrowserView after sidebar click");
+        
+        var musicView = findChild(mainWindow, "musicBrowserView");
+        verify(musicView !== null, "MusicBrowserView was null");
+        var treeView = findChild(musicView, "musicTreeView");
+        
+        tryVerify(function() { return treeView && treeView.count > 0; }, 5000, "Music tree should load root folders");
+        
+        var folderNode = treeView.itemAtIndex(0);
+        var initialCount = treeView.count;
+        mouseClick(folderNode); 
+        tryVerify(function() { return treeView.count > initialCount; }, 5000, "Tree should expand");
+        
+        // Right click track node
+        var trackNode = treeView.itemAtIndex(2);
+        verify(trackNode !== null, "Track node must exist");
+        mouseClick(trackNode, trackNode.width / 2, trackNode.height / 2, Qt.RightButton);
+        wait(500);
+        
+        var trackContextMenu = findChild(musicView, "trackContextMenu");
+        verify(trackContextMenu !== null, "trackContextMenu should exist on track right click");
+        
+        verify(trackContextMenu.count >= 2, "Track context menu should have playlist items");
+        var appendToPlaylistBtn = findChild(trackContextMenu, "trackAppendContextMenuBtn");
+        verify(appendToPlaylistBtn !== null, "trackAppendContextMenuBtn should exist");
+        appendToPlaylistBtn.triggered();
+        
+        var saveQueueDialog = findChild(mainWindow, "saveQueueDialog");
+        tryVerify(function() { return saveQueueDialog && saveQueueDialog.opened; }, 5000, "Save queue dialog should open for track");
+        saveQueueDialog.close();
+        wait(200);
+
+        // Right click folder node
+        mouseClick(folderNode, folderNode.width / 2, folderNode.height / 2, Qt.RightButton);
+        wait(500);
+        
+        var contextMenu = findChild(musicView, "contextMenu");
+        verify(contextMenu !== null, "contextMenu should exist on folder right click");
+        
+        var folderAppendToPlaylistBtn = findChild(contextMenu, "folderAppendContextMenuBtn");
+        verify(folderAppendToPlaylistBtn !== null, "folderAppendContextMenuBtn should exist");
+        folderAppendToPlaylistBtn.triggered();
+        
+        tryVerify(function() { return saveQueueDialog && saveQueueDialog.opened; }, 5000, "Save queue dialog should open for folder");
+        saveQueueDialog.close();
+        
+        // Clean up
+        mainWindow.appSettings.enabledLibraries = "{}";
+    }
+
+    function test_123_delete_playlist_context_menu() {
+        console.warn("Starting test_123_delete_playlist_context_menu");
+        
+        var fakeEnabled = { "server1_2": { "id": "2", "type": "artist", "title": "Music", "serverName": "Server 1", "serverUrl": "https://127.0.0.1:32400" } };
+        mainWindow.appSettings.enabledLibraries = JSON.stringify(fakeEnabled);
+        mainWindow.appSettings.serverList = JSON.stringify([{name: "Server 1", enabled: true, connections: [{address: "127.0.0.1", port: 32400, local: true}]}]);
+        mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:32400", true);
+        mainWindow.startupLogic();
+        wait(500);
+
+        var sidebar = findChild(mainWindow, "sidebarView");
+        var libraryRepeater = findChild(sidebar, "sidebarLibraryRepeater");
+        tryVerify(function() { return libraryRepeater.count === 1; }, 5000);
+        var musicBtn = libraryRepeater.itemAt(0);
+
+        mainWindow.width = 1280;
+        mainWindow.height = 720;
+        wait(200);
+
+        tryVerify(function() { 
+            mouseClick(musicBtn, musicBtn.width/2, musicBtn.height/2);
+            wait(200);
+            return mainWindow.currentTab === 7; 
+        }, 5000, "Should open MusicBrowserView after sidebar click");
+        
+        var musicView = findChild(mainWindow, "musicBrowserView");
+        verify(musicView !== null, "MusicBrowserView was null");
+        
+        // Ensure Playlists mode
+        musicView.leftViewMode = 1;
+        musicView.loadPlexPlaylists();
+        wait(1000);
+        
+        var plexPlaylistsView = findChild(musicView, "plexPlaylistsListView");
+        plexPlaylistsView.forceLayout();
+        
+        var playlistQueueView = findChild(musicView, "playlistQueueView");
+        var plexPlaylistsModel = playlistQueueView.plexPlaylistsModel;
+        
+        tryVerify(function() { return plexPlaylistsModel.count > 0; }, 5000, "Playlists should load");
+        
+        var initialCount = plexPlaylistsModel.count;
+        var pItem = plexPlaylistsView.itemAtIndex(0);
+        verify(pItem !== null, "Playlist item 0 should render");
+        
+        // Right click playlist node
+        mouseClick(pItem, pItem.width / 2, pItem.height / 2, Qt.RightButton);
+        wait(500);
+        
+        var plContextMenu = findChild(musicView, "plContextMenu");
+        verify(plContextMenu !== null, "plContextMenu should exist on right click");
+        
+        var deleteBtn = findChild(plContextMenu, "plContextMenuDelete");
+        verify(deleteBtn !== null, "plContextMenuDelete should exist");
+        deleteBtn.triggered();
+        
+        tryVerify(function() { return plexPlaylistsModel.count === initialCount - 1; }, 5000, "Playlist should be deleted and removed from view");
         
         // Clean up
         mainWindow.appSettings.enabledLibraries = "{}";

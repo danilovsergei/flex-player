@@ -13,6 +13,7 @@ Item {
     property string latestPlaylistId: ""
     property string latestPlaylistTitle: "" 
     property alias playlistModel: playlistModel
+    property alias saveQueueDialog: saveQueueDialog
     property var boundPlayerView: null
     
     Connections {
@@ -1665,6 +1666,13 @@ Item {
         req.send();
     }
 
+    function openSaveQueueDialogForItems(targetKeys) {
+        saveQueueDialog.targetKeys = targetKeys;
+        saveQueueDialog.isSelectionMode = true;
+        if (plexPlaylistsModel.count === 0) root.loadPlexPlaylists();
+        saveQueueDialog.open();
+    }
+
     function appendQueueToPlaylist(playlistId, keysStr) {
         var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
         var token = appCtrl.currentServerToken || "dummy";
@@ -1693,6 +1701,25 @@ Item {
                     }
                 };
                 putReq.send();
+            }
+        };
+        req.send();
+    }
+
+
+    function deletePlexPlaylist(playlistId) {
+        var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
+        var token = appCtrl.currentServerToken || "dummy";
+        if (!url) return;
+        
+        var req = new XMLHttpRequest();
+        req.open("DELETE", url + "/playlists/" + playlistId);
+        req.setRequestHeader("X-Plex-Token", token);
+        req.setRequestHeader("Accept", "application/json");
+        req.onreadystatechange = function() {
+            if (req.readyState === XMLHttpRequest.DONE) {
+                console.warn("Deleted playlist:", req.status);
+                root.loadPlexPlaylists();
             }
         };
         req.send();
