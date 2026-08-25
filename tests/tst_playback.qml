@@ -5331,4 +5331,61 @@ TestCase {
         mainWindow.appSettings.serverList = oldServerList;
     }
 
+
+    function test_120_single_click_playlist_setting() {
+        console.warn("Starting test_120_single_click_playlist_setting");
+        
+        var fakeEnabled = { "server1_2": { "id": "2", "type": "artist", "title": "Music", "serverName": "Server 1", "serverUrl": "https://127.0.0.1:32400" } };
+        mainWindow.appSettings.enabledLibraries = JSON.stringify(fakeEnabled);
+        mainWindow.appSettings.serverList = JSON.stringify([{name: "Server 1", enabled: true, connections: [{address: "127.0.0.1", port: 32400, local: true}]}]);
+        mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:32400", true);
+        mainWindow.startupLogic();
+        wait(500);
+
+        mainWindow.currentTab = 7;
+        wait(500);
+        
+        var musicView = findChild(mainWindow, "musicBrowserView");
+        verify(musicView !== null, "MusicBrowserView was null");
+        var treeView = findChild(musicView, "musicTreeView");
+        var playlistQueueView = findChild(musicView, "playlistQueueView");
+        var playlistView = findChild(playlistQueueView, "musicPlaylistView");
+        var playlistModel = playlistView.model;
+        
+        // Ensure default setting is false
+        mainWindow.appSettings.singleClickToPlaylist = false;
+        
+        tryVerify(function() { return treeView && treeView.count > 0; }, 5000, "Music tree should load root folders");
+        
+        var folderNode = treeView.itemAtIndex(0);
+        var initialCount = treeView.count;
+        mouseClick(folderNode); 
+        tryVerify(function() { return treeView.count > initialCount; }, 5000, "Tree should expand");
+        
+        musicView._isLoadingPlaylist = true;
+        playlistModel.clear();
+        musicView._isLoadingPlaylist = false;
+        
+        // Get track node
+        var trackNode = treeView.itemAtIndex(2);
+        verify(trackNode !== null, "Track node must exist");
+        
+        // Single click (should do nothing since setting is false)
+        mouseClick(trackNode);
+        wait(500);
+        verify(playlistView.count === 0, "Single click should do nothing by default");
+        
+
+        
+        // Change setting to true
+        mainWindow.appSettings.singleClickToPlaylist = true;
+        
+        // Single click should now add and play
+        mouseClick(trackNode);
+        tryVerify(function() { return playlistView.count === 1; }, 5000, "Single click should add to playlist when setting is true");
+        
+        // Clean up
+        mainWindow.appSettings.singleClickToPlaylist = false;
+        mainWindow.appSettings.enabledLibraries = "{}";
+    }
 }

@@ -398,6 +398,21 @@ Item {
                                 dragProxyItem.x = 0; dragProxyItem.y = 0;
                             }
                             
+                            onDoubleClicked: function(mouse) {
+                                if (mouse.button !== Qt.RightButton && !model.isFolder) {
+                                    playlistQueue.playlistModel.append({"title": model.title, "album": model.album !== undefined ? model.album : "", "artist": model.artist !== undefined ? model.artist : "", "mediaUrl": model.mediaUrl, "duration": model.duration, "isSelected": false});
+                                    
+                                    var pw = null;
+                                    if (typeof mainWindow !== "undefined" && mainWindow.playerView) pw = mainWindow.playerView;
+                                    else if (typeof app !== "undefined" && app.playerView) pw = app.playerView;
+                                    
+                                    if (pw) {
+                                        var streams = [{"id": 0, "streamType": 2, "codec": "mp3", "displayTitle": "Audio"}];
+                                        pw.playMedia(model.mediaUrl, 0, "", model.duration, "auto", "none", streams);
+                                    }
+                                }
+                            }
+                            
                             onClicked: function(mouse) {
                                 console.warn("Tree item clicked! index=" + index + " isFolder=" + model.isFolder + " title=" + model.title + " parentId=" + model.parentId);
                                 if (mouse.button === Qt.RightButton) {
@@ -414,15 +429,17 @@ Item {
                                             root.loadFolder(root.appCtrl.currentLibraryId, model.parentId, model.depth + 1, index + 1, model.nodeId);
                                         }
                                     } else {
-                                        playlistQueue.playlistModel.append({"title": model.title, "album": model.album !== undefined ? model.album : "", "artist": model.artist !== undefined ? model.artist : "", "mediaUrl": model.mediaUrl, "duration": model.duration, "isSelected": false});
-                                        
-                                        var pw = null;
-                                        if (typeof mainWindow !== "undefined" && mainWindow.playerView) pw = mainWindow.playerView;
-                                        else if (typeof app !== "undefined" && app.playerView) pw = app.playerView;
-                                        
-                                        if (pw) {
-                                            var streams = [{"id": 0, "streamType": 2, "codec": "mp3", "displayTitle": "Audio"}];
-                                            pw.playMedia(model.mediaUrl, 0, "", model.duration, "auto", "none", streams);
+                                        if (root.appSettings && root.appSettings.singleClickToPlaylist) {
+                                            playlistQueue.playlistModel.append({"title": model.title, "album": model.album !== undefined ? model.album : "", "artist": model.artist !== undefined ? model.artist : "", "mediaUrl": model.mediaUrl, "duration": model.duration, "isSelected": false});
+                                            
+                                            var pw = null;
+                                            if (typeof mainWindow !== "undefined" && mainWindow.playerView) pw = mainWindow.playerView;
+                                            else if (typeof app !== "undefined" && app.playerView) pw = app.playerView;
+                                            
+                                            if (pw) {
+                                                var streams = [{"id": 0, "streamType": 2, "codec": "mp3", "displayTitle": "Audio"}];
+                                                pw.playMedia(model.mediaUrl, 0, "", model.duration, "auto", "none", streams);
+                                            }
                                         }
                                     }
                                 }

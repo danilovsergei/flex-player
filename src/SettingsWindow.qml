@@ -986,6 +986,20 @@ Rectangle {
                             leftPadding: 10
                         }
                     }
+                    CheckBox {
+                        id: singleClickPlaylistCheckbox
+                        objectName: "singleClickPlaylistCheckbox"
+                        text: "Single Click to add tracks to playlist"
+                        checked: appSettings ? appSettings.singleClickToPlaylist : false
+                        onCheckedChanged: { appSettings.singleClickToPlaylist = checked }
+                        contentItem: Text { 
+                            text: parent.text
+                            color: "white"
+                            font.pixelSize: 16
+                            verticalAlignment: Text.AlignVCenter
+                            leftPadding: parent.indicator.width + parent.spacing 
+                        }
+                    }
                     Text { text: "HDR Enable Command"; color: "gray"; font.pixelSize: 14; Layout.topMargin: 10 }
                     RowLayout {
                         spacing: 10

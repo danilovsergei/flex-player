@@ -35,6 +35,7 @@ Item {
     property alias hdrDisableCommand: playbackSettings.hdrDisableCommand
     property alias defaultPlaylist: musicSettings.defaultPlaylist
     property alias musicRepeatMode: musicSettings.musicRepeatMode
+    property alias singleClickToPlaylist: playbackSettings.singleClickToPlaylist
 
     property alias serverList: loginSettings.serverList
     property alias connectionVersion: loginSettings.connectionVersion
@@ -88,6 +89,7 @@ Item {
         property int albumLayoutMode: 0
         property string hdrEnableCommand: "kscreen-doctor output.DP-1.hdr.enable output.DP-1.wcg.enable"
         property string hdrDisableCommand: "kscreen-doctor output.DP-1.hdr.disable output.DP-1.wcg.disable"
+        property bool singleClickToPlaylist: false
     }
 
     Settings {
