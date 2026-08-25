@@ -5388,4 +5388,68 @@ TestCase {
         mainWindow.appSettings.singleClickToPlaylist = false;
         mainWindow.appSettings.enabledLibraries = "{}";
     }
+
+    function test_121_music_tree_track_context_menu() {
+        console.warn("Starting test_121_music_tree_track_context_menu");
+        
+        var fakeEnabled = { "server1_2": { "id": "2", "type": "artist", "title": "Music", "serverName": "Server 1", "serverUrl": "https://127.0.0.1:32400" } };
+        mainWindow.appSettings.enabledLibraries = JSON.stringify(fakeEnabled);
+        mainWindow.appSettings.serverList = JSON.stringify([{name: "Server 1", enabled: true, connections: [{address: "127.0.0.1", port: 32400, local: true}]}]);
+        mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:32400", true);
+        mainWindow.startupLogic();
+        wait(500);
+
+        var sidebar = findChild(mainWindow, "sidebarView");
+        var libraryRepeater = findChild(sidebar, "sidebarLibraryRepeater");
+        tryVerify(function() { return libraryRepeater.count === 1; }, 5000);
+        var musicBtn = libraryRepeater.itemAt(0);
+
+        mainWindow.width = 1280;
+        mainWindow.height = 720;
+        wait(200);
+
+        tryVerify(function() { 
+            mouseClick(musicBtn, musicBtn.width/2, musicBtn.height/2);
+            wait(200);
+            return mainWindow.currentTab === 7; 
+        }, 5000, "Should open MusicBrowserView after sidebar click");
+        
+        var musicView = findChild(mainWindow, "musicBrowserView");
+        verify(musicView !== null, "MusicBrowserView was null");
+        var treeView = findChild(musicView, "musicTreeView");
+        var playlistQueueView = findChild(musicView, "playlistQueueView");
+        var playlistView = findChild(playlistQueueView, "musicPlaylistView");
+        var playlistModel = playlistView.model;
+        
+        tryVerify(function() { return treeView && treeView.count > 0; }, 5000, "Music tree should load root folders");
+        
+        var folderNode = treeView.itemAtIndex(0);
+        var initialCount = treeView.count;
+        mouseClick(folderNode); 
+        tryVerify(function() { return treeView.count > initialCount; }, 5000, "Tree should expand");
+        
+        musicView._isLoadingPlaylist = true;
+        playlistModel.clear();
+        musicView._isLoadingPlaylist = false;
+        
+        var trackNode = treeView.itemAtIndex(2);
+        verify(trackNode !== null, "Track node must exist");
+        
+        // Right click track node
+        mouseClick(trackNode, trackNode.width / 2, trackNode.height / 2, Qt.RightButton);
+        wait(500);
+        
+        var trackContextMenu = findChild(trackNode, "trackContextMenu");
+        verify(trackContextMenu !== null, "trackContextMenu should exist on track right click");
+        
+        verify(trackContextMenu.count > 0, "Track context menu should have items");
+        var menuItem = trackContextMenu.itemAt(0);
+        verify(menuItem !== null, "MenuItem should exist");
+        menuItem.triggered();
+        
+        tryVerify(function() { return playlistView.count === 1; }, 5000, "Playlist should have 1 song after context menu Add to Queue");
+        
+        // Clean up
+        mainWindow.appSettings.enabledLibraries = "{}";
+    }
 }

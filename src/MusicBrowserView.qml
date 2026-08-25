@@ -419,6 +419,8 @@ Item {
                                     if (model.isFolder) {
                                         contextMenu.folderId = model.parentId;
                                         contextMenu.popup();
+                                    } else {
+                                        trackContextMenu.popup();
                                     }
                                 } else {
                                     if (model.isFolder) {
@@ -460,6 +462,30 @@ Item {
                         property var dragData: {"title": model.title, "album": model.album !== undefined ? model.album : "", "artist": model.artist !== undefined ? model.artist : "", "mediaUrl": model.mediaUrl, "duration": model.duration, "isFolder": model.isFolder, "parentId": model.parentId, "ratingKey": model.nodeId || ""}
                     }
                     
+                    Menu {
+                        id: trackContextMenu
+                        objectName: "trackContextMenu"
+                        background: Rectangle {
+                            color: "#222"
+                            radius: 4
+                            border.color: "#444"
+                            border.width: 1
+                        }
+                        MenuItem {
+                            text: "Add to Queue"
+                            contentItem: Text {
+                                text: parent.text
+                                color: "#E5A00D"
+                                font.pixelSize: 16
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            onTriggered: {
+                                playlistQueue.playlistModel.append({"title": model.title, "album": model.album !== undefined ? model.album : "", "artist": model.artist !== undefined ? model.artist : "", "mediaUrl": model.mediaUrl, "duration": model.duration, "isSelected": false});
+                            }
+                        }
+                    }
+
                     Menu {
                         id: contextMenu
                         objectName: "contextMenu"
