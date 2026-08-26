@@ -937,6 +937,31 @@ Item {
                             border.width: 1
                         }
                         MenuItem {
+                            objectName: "showInTreeMenuItem"
+                            text: "Show in TreeView"
+                            contentItem: Text {
+                                text: parent.text
+                                color: "#E5A00D"
+                                font.pixelSize: 16
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            onTriggered: {
+                                var rk = playlistItemContextMenu.trackRatingKey;
+                                if (root.boundPlayerView && root.boundPlayerView.parent && root.boundPlayerView.parent.locateTrackInTree) {
+                                    root.boundPlayerView.parent.locateTrackInTree(rk);
+                                } else {
+                                    var p = root;
+                                    while (p && p.objectName !== "musicBrowserView") {
+                                        p = p.parent;
+                                    }
+                                    if (p && p.locateTrackInTree) {
+                                        p.locateTrackInTree(rk);
+                                    }
+                                }
+                            }
+                        }
+                        MenuItem {
                             objectName: "detailsMenuItem"
                             text: "Details"
                             contentItem: Text {

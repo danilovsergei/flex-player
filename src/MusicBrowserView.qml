@@ -245,6 +245,205 @@ Item {
     function deleteSelectedItems() { playlistQueue.deleteSelectedItems(); }
     function triggerShortcut(name) { playlistQueue.triggerShortcut(name); }
     function recursivelyAddFolder(id, idx) { playlistQueue.recursivelyAddFolder(id, idx); }
+
+    function fetchAsync(endpoint, callback) {
+        var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
+        var token = appCtrl.currentServerToken;
+        var req = new XMLHttpRequest();
+        var arr = root.activeRequests;
+        arr.push(req);
+        root.activeRequests = arr;
+        
+        req.open("GET", url + endpoint); // Async
+        req.setRequestHeader("X-Plex-Token", token);
+        req.setRequestHeader("Accept", "application/json");
+        req.onreadystatechange = function() {
+            if (req.readyState === XMLHttpRequest.DONE) {
+                console.warn("DEBUG fetchAsync endpoint: " + endpoint + " status: " + req.status);
+                var res = null;
+                if (req.status === 200) {
+                    try { res = JSON.parse(req.responseText); } catch (e) {}
+                }
+                
+                var arr2 = root.activeRequests;
+                var idx = arr2.indexOf(req);
+                if (idx !== -1) { arr2.splice(idx, 1); root.activeRequests = arr2; }
+                
+                callback(res);
+            }
+        };
+        req.send();
+    }
+
+    function locateTrackInTree(ratingKey) {
+        root.leftViewMode = 0; // Switch to Folders
+        console.warn("Locating track " + ratingKey);
+        
+        fetchAsync("/library/metadata/" + ratingKey, function(meta) {
+            console.warn("RAW META: " + JSON.stringify(meta));
+            var metaItems = meta && meta.MediaContainer ? (meta.MediaContainer.Metadata || meta.MediaContainer.MetadataItem) : null;
+            if (!metaItems || metaItems.length === 0) {
+                console.warn("Could not find track metadata");
+                return;
+            }
+            
+            var trackObj = metaItems[0];
+            if (!trackObj.Media || trackObj.Media.length === 0 || !trackObj.Media[0].Part || trackObj.Media[0].Part.length === 0) return;
+            var filePath = trackObj.Media[0].Part[0].file;
+            if (!filePath) return;
+            
+            console.warn("Track physical path: " + filePath);
+            var parts = filePath.split("/").filter(function(p) { return p !== ""; });
+            var libId = appCtrl.currentLibraryId;
+            
+            fetchAsync("/library/sections/" + libId + "/folder", function(rootFoldersRaw) {
+                var fList = rootFoldersRaw && rootFoldersRaw.MediaContainer ? (rootFoldersRaw.MediaContainer.Metadata || rootFoldersRaw.MediaContainer.MetadataItem) : null;
+                if (!fList) return;
+                
+                var startIdx = -1;
+                console.warn("DEBUG root folder parsing - path parts length: " + parts.length + ", parts: " + JSON.stringify(parts));
+                for (var i = 0; i < parts.length; i++) {
+                    for (var j = 0; j < fList.length; j++) {
+                        if (i === 0) console.warn("DEBUG checking against root folder: " + fList[j].title);
+                        if (fList[j].title === parts[i]) {
+                            startIdx = i;
+                            break;
+                        }
+                    }
+                    if (startIdx !== -1) break;
+                }
+                
+                if (startIdx === -1) {
+                    console.warn("Could not match any path parts to root folders!");
+                    return;
+                }
+                
+                var pathNodes = [];
+                var currentParent = "";
+                
+                function fetchNextLevel(k) {
+                    if (k >= parts.length) {
+                        console.warn("Computed pathNodes length: " + pathNodes.length);
+                        if (pathNodes.length > 0) {
+                            _pathToExpand = pathNodes;
+                            _expandPathIndex = 0;
+                            _expandNextNode();
+                        }
+                        return;
+                    }
+                    
+                    var part = parts[k];
+                    var endpoint = "/library/sections/" + libId + "/folder";
+                    if (currentParent !== "") endpoint += "?parent=" + encodeURIComponent(currentParent);
+                    
+                    fetchAsync(endpoint, function(levelData) {
+                        var items = levelData && levelData.MediaContainer ? (levelData.MediaContainer.Metadata || levelData.MediaContainer.MetadataItem) : null;
+                        if (!items) {
+                            fetchNextLevel(parts.length); // break
+                            return;
+                        }
+                        
+                        var foundTrack = false;
+                        for (var m = 0; m < items.length; m++) {
+                            var item = items[m];
+                            if (item.type === "track") {
+                                var mfile = (item.Media && item.Media.length > 0 && item.Media[0].Part && item.Media[0].Part.length > 0) ? item.Media[0].Part[0].file : "";
+                                if (item.ratingKey === ratingKey || item.id == ratingKey || mfile === filePath || item.title === part || item.title + ".flac" === part || item.title + ".mp3" === part) {
+                                    console.warn("Found target track!");
+                                    var tKey = item.ratingKey ? String(item.ratingKey) : (item.id ? String(item.id) : (item.key ? String(item.key) : ""));
+                                    pathNodes.push({ratingKey: tKey});
+                                    foundTrack = true;
+                                    break;
+                                }
+                            }
+                        }
+                        
+                        if (foundTrack) {
+                            fetchNextLevel(parts.length); // break
+                            return;
+                        }
+                        
+                        var foundFolder = false;
+                        for (var n = 0; n < items.length; n++) {
+                            if (items[n].title === part) {
+                                var pId = items[n].ratingKey ? String(items[n].ratingKey) : (items[n].id ? String(items[n].id) : "");
+                                if (!pId) {
+                                    var fKey = items[n].key || "";
+                                    var pMatch = fKey.match(/parent=(\d+)/);
+                                    pId = pMatch ? pMatch[1] : fKey;
+                                }
+                                console.warn("Found folder " + part + " -> " + pId);
+                                pathNodes.push({ratingKey: pId});
+                                currentParent = pId;
+                                foundFolder = true;
+                                break;
+                            }
+                        }
+                        
+                        if (foundFolder) {
+                            fetchNextLevel(k + 1);
+                        } else {
+                            console.warn("Could not find part " + part + " in current directory");
+                            fetchNextLevel(parts.length); // break
+                        }
+                    });
+                }
+                
+                fetchNextLevel(startIdx);
+            });
+        });
+    }
+
+    property var _pathToExpand: []
+    property int _expandPathIndex: 0
+    property var _expandTimer: Timer {
+        interval: 200
+        repeat: false
+        onTriggered: root._expandNextNode()
+    }
+
+    function _expandNextNode() {
+        console.warn("DEBUG _expandNextNode: index=" + _expandPathIndex + " len=" + _pathToExpand.length);
+        if (_expandPathIndex >= _pathToExpand.length) return;
+        var targetKey = _pathToExpand[_expandPathIndex].ratingKey || _pathToExpand[_expandPathIndex].key || "";
+        console.warn("DEBUG _expandNextNode: targetKey=" + targetKey);
+        
+        var foundIdx = -1;
+        for (var i = 0; i < treeModel.count; i++) {
+            var nId = treeModel.get(i).nodeId;
+            if (nId === targetKey || nId.indexOf("parent=" + targetKey) !== -1) {
+                foundIdx = i;
+                break;
+            }
+        }
+        console.warn("DEBUG _expandNextNode: foundIdx=" + foundIdx);
+        
+        if (foundIdx !== -1) {
+            var node = treeModel.get(foundIdx);
+            if (_expandPathIndex === _pathToExpand.length - 1) {
+                treeListView.currentIndex = foundIdx;
+                treeListView.positionViewAtIndex(foundIdx, ListView.Center);
+                treeListView.forceActiveFocus();
+                if (typeof mainWindow !== "undefined") {
+                    mainWindow.currentTab = 7; // Ensure tab is active
+                }
+            } else {
+                if (!node.expanded) {
+                    treeModel.setProperty(foundIdx, "expanded", true);
+                    root.loadFolder(appCtrl.currentLibraryId, node.nodeId, node.depth + 1, foundIdx + 1, node.nodeId);
+                    // Wait for load to finish
+                    _expandTimer.start();
+                    return;
+                } else {
+                    _expandPathIndex++;
+                    _expandNextNode();
+                }
+            }
+        } else {
+            // Wait for node to load
+            _expandTimer.start();
+        }
+    }
     function addPlexPlaylist(id, idx) { playlistQueue.addPlexPlaylist(id, idx); }
     function getQueueRatingKeys() { return playlistQueue.getQueueRatingKeys(); }
     function saveQueueAsNewPlaylist(title) { playlistQueue.saveQueueAsNewPlaylist(title); }
@@ -306,7 +505,7 @@ Item {
                         var item = items[i];
                         var isDir = (item.type === undefined || item.type === "folder" || item.type === "artist" || item.type === "album");
                         
-                        var itemKey = item.ratingKey || item.key || "";
+                        var itemKey = item.ratingKey ? String(item.ratingKey) : (item.id ? String(item.id) : (item.key ? String(item.key) : ""));
                         var pId = "";
                         if (isDir && itemKey) {
                             var pMatch = itemKey.match(/parent=(\d+)/);
@@ -350,7 +549,7 @@ Item {
                         }
 
                         var node = {
-                            "nodeId": itemKey,
+                            "nodeId": (isDir && pId) ? pId : itemKey,
                             "title": parsedTitle,
                             "album": parsedAlbum,
                             "artist": parsedArtist,
@@ -362,7 +561,7 @@ Item {
                             "mediaUrl": trackUrl,
                             "duration": item.duration || 0,
                             "parentTreeId": parentModelId || "",
-                            "ratingKey": itemKey || ""
+                            "ratingKey": (isDir && pId) ? pId : (itemKey || "")
                         };
                         
                         if (insertIndex === -1) {
@@ -552,7 +751,7 @@ Item {
                     
                     Rectangle {
                         anchors.fill: parent
-                        color: mouseArea.containsMouse ? "#333" : "transparent"
+                        color: treeListView.currentIndex === index ? "#444444" : (mouseArea.containsMouse ? "#333" : "transparent")
                         radius: 4
                         
                         RowLayout {
@@ -584,6 +783,8 @@ Item {
                             drag.target: dragProxyItem
                             
                             onPressed: function(mouse) {
+                                treeListView.currentIndex = index;
+                                treeListView.forceActiveFocus();
                                 globalOverlay.activeDragItem = dragProxyItem;
                             }
                             

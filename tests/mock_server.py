@@ -351,7 +351,7 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
                         "size": 2,
                         "Metadata": [
                             { "ratingKey": "602", "title": "Track 3", "type": "track", "duration": 180000, "Media": [{"Part": [{"file": "/media/track3.mp3"}]}] },
-                            { "ratingKey": "603", "title": "Track 4", "type": "track", "duration": 180000, "Media": [{"Part": [{"file": "/media/track4.mp3"}]}] }
+                            { "ratingKey": "603", "title": "Track 4", "type": "track", "duration": 180000, "Media": [{"Part": [{"file": "/media/Album X/track4.mp3"}]}] }
                         ]
                     }
                 }
@@ -360,7 +360,7 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
                     "MediaContainer": {
                         "size": 2,
                         "Metadata": [
-                            { "ratingKey": "500", "title": "Artist A", "type": "folder" },
+                            { "ratingKey": "500", "title": "media", "type": "folder" },
                             { "ratingKey": "600", "title": "Track 1", "parentTitle": "Mock Album", "grandparentTitle": "Mock Artist", "type": "track", "duration": 180000, "Media": [{"Part": [{"file": "/media/track1.mp3"}]}] },
                             { "ratingKey": "604", "title": "", "type": "track", "duration": 180000, "Media": [{"Part": [{"file": "/export/Storage/Music/punk/Fallback Artist/2010 - Fallback Album!/01 - Track Fallback.mp3"}]}] }
                         ]
@@ -452,9 +452,47 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
             else:
                 response_data = {"MediaContainer": {"size": 0, "Metadata": []}}
 
+        elif path.startswith("/library/metadata/") and path.endswith("/tree"):
+            rk = path.split("/")[3]
+            nodes = []
+            if rk == "603":
+                nodes = [
+                    { "ratingKey": "500", "title": "Artist A", "type": "folder" },
+                    { "ratingKey": "501", "title": "Album X", "type": "folder" },
+                    { "ratingKey": "603", "title": "Track 4", "type": "track" }
+                ]
+            elif rk == "600":
+                nodes = [
+                    { "ratingKey": "500", "title": "Artist A", "type": "folder" },
+                    { "ratingKey": "600", "title": "Track 1", "type": "track" }
+                ]
+            else:
+                nodes = [
+                    { "ratingKey": "500", "title": "Artist A", "type": "folder" },
+                    { "ratingKey": rk, "title": "Track", "type": "track" }
+                ]
+            
+            response_data = {
+                "MediaContainer": {
+                    "size": len(nodes),
+                    "Metadata": nodes
+                }
+            }
         elif "/library/metadata/" in path:
             ratingKey = path.split("/")[-1]
-            if ratingKey == "999": # test_38_dropdown_dynamic_width
+            if ratingKey == "603":
+                response_data = {
+                    "MediaContainer": {
+                        "Metadata": [{
+                            "ratingKey": "603",
+                            "title": "Track 4",
+                            "duration": 180000,
+                            "type": "track",
+                            "Media": [{"Part": [{"key": "/library/parts/603/file.mkv", "file": "/media/Album X/track4.mp3"}]}]
+                        }]
+                    }
+                }
+            elif ratingKey == "999": # test_38_dropdown_dynamic_width
                 response_data = {
                     "MediaContainer": {
                         "Metadata": [{
@@ -475,6 +513,18 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
                                     ]
                                 }]
                             }]
+                        }]
+                    }
+                }
+            elif ratingKey == "603":
+                response_data = {
+                    "MediaContainer": {
+                        "Metadata": [{
+                            "ratingKey": "603",
+                            "title": "Track 4",
+                            "duration": 180000,
+                            "type": "track",
+                            "Media": [{"Part": [{"key": "/library/parts/603/file.mkv", "file": "/media/Album X/track4.mp3"}]}]
                         }]
                     }
                 }
