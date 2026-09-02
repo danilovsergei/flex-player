@@ -28,3 +28,4 @@ tests/docker_plex_server/config/
 tests/docker_plex_server/config_shared_lib/
 tests/docker_plex_server/media/
 
+.aider*
