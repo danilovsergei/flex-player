@@ -81,6 +81,62 @@ ApplicationWindow {
     property bool isFullScreenMode: manualFullScreen || mainWindow.visibility === Window.FullScreen || mainWindow.visibility === Window.AutomaticVisibility
 
     readonly property color plexOrange: "#E5A00D"
+    property var _pendingMatchPreThumbs: ({})
+
+    function isCurrentDetailsItem(serverUrl, ratingKey) {
+        return mainWindow.currentTab === 3 &&
+            mainWindow.resolveDetailsServerUrl() === serverUrl &&
+            movieDetailsView.detailsData &&
+            movieDetailsView.detailsData.ratingKey &&
+            movieDetailsView.detailsData.ratingKey.toString() === ratingKey;
+    }
+
+    function handleMetadataMutation(serverUrl, token, ratingKey, success, errorMessage, mode, preThumb) {
+        var isCurrentItem = mainWindow.isCurrentDetailsItem(serverUrl, ratingKey);
+        if (!success) {
+            if (isCurrentItem) {
+                if (mode === "match") {
+                    movieDetailsView.isMatching = false;
+                } else {
+                    movieDetailsView.isUnmatching = false;
+                }
+                movieDetailsView.unmatchError = "Failed to " + mode + ": " + errorMessage;
+            }
+            return;
+        }
+        if (isCurrentItem) {
+            controller.detailsModel.fetchItemDetails(serverUrl, token, ratingKey);
+        }
+        unmatchThumbPollTimer.startPolling(serverUrl, token, ratingKey, mode, preThumb || "");
+        mainWindow.refreshAllViewsAfterMutation();
+    }
+
+    function resolveDetailsServerUrl() {
+        return controller.detailsModel.currentServerUrl !== "" ? controller.detailsModel.currentServerUrl : appSettings.serverUrl;
+    }
+
+    function resolveDetailsServerToken() {
+        return controller.detailsModel.currentServerToken !== "" ? controller.detailsModel.currentServerToken : appSettings.token;
+    }
+
+    function refreshAllViewsAfterMutation() {
+        var shouldRefreshBrowser = (libraryView.libraryTab === 2 || controller.libraryAllModel.rowCount() > 0);
+        controller.refreshAllContent();
+
+        if (shouldRefreshBrowser && libraryView.browserView && typeof libraryView.browserView.applyFilters === "function") {
+            libraryView.browserView.applyFilters();
+        }
+
+        if (mainWindow.currentCollectionId !== "") {
+            var colUrl = (currentCollectionServerUrl && currentCollectionServerUrl !== "") ? currentCollectionServerUrl : (controller.currentServerUrl !== "" ? controller.currentServerUrl : controller.connectionManager.activeUrl);
+            var colToken = (currentCollectionServerToken && currentCollectionServerToken !== "") ? currentCollectionServerToken : appSettings.token;
+            controller.collectionMoviesModel.fetchEndpoint(colUrl, colToken, "/library/collections/" + mainWindow.currentCollectionId + "/children");
+        }
+
+        if (controller.lastSearchQuery !== "") {
+            controller.performSearch(controller.lastSearchQuery);
+        }
+    }
 
     function startupLogic() { controller.startupLogic() }
     function loadLibraryContent(id, title, type, serverUrl, uniqueId, serverToken, serverName) { 
@@ -337,6 +393,123 @@ ApplicationWindow {
     }
 
     Timer {
+        id: unmatchThumbPollTimer
+        objectName: "unmatchThumbPollTimer"
+        property string pendingServerUrl: ""
+        property string pendingToken: ""
+        property string pendingRatingKey: ""
+        property string pendingMode: "unmatch"
+        property string baselineThumb: ""
+        property bool sawPostMatchBaseline: false
+        property int attempts: 0
+        property int maxAttempts: 20
+        property int pollIntervalMs: 1500
+        property bool pollInFlight: false
+        property int pollGeneration: 0
+        interval: pollIntervalMs
+        repeat: true
+
+        function hasRichMetadata(meta) {
+            if (!meta) return false;
+            return Boolean(
+                (meta.summary && meta.summary !== "") ||
+                (Array.isArray(meta.Genre) && meta.Genre.length > 0) ||
+                (Array.isArray(meta.Role) && meta.Role.length > 0)
+            );
+        }
+
+        function observeMetadata(meta) {
+            if (!meta) return false;
+            var hasThumb = Boolean(meta.thumb && meta.thumb !== "");
+            if (pendingMode === "match") {
+                if (movieDetailsView.isUnmatchedGuid(meta.guid)) return false;
+                if (!hasThumb) {
+                    sawPostMatchBaseline = true;
+                    return false;
+                }
+                if (hasRichMetadata(meta)) return true;
+                if (!sawPostMatchBaseline) {
+                    sawPostMatchBaseline = true;
+                    if (baselineThumb === "") return true;
+                    // Plex synchronously bumps /thumb/<ts> on PUT /match before agents write the real poster/summary.
+                    baselineThumb = meta.thumb;
+                    return false;
+                }
+                return meta.thumb !== baselineThumb;
+            }
+            return hasThumb;
+        }
+
+        function startPolling(serverUrl, token, ratingKey, mode, prevThumb) {
+            pollGeneration++;
+            pendingServerUrl = serverUrl;
+            pendingToken = token;
+            pendingRatingKey = ratingKey;
+            pendingMode = mode || "unmatch";
+            baselineThumb = prevThumb || "";
+            sawPostMatchBaseline = false;
+            attempts = 0;
+            pollInFlight = false;
+            restart();
+        }
+
+        function stopPolling() {
+            pollGeneration++;
+            stop();
+            pendingServerUrl = "";
+            pendingToken = "";
+            pendingRatingKey = "";
+            pendingMode = "unmatch";
+            baselineThumb = "";
+            sawPostMatchBaseline = false;
+            attempts = 0;
+            pollInFlight = false;
+        }
+
+        onTriggered: {
+            if (pendingRatingKey === "" || pendingServerUrl === "") {
+                stopPolling();
+                return;
+            }
+            if (pollInFlight) return;
+            attempts++;
+            if (attempts > maxAttempts) {
+                stopPolling();
+                return;
+            }
+            var sUrl = pendingServerUrl;
+            var sTok = pendingToken;
+            var rk = pendingRatingKey;
+            var gen = pollGeneration;
+            pollInFlight = true;
+            controller.connectionManager.fetchJson(sUrl + "/library/metadata/" + encodeURIComponent(rk), sTok, function(responseText) {
+                if (unmatchThumbPollTimer.pollGeneration !== gen) {
+                    return;
+                }
+                unmatchThumbPollTimer.pollInFlight = false;
+                if (!responseText) {
+                    return;
+                }
+                try {
+                    var parsed = JSON.parse(responseText);
+                    var meta = parsed.MediaContainer && parsed.MediaContainer.Metadata ? parsed.MediaContainer.Metadata[0] : null;
+                    if (unmatchThumbPollTimer.observeMetadata(meta)) {
+                        unmatchThumbPollTimer.stopPolling();
+                        if (mainWindow.isCurrentDetailsItem(sUrl, rk)) {
+                            movieDetailsView.mediaRefreshNonce++;
+                            if (movieDetailsView.rawJson === responseText) movieDetailsView.resetUnmatchState();
+                            movieDetailsView.rawJson = responseText;
+                        }
+                        mainWindow.refreshAllViewsAfterMutation();
+                    }
+                } catch(e) {
+                    console.warn("unmatchThumbPollTimer parse error:", e);
+                }
+            });
+        }
+    }
+
+    Timer {
         id: refreshCollectionsTimer
         interval: 1000
         onTriggered: {
@@ -423,6 +596,12 @@ ApplicationWindow {
                         playerView.visible = true
                         playerView.playMedia(mediaUrl, viewOffset, ratingKey, duration, audioId, subId, streams)
                     }
+                    onUnmatchRequested: function(ratingKey) {
+                        controller.detailsModel.unmatchItem(mainWindow.resolveDetailsServerUrl(), mainWindow.resolveDetailsServerToken(), ratingKey);
+                    }
+                    onMatchDialogRequested: function(ratingKey, title, year) {
+                        matchMovieDialog.openForMovie(mainWindow.resolveDetailsServerUrl(), mainWindow.resolveDetailsServerToken(), ratingKey, title, year);
+                    }
                 }
                 
 
@@ -489,8 +668,17 @@ ApplicationWindow {
                 function onItemDetailsLoaded(jsonString) {
                     try {
                         var parsed = JSON.parse(jsonString);
-                        var type = parsed.MediaContainer.Metadata[0].type;
+                        var meta = parsed.MediaContainer.Metadata[0];
+                        var type = meta.type;
                         console.warn("onItemDetailsLoaded: got type " + type);
+
+                        if (meta && meta.ratingKey &&
+                            meta.ratingKey.toString() === unmatchThumbPollTimer.pendingRatingKey &&
+                            mainWindow.resolveDetailsServerUrl() === unmatchThumbPollTimer.pendingServerUrl &&
+                            unmatchThumbPollTimer.observeMetadata(meta)) {
+                            unmatchThumbPollTimer.stopPolling();
+                            movieDetailsView.mediaRefreshNonce++;
+                        }
                         
                         if (mainWindow.currentTab === 0 || mainWindow.currentTab === 1 || mainWindow.currentTab === 2 || mainWindow.currentTab === 7) {
                             mainWindow.previousTab = mainWindow.currentTab;
@@ -512,6 +700,7 @@ ApplicationWindow {
                             playlistDetailsView.rawJson = jsonString;
                             mainWindow.currentTab = 10;
                         } else {
+                            if (movieDetailsView.rawJson === jsonString) movieDetailsView.resetUnmatchState();
                             movieDetailsView.rawJson = jsonString;
                             mainWindow.currentTab = 3;
                         }
@@ -519,9 +708,23 @@ ApplicationWindow {
                         if (mainWindow.currentTab === 0 || mainWindow.currentTab === 1 || mainWindow.currentTab === 2 || mainWindow.currentTab === 7) {
                             mainWindow.previousTab = mainWindow.currentTab;
                         }
+                        if (movieDetailsView.rawJson === jsonString) movieDetailsView.resetUnmatchState();
                         movieDetailsView.rawJson = jsonString;
                         mainWindow.currentTab = 3;
                     }
+                }
+
+                function onItemUnmatched(serverUrl, token, ratingKey, success, errorMessage) {
+                    mainWindow.handleMetadataMutation(serverUrl, token, ratingKey, success, errorMessage, "unmatch", "");
+                }
+
+                function onItemMatched(serverUrl, token, ratingKey, success, errorMessage) {
+                    var key = serverUrl + "|" + ratingKey;
+                    var preThumb = mainWindow._pendingMatchPreThumbs.hasOwnProperty(key)
+                        ? mainWindow._pendingMatchPreThumbs[key]
+                        : "";
+                    delete mainWindow._pendingMatchPreThumbs[key];
+                    mainWindow.handleMetadataMutation(serverUrl, token, ratingKey, success, errorMessage, "match", preThumb);
                 }
             }
         }
@@ -550,6 +753,26 @@ ApplicationWindow {
             }
             controller.refreshAllContent();
             rootLayout.visible = true
+        }
+    }
+
+    MatchMovieDialog {
+        id: matchMovieDialog
+        connectionManager: controller.connectionManager
+        onMatchSelected: function(guid, name, year) {
+            var sUrl = matchMovieDialog.serverUrl;
+            var sTok = matchMovieDialog.serverToken;
+            var rk = matchMovieDialog.ratingKey;
+            var isCurrent = mainWindow.isCurrentDetailsItem(sUrl, rk);
+            var preThumb = (isCurrent && movieDetailsView.detailsData.thumb)
+                ? movieDetailsView.detailsData.thumb.toString()
+                : "";
+            mainWindow._pendingMatchPreThumbs[sUrl + "|" + rk] = preThumb;
+            if (isCurrent) {
+                movieDetailsView.isMatching = true;
+                movieDetailsView.unmatchError = "";
+            }
+            controller.detailsModel.matchItem(sUrl, sTok, rk, guid, name, year);
         }
     }
 

@@ -13,7 +13,21 @@ Item {
     property var rootApp: null
     property string rawJson: "{}"
     property var detailsData: null
+    property bool isUnmatching: false
+    property bool isMatching: false
+    property string unmatchError: ""
+    function isUnmatchedGuid(guid) {
+        return typeof guid === "string" && (
+            guid.indexOf("local://") === 0 ||
+            guid.indexOf("tv.plex.agents.none://") === 0 ||
+            guid.indexOf("com.plexapp.agents.none://") === 0
+        );
+    }
 
+    readonly property bool isMovieItem: detailsData !== null && detailsData !== undefined && Boolean(detailsData.ratingKey) && (!detailsData.type || detailsData.type === "movie")
+    readonly property bool isAlreadyUnmatched: detailsData !== null && detailsData !== undefined && isUnmatchedGuid(detailsData.guid)
+
+    property int mediaRefreshNonce: 0
     property int maxComboWidth: 250
 
     TextMetrics {
@@ -44,8 +58,16 @@ Item {
 
     signal backRequested()
     signal playMediaRequested(string title, string mediaUrl, int viewOffset, string ratingKey, int duration, string audioId, string subId, var streams)
+    signal unmatchRequested(string ratingKey)
+    signal matchDialogRequested(string ratingKey, string title, string year)
 
-    onRawJsonChanged: {
+    function resetUnmatchState() {
+        isUnmatching = false
+        isMatching = false
+        unmatchError = ""
+    }
+
+    function parseRawJson() {
         console.log("rawJson string length:", rawJson ? rawJson.length : 0)
         if (rawJson !== "{}" && rawJson !== "undefined" && rawJson !== "") {
             try {
@@ -62,9 +84,14 @@ Item {
             }
         }
     }
+
+    onRawJsonChanged: {
+        resetUnmatchState()
+        parseRawJson()
+    }
     
     onVisibleChanged: {
-        if (visible) rawJsonChanged()
+        if (visible) parseRawJson()
     }
 
     function formatMins(ms) {
@@ -133,7 +160,7 @@ Item {
                     objectName: "detailsPoster"
                     Layout.preferredWidth: 300
                     Layout.preferredHeight: 450
-                    source: detailsData && detailsData.thumb ? (rootApp ? (rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerUrl !== "" ? rootApp.controller.detailsModel.currentServerUrl : (rootApp ? rootApp.serverUrl : "")) + detailsData.thumb + "?X-Plex-Token=" + (rootApp.controller.detailsModel.currentServerToken !== "" ? rootApp.controller.detailsModel.currentServerToken : rootApp.token) : "") : ""
+                    source: detailsData && detailsData.thumb ? (rootApp ? (rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerUrl !== "" ? rootApp.controller.detailsModel.currentServerUrl : (rootApp ? rootApp.serverUrl : "")) + detailsData.thumb + "?X-Plex-Token=" + (rootApp.controller.detailsModel.currentServerToken !== "" ? rootApp.controller.detailsModel.currentServerToken : rootApp.token) + (root.mediaRefreshNonce > 0 ? "&_r=" + root.mediaRefreshNonce : "") : "") : ""
                     fillMode: Image.PreserveAspectCrop
                 }
 
@@ -170,12 +197,14 @@ Item {
 
                 RowLayout {
                     spacing: 20
-                    Text { text: detailsData && detailsData.year ? detailsData.year : ""; color: "#aaaaaa"; font.pixelSize: 18 }
-                    Text { text: detailsData && detailsData.duration ? formatMins(detailsData.duration) + " mins" : ""; color: "#aaaaaa"; font.pixelSize: 18 }
-                    Text { objectName: "detailsContentRating"; text: detailsData && detailsData.contentRating ? detailsData.contentRating : ""; color: "#aaaaaa"; font.pixelSize: 18 }
+                    visible: detailsYearText.text !== "" || detailsDurationText.text !== "" || detailsContentRatingText.text !== "" || ratingsRepeater.count > 0
+                    Text { id: detailsYearText; objectName: "detailsYear"; text: detailsData && detailsData.year ? detailsData.year : ""; visible: text !== ""; color: "#aaaaaa"; font.pixelSize: 18 }
+                    Text { id: detailsDurationText; objectName: "detailsDuration"; text: detailsData && detailsData.duration ? formatMins(detailsData.duration) + " mins" : ""; visible: text !== ""; color: "#aaaaaa"; font.pixelSize: 18 }
+                    Text { id: detailsContentRatingText; objectName: "detailsContentRating"; text: detailsData && detailsData.contentRating ? detailsData.contentRating : ""; visible: text !== ""; color: "#aaaaaa"; font.pixelSize: 18 }
                     RowLayout {
                         spacing: 15
                         Repeater {
+                            id: ratingsRepeater
                             model: {
                                 if (!detailsData) return [];
                                 var ratings = [];
@@ -281,14 +310,24 @@ Item {
                         for (var i=0; i<detailsData.Genre.length; i++) g.push(detailsData.Genre[i].tag);
                         return g.join(", ");
                     }
+                    visible: text !== ""
                     color: "white"
                     font.pixelSize: 18
                     font.italic: true
                 }
 
                 Text {
-                    text: detailsData && detailsData.summary ? detailsData.summary : ""
-                    color: "white"
+                    id: detailsSummaryText
+                    objectName: "detailsSummary"
+                    readonly property bool showingUnmatchedNotice: (!detailsData || !detailsData.summary || detailsData.summary === "") && root.isMovieItem && root.isAlreadyUnmatched
+                    text: {
+                        if (detailsData && detailsData.summary && detailsData.summary !== "") return detailsData.summary;
+                        if (showingUnmatchedNotice) return "Movie is not matched";
+                        return "";
+                    }
+                    visible: text !== ""
+                    color: showingUnmatchedNotice ? "#aaaaaa" : "white"
+                    font.italic: showingUnmatchedNotice
                     font.pixelSize: 16
                     wrapMode: Text.WordWrap
                     Layout.fillWidth: true
@@ -297,8 +336,9 @@ Item {
 
 
                 ColumnLayout {
+                    objectName: "detailsStreamsColumn"
                     spacing: 15
-                    Layout.topMargin: 20
+                    Layout.topMargin: detailsSummaryText.showingUnmatchedNotice ? 4 : 20
 
                     RowLayout {
                         spacing: 20
@@ -417,6 +457,54 @@ Item {
                         contentItem: Text { text: watchedBtn.text; color: "white"; font.pixelSize: 16; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                         background: Rectangle { implicitWidth: 140; implicitHeight: 40; color: "#444444"; radius: 8 }
                     }
+
+                    Button {
+                        id: unmatchBtn
+                        objectName: "detailsUnmatchButton"
+                        visible: root.isMovieItem
+                        enabled: !root.isUnmatching && !root.isMatching
+                        text: root.isUnmatching ? "Unmatching..." : (root.isMatching ? "Matching..." : (root.isAlreadyUnmatched ? "Match" : "Unmatch"))
+                        implicitWidth: Math.max(120, unmatchBtnText.implicitWidth + 32)
+                        implicitHeight: 40
+                        contentItem: Text {
+                            id: unmatchBtnText
+                            text: unmatchBtn.text
+                            color: "white"
+                            font.pixelSize: 16
+                            font.bold: true
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                        background: Rectangle {
+                            color: unmatchBtn.enabled && unmatchBtn.hovered ? "#555555" : "#444444"
+                            radius: 8
+                        }
+                        onClicked: {
+                            if (!detailsData || !detailsData.ratingKey || root.isUnmatching || root.isMatching) {
+                                return
+                            }
+                            root.unmatchError = ""
+                            if (root.isAlreadyUnmatched) {
+                                var initTitle = detailsData.title ? detailsData.title.toString() : ""
+                                var initYear = (detailsData.year !== undefined && detailsData.year !== null) ? detailsData.year.toString() : ""
+                                root.matchDialogRequested(detailsData.ratingKey.toString(), initTitle, initYear)
+                            } else {
+                                root.isUnmatching = true
+                                root.unmatchRequested(detailsData.ratingKey.toString())
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    id: unmatchErrorText
+                    objectName: "detailsUnmatchError"
+                    visible: root.unmatchError !== ""
+                    text: root.unmatchError
+                    color: "#ff6b6b"
+                    font.pixelSize: 14
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
                 }
             }
         }

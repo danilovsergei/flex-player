@@ -622,6 +622,67 @@ void PlexModel::fetchItemDetails(const QString &serverUrl, const QString &token,
     });
 }
 
+void PlexModel::sendMetadataPut(const QUrl &url, const QString &effectiveUrl, const QString &effectiveToken, const QString &ratingKey, const char *actionName, bool isMatch) {
+    QNetworkRequest request(url);
+    request.setRawHeader("Accept", "application/json");
+    request.setRawHeader("X-Plex-Token", effectiveToken.toUtf8());
+    QNetworkReply *reply = m_networkManager->put(request, QByteArray());
+    connect(reply, &QNetworkReply::sslErrors, reply, [reply](const QList<QSslError>&) { reply->ignoreSslErrors(); });
+    connect(reply, &QNetworkReply::finished, this, [this, reply, effectiveUrl, effectiveToken, ratingKey, url, actionName, isMatch]() {
+        int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        bool statusOk = (httpStatus >= 200 && httpStatus < 300);
+        bool ok = (reply->error() == QNetworkReply::NoError) && statusOk;
+        QString errMsg;
+        if (!ok) {
+            errMsg = (httpStatus > 0)
+                ? QStringLiteral("HTTP %1: %2").arg(httpStatus).arg(reply->errorString())
+                : reply->errorString();
+            qDebug() << "[PlexModel]" << actionName << "failed for URL:" << url << "Error:" << errMsg;
+        }
+        if (isMatch) {
+            emit itemMatched(effectiveUrl, effectiveToken, ratingKey, ok, errMsg);
+        } else {
+            emit itemUnmatched(effectiveUrl, effectiveToken, ratingKey, ok, errMsg);
+        }
+        reply->deleteLater();
+    });
+}
+
+void PlexModel::unmatchItem(const QString &serverUrl, const QString &token, const QString &ratingKey) {
+    QString effectiveUrl = resolveUrl(serverUrl);
+    QString effectiveToken = !token.isEmpty() ? token : m_token;
+    if (effectiveUrl.isEmpty() || effectiveToken.isEmpty() || ratingKey.isEmpty()) {
+        emit itemUnmatched(effectiveUrl, effectiveToken, ratingKey, false, QStringLiteral("Missing server URL, token, or ratingKey"));
+        return;
+    }
+
+    QString encodedKey = QString::fromUtf8(QUrl::toPercentEncoding(ratingKey));
+    QUrl url(effectiveUrl + "/library/metadata/" + encodedKey + "/unmatch");
+    sendMetadataPut(url, effectiveUrl, effectiveToken, ratingKey, "unmatchItem", false);
+}
+
+void PlexModel::matchItem(const QString &serverUrl, const QString &token, const QString &ratingKey, const QString &guid, const QString &name, const QString &year) {
+    QString effectiveUrl = resolveUrl(serverUrl);
+    QString effectiveToken = !token.isEmpty() ? token : m_token;
+    if (effectiveUrl.isEmpty() || effectiveToken.isEmpty() || ratingKey.isEmpty() || guid.isEmpty()) {
+        emit itemMatched(effectiveUrl, effectiveToken, ratingKey, false, QStringLiteral("Missing server URL, token, ratingKey, or guid"));
+        return;
+    }
+
+    QString encodedKey = QString::fromUtf8(QUrl::toPercentEncoding(ratingKey));
+    QUrl url(effectiveUrl + "/library/metadata/" + encodedKey + "/match");
+    QUrlQuery query;
+    query.addQueryItem(QStringLiteral("guid"), guid);
+    if (!name.isEmpty()) {
+        query.addQueryItem(QStringLiteral("name"), name);
+    }
+    if (!year.isEmpty()) {
+        query.addQueryItem(QStringLiteral("year"), year);
+    }
+    url.setQuery(query);
+    sendMetadataPut(url, effectiveUrl, effectiveToken, ratingKey, "matchItem", true);
+}
+
 void PlexModel::executeSystemCommand(const QString &command) {
     if (command.isEmpty()) return;
     QString actualCommand = command;

@@ -13,6 +13,10 @@ COLLECTIONS = {
     "400": {"title": "Refresh Test Collection", "items": ["999"], "smart": False, "content": ""}
 }
 NEXT_COLLECTION_ID = 301
+UNMATCHED_ITEMS = set()
+UNMATCHED_POLL_COUNTS = {}
+MATCHED_OVERRIDES = {}
+MATCH_POLL_COUNTS = {}
 
 COLLECTION_FETCH_COUNT = 0
 PLAYLIST_ITEMS = {
@@ -39,6 +43,74 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
         parsed_path = urlparse(self.path)
         path = parsed_path.path
         query = parse_qs(parsed_path.query)
+
+        if path.startswith("/library/metadata/") and path.endswith("/unmatch"):
+            parts = path.split("/")
+            rk = parts[3] if len(parts) > 3 else ""
+            if rk == "998":
+                error_bytes = json.dumps({"error": "Simulated unmatch failure"}).encode("utf-8")
+                self.send_response(500)
+                self.send_header('Content-type', 'application/json')
+                self.send_header('Access-Control-Allow-Origin', '*')
+                self.send_header('Connection', 'close')
+                self.send_header('Content-Length', str(len(error_bytes)))
+                self.end_headers()
+                self.wfile.write(error_bytes)
+                return
+
+            if rk:
+                UNMATCHED_ITEMS.add(rk)
+                UNMATCHED_POLL_COUNTS[rk] = 0
+                MATCHED_OVERRIDES.pop(rk, None)
+                MATCH_POLL_COUNTS.pop(rk, None)
+            self.send_response(200)
+            self.send_header('Content-type', 'application/json')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.send_header('Connection', 'close')
+            json_bytes = b"{}"
+            self.send_header('Content-Length', str(len(json_bytes)))
+            self.end_headers()
+            self.wfile.write(json_bytes)
+            return
+
+        if path.startswith("/library/metadata/") and path.endswith("/match"):
+            parts = path.split("/")
+            rk = parts[3] if len(parts) > 3 else ""
+            guid = query.get("guid", [""])[0]
+            name = query.get("name", [""])[0]
+            year = query.get("year", [""])[0]
+            if rk == "998":
+                error_bytes = json.dumps({"error": "Simulated match failure"}).encode("utf-8")
+                self.send_response(500)
+                self.send_header('Content-type', 'application/json')
+                self.send_header('Access-Control-Allow-Origin', '*')
+                self.send_header('Connection', 'close')
+                self.send_header('Content-Length', str(len(error_bytes)))
+                self.end_headers()
+                self.wfile.write(error_bytes)
+                return
+
+            if rk:
+                UNMATCHED_ITEMS.discard(rk)
+                UNMATCHED_POLL_COUNTS.pop(rk, None)
+                MATCH_POLL_COUNTS[rk] = 0
+                resolved_name = name or ("Matched Movie " + rk)
+                MATCHED_OVERRIDES[rk] = {
+                    "guid": guid or ("plex://movie/matched-" + rk),
+                    "title": resolved_name,
+                    "year": int(year) if (year.isascii() and year.isdigit()) else 2026,
+                    "summary": "Matched description for " + resolved_name,
+                    "thumb": "/library/metadata/" + rk + "/thumb/matched-poster-1"
+                }
+            self.send_response(200)
+            self.send_header('Content-type', 'application/json')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.send_header('Connection', 'close')
+            json_bytes = b"{}"
+            self.send_header('Content-Length', str(len(json_bytes)))
+            self.end_headers()
+            self.wfile.write(json_bytes)
+            return
 
         if path.startswith("/playlists/") and path.endswith("/items"):
             pid = path.split("/")[2]
@@ -125,6 +197,21 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
         path = parsed_path.path
         query = parse_qs(parsed_path.query)
 
+        if path == "/tests/reset_unmatched":
+            UNMATCHED_ITEMS.clear()
+            UNMATCHED_POLL_COUNTS.clear()
+            MATCHED_OVERRIDES.clear()
+            MATCH_POLL_COUNTS.clear()
+            self.send_response(200)
+            self.send_header('Content-type', 'application/json')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.send_header('Connection', 'close')
+            json_bytes = b"{}"
+            self.send_header('Content-Length', str(len(json_bytes)))
+            self.end_headers()
+            self.wfile.write(json_bytes)
+            return
+
         if path.startswith("/library/collections"):
             col_title = query.get('title', [''])[0]
             if col_title:
@@ -209,6 +296,93 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
             return
 
         query = parse_qs(parsed_path.query)
+        if path == "/library/collections/302/children":
+            col_item = {
+                "type": "movie",
+                "title": "Collection Movie 102",
+                "ratingKey": "102",
+                "duration": 60000,
+                "viewOffset": 0,
+                "Media": [{"Part": [{"file": "/app/tests/dummy1.mkv"}]}]
+            }
+            if "102" in UNMATCHED_ITEMS:
+                col_item["guid"] = "tv.plex.agents.none://102"
+                col_item["title"] = "Unmatched File 102"
+                if UNMATCHED_POLL_COUNTS.get("102", 0) >= 2:
+                    col_item["thumb"] = "/library/metadata/102/thumb/1798262632"
+            elif "102" in MATCHED_OVERRIDES:
+                ov = MATCHED_OVERRIDES["102"]
+                col_item["type"] = "movie"
+                col_item["guid"] = ov["guid"]
+                col_item["title"] = ov["title"]
+                col_item["year"] = ov["year"]
+                if MATCH_POLL_COUNTS.get("102", 0) >= 2:
+                    col_item["summary"] = ov["summary"]
+                    col_item["thumb"] = ov["thumb"]
+                else:
+                    col_item["thumb"] = "/library/metadata/102/thumb/1798265522"
+            col_bytes = json.dumps({"MediaContainer": {"size": 1, "Metadata": [col_item]}}).encode("utf-8")
+            self.send_response(200)
+            self.send_header('Content-type', 'application/json')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.send_header('Connection', 'close')
+            self.send_header('Content-Length', str(len(col_bytes)))
+            self.end_headers()
+            self.wfile.write(col_bytes)
+            return
+
+        if path.startswith("/library/metadata/") and path.endswith("/matches"):
+            title_q = query.get("title", [""])[0].strip().lower()
+            year_q = query.get("year", [""])[0].strip()
+            candidates = [
+                {
+                    "type": "movie",
+                    "guid": "plex://movie/matched-vengeance",
+                    "name": "Vengeance",
+                    "year": 2026,
+                    "thumb": "/library/metadata/102/thumb/candidate-1",
+                    "summary": "A military hero seeks vengeance."
+                },
+                {
+                    "type": "movie",
+                    "guid": "plex://movie/matched-revenge",
+                    "name": "Revenge",
+                    "year": 2024,
+                    "thumb": "/library/metadata/102/thumb/candidate-2",
+                    "summary": "A thrilling tale of revenge."
+                }
+            ]
+            filtered = []
+            for c in candidates:
+                if title_q and title_q not in c["name"].lower():
+                    continue
+                if year_q and str(c["year"]) != year_q:
+                    continue
+                filtered.append(c)
+            match_bytes = json.dumps({"MediaContainer": {"size": len(filtered), "SearchResult": filtered}}).encode("utf-8")
+            self.send_response(200)
+            self.send_header('Content-type', 'application/json')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.send_header('Connection', 'close')
+            self.send_header('Content-Length', str(len(match_bytes)))
+            self.end_headers()
+            self.wfile.write(match_bytes)
+            return
+
+        if path == "/tests/unmatch_state":
+            state_bytes = json.dumps({
+                "unmatchedCount": len(UNMATCHED_ITEMS),
+                "matchedOverrideCount": len(MATCHED_OVERRIDES)
+            }).encode("utf-8")
+            self.send_response(200)
+            self.send_header('Content-type', 'application/json')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.send_header('Connection', 'close')
+            self.send_header('Content-Length', str(len(state_bytes)))
+            self.end_headers()
+            self.wfile.write(state_bytes)
+            return
+
         filter_types = ["/genre", "/year", "/decade", "/contentRating", "/collection", "/director", "/actor", "/writer", "/producer", "/country", "/studio", "/resolution", "/videoCodec", "/audioCodec", "/subtitleCodec", "/audioLayout", "/audioLanguage", "/subtitleLanguage", "/editionTitle", "/label"]
         matched_filter = next((f for f in filter_types if f in path and not path.endswith("/collections")), None)
         
@@ -651,6 +825,42 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
         else:
             response_data = {"MediaContainer": {"size": 0, "Metadata": []}}
             
+        mc_unmatch = response_data.get("MediaContainer", {})
+        if "Metadata" in mc_unmatch and isinstance(mc_unmatch["Metadata"], list):
+            for item in mc_unmatch["Metadata"]:
+                if not isinstance(item, dict):
+                    continue
+                rk = str(item.get("ratingKey", ""))
+                if rk in UNMATCHED_ITEMS:
+                    if path.startswith("/library/metadata/") and not path.endswith("/matches"):
+                        UNMATCHED_POLL_COUNTS[rk] = UNMATCHED_POLL_COUNTS.get(rk, 0) + 1
+                    item["guid"] = "tv.plex.agents.none://" + rk
+                    item["title"] = "Unmatched File " + rk
+                    item["type"] = "movie"
+                    for k_rm in ("summary", "thumb", "Genre", "Role", "rating"):
+                        item.pop(k_rm, None)
+                    if UNMATCHED_POLL_COUNTS.get(rk, 0) >= 2:
+                        item["thumb"] = "/library/metadata/" + rk + "/thumb/1798262632"
+                elif rk in MATCHED_OVERRIDES:
+                    ov = MATCHED_OVERRIDES[rk]
+                    if path.startswith("/library/metadata/") and not path.endswith("/matches"):
+                        MATCH_POLL_COUNTS[rk] = MATCH_POLL_COUNTS.get(rk, 0) + 1
+                    item["guid"] = ov["guid"]
+                    item["title"] = ov["title"]
+                    item["year"] = ov["year"]
+                    item["type"] = "movie"
+                    if MATCH_POLL_COUNTS.get(rk, 0) >= 2:
+                        item["summary"] = ov["summary"]
+                        item["thumb"] = ov["thumb"]
+                    else:
+                        item.pop("summary", None)
+                        item["thumb"] = "/library/metadata/" + rk + "/thumb/1798265522"
+                elif path.startswith("/library/metadata/") and "guid" not in item:
+                    itype = item.get("type", "movie")
+                    if itype == "movie":
+                        item["guid"] = "plex://movie/mock-" + rk
+                        item.setdefault("summary", "Mock matched summary for " + rk)
+
         if 'REFRESH_MODE_ENABLED' in globals() and REFRESH_MODE_ENABLED:
             def append_vstr(obj):
                 if isinstance(obj, dict):

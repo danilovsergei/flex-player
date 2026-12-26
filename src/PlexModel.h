@@ -90,6 +90,8 @@ public:
     Q_INVOKABLE void loadMockData(const QStringList &mockPaths, const QString &type = "movie", qint64 mockViewOffset = 0, qint64 mockDuration = 0, bool mockIsWatched = false);
     Q_INVOKABLE void playVideo(const QString &mediaUrl);
     Q_INVOKABLE void fetchItemDetails(const QString &serverUrl, const QString &token, const QString &ratingKey);
+    Q_INVOKABLE void unmatchItem(const QString &serverUrl, const QString &token, const QString &ratingKey);
+    Q_INVOKABLE void matchItem(const QString &serverUrl, const QString &token, const QString &ratingKey, const QString &guid, const QString &name, const QString &year = QString());
     Q_INVOKABLE void updateTimeline(const QString &serverUrl, const QString &token, const QString &ratingKey, const QString &state, qint64 timeMs, qint64 durationMs);
     Q_INVOKABLE void executeSystemCommand(const QString &command);
     Q_INVOKABLE void checkPermissions();
@@ -100,6 +102,8 @@ signals:
     void moviesLoaded(const QString &firstMediaUrl, const QString &firstTitle);
     void connectionChecked(bool success, const QString &errorMessage);
     void itemDetailsLoaded(const QString &jsonString);
+    void itemUnmatched(const QString &serverUrl, const QString &token, const QString &ratingKey, bool success, const QString &errorMessage);
+    void itemMatched(const QString &serverUrl, const QString &token, const QString &ratingKey, bool success, const QString &errorMessage);
     void permissionStatusChanged();
     void connectionManagerChanged();
     void currentServerUrlChanged();
@@ -111,6 +115,7 @@ private slots:
 
 private:
     QString resolveUrl(const QString &requestedUrl) const;
+    void sendMetadataPut(const QUrl &url, const QString &effectiveUrl, const QString &effectiveToken, const QString &ratingKey, const char *actionName, bool isMatch);
 
     QList<Movie> m_movies;
     QNetworkAccessManager *m_networkManager;

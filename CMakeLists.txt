@@ -36,7 +36,7 @@ qt_add_qml_module(flex_player_app
     URI flex_player
     VERSION 1.0
     QML_FILES src/Main.qml src/TopToolbar.qml src/AppConfig.qml src/GlobalController.qml src/SettingsWindow.qml src/PlayerView.qml src/SidebarView.qml src/LibraryRail.qml src/ContinueWatchingRail.qml src/SearchPopup.qml src/SearchResultsView.qml src/MoviePosterDelegate.qml src/ArtistDetailsView.qml src/AlbumDetailsView.qml src/PlaylistDetailsView.qml src/PlaylistQueueView.qml
-    src/MovieDetailsView.qml src/DetailsCastList.qml src/SeriesDetailsView.qml src/SeasonDetailsView.qml src/LibraryRecommendView.qml src/LibraryBrowserView.qml src/FixedFilterChip.qml src/ValueFilterChip.qml
+    src/MovieDetailsView.qml src/MatchMovieDialog.qml src/DetailsCastList.qml src/SeriesDetailsView.qml src/SeasonDetailsView.qml src/LibraryRecommendView.qml src/LibraryBrowserView.qml src/FixedFilterChip.qml src/ValueFilterChip.qml
     src/AdvancedFilterChip.qml src/CollectionMoviesView.qml src/HomeView.qml src/ServerOfflineOverlay.qml src/MusicBrowserView.qml src/FlexComboBox.qml
     RESOURCES assets/imdb_logo.svg assets/flex_icon.svg assets/repeat.svg assets/repeat_on.svg assets/repeat_one.svg assets/folder.svg assets/list-ul.svg
 )
@@ -52,7 +52,7 @@ qt_add_qml_module(flex_player_test
     URI flex_player_test_module
     VERSION 1.0
     QML_FILES src/Main.qml src/TopToolbar.qml src/AppConfig.qml src/GlobalController.qml src/SettingsWindow.qml src/PlayerView.qml src/SidebarView.qml src/LibraryRail.qml src/ContinueWatchingRail.qml src/SearchPopup.qml src/SearchResultsView.qml src/MoviePosterDelegate.qml src/ArtistDetailsView.qml src/AlbumDetailsView.qml src/PlaylistDetailsView.qml src/PlaylistQueueView.qml
-    src/MovieDetailsView.qml src/DetailsCastList.qml src/SeriesDetailsView.qml src/SeasonDetailsView.qml src/LibraryRecommendView.qml src/LibraryBrowserView.qml src/FixedFilterChip.qml src/ValueFilterChip.qml
+    src/MovieDetailsView.qml src/MatchMovieDialog.qml src/DetailsCastList.qml src/SeriesDetailsView.qml src/SeasonDetailsView.qml src/LibraryRecommendView.qml src/LibraryBrowserView.qml src/FixedFilterChip.qml src/ValueFilterChip.qml
     src/AdvancedFilterChip.qml src/CollectionMoviesView.qml src/HomeView.qml src/ServerOfflineOverlay.qml src/MusicBrowserView.qml src/FlexComboBox.qml
     RESOURCES assets/imdb_logo.svg assets/flex_icon.svg assets/repeat.svg assets/repeat_on.svg assets/repeat_one.svg assets/folder.svg assets/list-ul.svg
 )
