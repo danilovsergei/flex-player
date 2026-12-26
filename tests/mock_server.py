@@ -17,6 +17,18 @@ UNMATCHED_ITEMS = set()
 UNMATCHED_POLL_COUNTS = {}
 MATCHED_OVERRIDES = {}
 MATCH_POLL_COUNTS = {}
+WATCHED_OVERRIDES = {}
+
+
+def apply_watched_override(item, rk):
+    if rk not in WATCHED_OVERRIDES:
+        return
+    if WATCHED_OVERRIDES[rk]:
+        item["viewCount"] = 1
+        item["viewOffset"] = 0
+    else:
+        item.pop("viewCount", None)
+        item["viewOffset"] = 0
 
 COLLECTION_FETCH_COUNT = 0
 PLAYLIST_ITEMS = {
@@ -212,6 +224,18 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
             self.wfile.write(json_bytes)
             return
 
+        if path == "/tests/reset_watched":
+            WATCHED_OVERRIDES.clear()
+            self.send_response(200)
+            self.send_header('Content-type', 'application/json')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.send_header('Connection', 'close')
+            json_bytes = b"{}"
+            self.send_header('Content-Length', str(len(json_bytes)))
+            self.end_headers()
+            self.wfile.write(json_bytes)
+            return
+
         if path.startswith("/library/collections"):
             col_title = query.get('title', [''])[0]
             if col_title:
@@ -321,6 +345,7 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
                     col_item["thumb"] = ov["thumb"]
                 else:
                     col_item["thumb"] = "/library/metadata/102/thumb/1798265522"
+            apply_watched_override(col_item, "102")
             col_bytes = json.dumps({"MediaContainer": {"size": 1, "Metadata": [col_item]}}).encode("utf-8")
             self.send_response(200)
             self.send_header('Content-type', 'application/json')
@@ -381,6 +406,55 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
             self.send_header('Content-Length', str(len(state_bytes)))
             self.end_headers()
             self.wfile.write(state_bytes)
+            return
+
+        if path == "/tests/watched_state":
+            state_bytes = json.dumps({
+                "watchedOverrideCount": len(WATCHED_OVERRIDES),
+                "overrides": WATCHED_OVERRIDES
+            }).encode("utf-8")
+            self.send_response(200)
+            self.send_header('Content-type', 'application/json')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.send_header('Connection', 'close')
+            self.send_header('Content-Length', str(len(state_bytes)))
+            self.end_headers()
+            self.wfile.write(state_bytes)
+            return
+
+        if path in ("/:/scrobble", "/:/unscrobble"):
+            identifier = query.get("identifier", [""])[0]
+            if identifier != "com.plexapp.plugins.library":
+                error_bytes = json.dumps({"error": "Invalid or missing identifier"}).encode("utf-8")
+                self.send_response(400)
+                self.send_header('Content-type', 'application/json')
+                self.send_header('Access-Control-Allow-Origin', '*')
+                self.send_header('Connection', 'close')
+                self.send_header('Content-Length', str(len(error_bytes)))
+                self.end_headers()
+                self.wfile.write(error_bytes)
+                return
+            rk = query.get("key", [""])[0]
+            if rk == "998":
+                error_bytes = json.dumps({"error": "Simulated watched toggle failure"}).encode("utf-8")
+                self.send_response(500)
+                self.send_header('Content-type', 'application/json')
+                self.send_header('Access-Control-Allow-Origin', '*')
+                self.send_header('Connection', 'close')
+                self.send_header('Content-Length', str(len(error_bytes)))
+                self.end_headers()
+                self.wfile.write(error_bytes)
+                return
+            if rk:
+                WATCHED_OVERRIDES[rk] = (path == "/:/scrobble")
+            self.send_response(200)
+            self.send_header('Content-type', 'application/json')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.send_header('Connection', 'close')
+            json_bytes = b"{}"
+            self.send_header('Content-Length', str(len(json_bytes)))
+            self.end_headers()
+            self.wfile.write(json_bytes)
             return
 
         filter_types = ["/genre", "/year", "/decade", "/contentRating", "/collection", "/director", "/actor", "/writer", "/producer", "/country", "/studio", "/resolution", "/videoCodec", "/audioCodec", "/subtitleCodec", "/audioLayout", "/audioLanguage", "/subtitleLanguage", "/editionTitle", "/label"]
@@ -757,16 +831,19 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
                     rtype = "album"
                 elif ratingKey.startswith("p"):
                     rtype = "playlist"
+                meta_item = {
+                    "ratingKey": ratingKey,
+                    "title": "Mock Title " + ratingKey,
+                    "duration": 3600000,
+                    "viewOffset": 0,
+                    "type": rtype,
+                    "Media": [{"bitrate": 320, "Part": [{"key": "/library/parts/103/file.mkv", "file": "/app/tests/dummy1.mkv", "size": 10485760, "Stream": [{"id":1, "streamType": 1, "codec": "h264"}, {"id":2, "streamType":2, "language": "English", "displayTitle": "English (AAC 5.1)"}]}]}]
+                }
+                if ratingKey == "103":
+                    meta_item["viewCount"] = 1
                 response_data = {
                     "MediaContainer": {
-                        "Metadata": [{
-                            "ratingKey": ratingKey,
-                            "title": "Mock Title " + ratingKey,
-                            "duration": 3600000,
-                            "viewOffset": 0,
-                            "type": rtype,
-                            "Media": [{"bitrate": 320, "Part": [{"key": "/library/parts/103/file.mkv", "file": "/app/tests/dummy1.mkv", "size": 10485760, "Stream": [{"id":1, "streamType": 1, "codec": "h264"}, {"id":2, "streamType":2, "language": "English", "displayTitle": "English (AAC 5.1)"}]}]}]
-                        }]
+                        "Metadata": [meta_item]
                     }
                 }
         elif "/hubs/search" in path:
@@ -860,6 +937,7 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
                     if itype == "movie":
                         item["guid"] = "plex://movie/mock-" + rk
                         item.setdefault("summary", "Mock matched summary for " + rk)
+                apply_watched_override(item, rk)
 
         if 'REFRESH_MODE_ENABLED' in globals() and REFRESH_MODE_ENABLED:
             def append_vstr(obj):

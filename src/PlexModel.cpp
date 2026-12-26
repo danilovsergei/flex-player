@@ -683,6 +683,41 @@ void PlexModel::matchItem(const QString &serverUrl, const QString &token, const 
     sendMetadataPut(url, effectiveUrl, effectiveToken, ratingKey, "matchItem", true);
 }
 
+void PlexModel::setWatchedState(const QString &serverUrl, const QString &token, const QString &ratingKey, bool watched) {
+    QString effectiveUrl = resolveUrl(serverUrl);
+    QString effectiveToken = !token.isEmpty() ? token : m_token;
+    if (effectiveUrl.isEmpty() || effectiveToken.isEmpty() || ratingKey.isEmpty()) {
+        emit itemWatchedStateChanged(effectiveUrl, effectiveToken, ratingKey, watched, false, QStringLiteral("Missing server URL, token, or ratingKey"));
+        return;
+    }
+
+    QUrl url(effectiveUrl + (watched ? QStringLiteral("/:/scrobble") : QStringLiteral("/:/unscrobble")));
+    QUrlQuery query;
+    query.addQueryItem(QStringLiteral("identifier"), QStringLiteral("com.plexapp.plugins.library"));
+    query.addQueryItem(QStringLiteral("key"), ratingKey);
+    url.setQuery(query);
+
+    QNetworkRequest request(url);
+    request.setRawHeader("Accept", "application/json");
+    request.setRawHeader("X-Plex-Token", effectiveToken.toUtf8());
+    QNetworkReply *reply = m_networkManager->get(request);
+    connect(reply, &QNetworkReply::sslErrors, reply, [reply](const QList<QSslError>&) { reply->ignoreSslErrors(); });
+    connect(reply, &QNetworkReply::finished, this, [this, reply, effectiveUrl, effectiveToken, ratingKey, watched, url]() {
+        int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        bool statusOk = (httpStatus >= 200 && httpStatus < 300);
+        bool ok = (reply->error() == QNetworkReply::NoError) && statusOk;
+        QString errMsg;
+        if (!ok) {
+            errMsg = (httpStatus > 0)
+                ? QStringLiteral("HTTP %1: %2").arg(httpStatus).arg(reply->errorString())
+                : reply->errorString();
+            qDebug() << "[PlexModel] setWatchedState failed for URL:" << url << "Error:" << errMsg;
+        }
+        emit itemWatchedStateChanged(effectiveUrl, effectiveToken, ratingKey, watched, ok, errMsg);
+        reply->deleteLater();
+    });
+}
+
 void PlexModel::executeSystemCommand(const QString &command) {
     if (command.isEmpty()) return;
     QString actualCommand = command;

@@ -14,6 +14,7 @@ Item {
     property var detailsData: null
     property bool isUnmatching: false
     property bool isMatching: false
+    property bool isUpdatingWatched: false
     property string unmatchError: ""
     function isUnmatchedGuid(guid) {
         return typeof guid === "string" && (
@@ -25,6 +26,8 @@ Item {
 
     readonly property bool isMovieItem: detailsData !== null && detailsData !== undefined && Boolean(detailsData.ratingKey) && (!detailsData.type || detailsData.type === "movie")
     readonly property bool isAlreadyUnmatched: detailsData !== null && detailsData !== undefined && isUnmatchedGuid(detailsData.guid)
+    readonly property bool isWatched: detailsData !== null && detailsData !== undefined && Number(detailsData.viewCount || 0) > 0
+    readonly property bool isMutating: isUnmatching || isMatching || isUpdatingWatched
 
     property int mediaRefreshNonce: 0
     property int maxComboWidth: 250
@@ -59,10 +62,12 @@ Item {
     signal playMediaRequested(string title, string mediaUrl, int viewOffset, string ratingKey, int duration, string audioId, string subId, var streams)
     signal unmatchRequested(string ratingKey)
     signal matchDialogRequested(string ratingKey, string title, string year)
+    signal setWatchedRequested(string ratingKey, bool watched)
 
     function resetUnmatchState() {
         isUnmatching = false
         isMatching = false
+        isUpdatingWatched = false
         unmatchError = ""
     }
 
@@ -157,13 +162,80 @@ Item {
                 Layout.preferredWidth: 300
                 spacing: 15
 
-                Image {
-                    id: posterImage
-                    objectName: "detailsPoster"
+                Rectangle {
                     Layout.preferredWidth: 300
                     Layout.preferredHeight: 450
-                    source: detailsData && detailsData.thumb ? (rootApp ? (rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerUrl !== "" ? rootApp.controller.detailsModel.currentServerUrl : (rootApp ? rootApp.serverUrl : "")) + detailsData.thumb + "?X-Plex-Token=" + (rootApp.controller.detailsModel.currentServerToken !== "" ? rootApp.controller.detailsModel.currentServerToken : rootApp.token) + (root.mediaRefreshNonce > 0 ? "&_r=" + root.mediaRefreshNonce : "") : "") : ""
-                    fillMode: Image.PreserveAspectCrop
+                    color: "#2e2e2e"
+                    radius: 8
+                    clip: true
+
+                    Image {
+                        id: posterImage
+                        objectName: "detailsPoster"
+                        anchors.fill: parent
+                        source: detailsData && detailsData.thumb ? (rootApp ? (rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerUrl !== "" ? rootApp.controller.detailsModel.currentServerUrl : (rootApp ? rootApp.serverUrl : "")) + detailsData.thumb + "?X-Plex-Token=" + (rootApp.controller.detailsModel.currentServerToken !== "" ? rootApp.controller.detailsModel.currentServerToken : rootApp.token) + (root.mediaRefreshNonce > 0 ? "&_r=" + root.mediaRefreshNonce : "") : "") : ""
+                        fillMode: Image.PreserveAspectCrop
+                    }
+
+                    Rectangle {
+                        id: detailsWatchedCheckmark
+                        objectName: "detailsWatchedCheckmark"
+                        anchors.top: parent.top
+                        anchors.right: parent.right
+                        anchors.margins: 12
+                        width: 30
+                        height: 30
+                        radius: 15
+                        color: "#E5A00D"
+                        border.width: 1
+                        border.color: "#33000000"
+                        visible: root.isWatched
+                        Accessible.role: Accessible.Indicator
+                        Accessible.name: "Watched"
+
+                        HoverHandler {
+                            id: watchedBadgeHover
+                        }
+
+                        ToolTip {
+                            visible: watchedBadgeHover.hovered
+                            delay: 150
+                            text: "Watched"
+                            contentItem: Text {
+                                text: "Watched"
+                                color: "#E5A00D"
+                                font.pixelSize: 13
+                            }
+                            background: Rectangle {
+                                color: "#222222"
+                                radius: 4
+                                border.color: "#444444"
+                                border.width: 1
+                            }
+                        }
+
+                        Canvas {
+                            id: detailsWatchedCheckmarkCanvas
+                            objectName: "detailsWatchedCheckmarkCanvas"
+                            anchors.fill: parent
+                            onVisibleChanged: {
+                                if (visible) requestPaint()
+                            }
+                            onPaint: {
+                                var ctx = getContext("2d")
+                                ctx.clearRect(0, 0, width, height)
+                                ctx.strokeStyle = "black"
+                                ctx.lineWidth = 3
+                                ctx.lineCap = "round"
+                                ctx.lineJoin = "round"
+                                ctx.beginPath()
+                                ctx.moveTo(width * 0.27, height * 0.52)
+                                ctx.lineTo(width * 0.43, height * 0.68)
+                                ctx.lineTo(width * 0.74, height * 0.34)
+                                ctx.stroke()
+                            }
+                        }
+                    }
                 }
 
 
@@ -458,8 +530,17 @@ Item {
                         id: watchedBtn
                         objectName: "detailsWatchedButton"
                         variant: "secondary"
-                        minWidth: 140
-                        text: "Mark Watched"
+                        minWidth: 160
+                        enabled: !root.isMutating && detailsData !== null && detailsData !== undefined && Boolean(detailsData.ratingKey)
+                        text: root.isUpdatingWatched ? "Updating..." : (root.isWatched ? "Mark Unwatched" : "Mark Watched")
+                        onClicked: {
+                            if (!detailsData || !detailsData.ratingKey || root.isMutating) {
+                                return
+                            }
+                            root.unmatchError = ""
+                            root.isUpdatingWatched = true
+                            root.setWatchedRequested(detailsData.ratingKey.toString(), !root.isWatched)
+                        }
                     }
 
                     FlexButton {
@@ -468,10 +549,10 @@ Item {
                         variant: "secondary"
                         minWidth: 120
                         visible: root.isMovieItem
-                        enabled: !root.isUnmatching && !root.isMatching
+                        enabled: !root.isMutating
                         text: root.isUnmatching ? "Unmatching..." : (root.isMatching ? "Matching..." : (root.isAlreadyUnmatched ? "Match" : "Unmatch"))
                         onClicked: {
-                            if (!detailsData || !detailsData.ratingKey || root.isUnmatching || root.isMatching) {
+                            if (!detailsData || !detailsData.ratingKey || root.isMutating) {
                                 return
                             }
                             root.unmatchError = ""

@@ -92,6 +92,7 @@ public:
     Q_INVOKABLE void fetchItemDetails(const QString &serverUrl, const QString &token, const QString &ratingKey);
     Q_INVOKABLE void unmatchItem(const QString &serverUrl, const QString &token, const QString &ratingKey);
     Q_INVOKABLE void matchItem(const QString &serverUrl, const QString &token, const QString &ratingKey, const QString &guid, const QString &name, const QString &year = QString());
+    Q_INVOKABLE void setWatchedState(const QString &serverUrl, const QString &token, const QString &ratingKey, bool watched);
     Q_INVOKABLE void updateTimeline(const QString &serverUrl, const QString &token, const QString &ratingKey, const QString &state, qint64 timeMs, qint64 durationMs);
     Q_INVOKABLE void executeSystemCommand(const QString &command);
     Q_INVOKABLE void checkPermissions();
@@ -104,6 +105,7 @@ signals:
     void itemDetailsLoaded(const QString &jsonString);
     void itemUnmatched(const QString &serverUrl, const QString &token, const QString &ratingKey, bool success, const QString &errorMessage);
     void itemMatched(const QString &serverUrl, const QString &token, const QString &ratingKey, bool success, const QString &errorMessage);
+    void itemWatchedStateChanged(const QString &serverUrl, const QString &token, const QString &ratingKey, bool watched, bool success, const QString &errorMessage);
     void permissionStatusChanged();
     void connectionManagerChanged();
     void currentServerUrlChanged();

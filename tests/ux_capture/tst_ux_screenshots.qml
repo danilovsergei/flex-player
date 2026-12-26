@@ -56,7 +56,7 @@ TestCase {
         captureItem(app.contentItem, rootItem, filename)
     }
 
-    function buildSampleMovieJson(isUnmatched) {
+    function buildSampleMovieJson(isUnmatched, isWatched) {
         var meta = isUnmatched ? {
             ratingKey: "102",
             type: "movie",
@@ -96,6 +96,9 @@ TestCase {
                     ]
                 }]
             }]
+        }
+        if (isWatched) {
+            meta.viewCount = 1
         }
         return JSON.stringify({ MediaContainer: { Metadata: [meta] } })
     }
@@ -189,5 +192,11 @@ TestCase {
         }
         app.currentTab = 10
         captureMain("11_playlist_details.png")
+
+        // 12. Movie details (watched state: Mark Unwatched button + top-right checkmark badge)
+        movieView.rawJson = buildSampleMovieJson(false, true)
+        app.currentTab = 3
+        mouseMove(app.contentItem, 10, 10)
+        captureMain("12_movie_details_watched.png")
     }
 }

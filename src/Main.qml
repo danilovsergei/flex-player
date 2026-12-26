@@ -111,6 +111,21 @@ ApplicationWindow {
         mainWindow.refreshAllViewsAfterMutation();
     }
 
+    function handleWatchedMutation(serverUrl, token, ratingKey, watched, success, errorMessage) {
+        var isCurrentItem = mainWindow.isCurrentDetailsItem(serverUrl, ratingKey);
+        if (!success) {
+            if (isCurrentItem) {
+                movieDetailsView.isUpdatingWatched = false;
+                movieDetailsView.unmatchError = "Failed to mark " + (watched ? "watched" : "unwatched") + ": " + errorMessage;
+            }
+            return;
+        }
+        if (isCurrentItem) {
+            controller.detailsModel.fetchItemDetails(serverUrl, token, ratingKey);
+        }
+        mainWindow.refreshAllViewsAfterMutation();
+    }
+
     function resolveDetailsServerUrl() {
         return controller.detailsModel.currentServerUrl !== "" ? controller.detailsModel.currentServerUrl : appSettings.serverUrl;
     }
@@ -602,6 +617,9 @@ ApplicationWindow {
                     onMatchDialogRequested: function(ratingKey, title, year) {
                         matchMovieDialog.openForMovie(mainWindow.resolveDetailsServerUrl(), mainWindow.resolveDetailsServerToken(), ratingKey, title, year);
                     }
+                    onSetWatchedRequested: function(ratingKey, watched) {
+                        controller.detailsModel.setWatchedState(mainWindow.resolveDetailsServerUrl(), mainWindow.resolveDetailsServerToken(), ratingKey, watched);
+                    }
                 }
                 
 
@@ -725,6 +743,10 @@ ApplicationWindow {
                         : "";
                     delete mainWindow._pendingMatchPreThumbs[key];
                     mainWindow.handleMetadataMutation(serverUrl, token, ratingKey, success, errorMessage, "match", preThumb);
+                }
+
+                function onItemWatchedStateChanged(serverUrl, token, ratingKey, watched, success, errorMessage) {
+                    mainWindow.handleWatchedMutation(serverUrl, token, ratingKey, watched, success, errorMessage);
                 }
             }
         }
