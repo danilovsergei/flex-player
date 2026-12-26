@@ -25,16 +25,49 @@ Rectangle {
         Button {
             id: hamburgerButton
             objectName: "hamburgerButton"
-            text: "☰"
-            font.pixelSize: 24
+            text: ""
+            Accessible.name: "Toggle sidebar"
+            implicitWidth: 32
+            implicitHeight: 32
             padding: 0
-            background: Rectangle { color: "transparent" }
-            contentItem: Text {
-                text: parent.text
-                color: parent.hovered ? root.plexOrange : "white"
-                font: parent.font
-                verticalAlignment: Text.AlignVCenter
-                horizontalAlignment: Text.AlignHCenter
+            hoverEnabled: true
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
+            background: Rectangle {
+                color: hamburgerButton.hovered ? "#2e2e2e" : "transparent"
+                border.width: hamburgerButton.visualFocus ? 1.5 : 0
+                border.color: root.plexOrange
+                radius: 4
+            }
+            contentItem: Item {
+                Canvas {
+                    id: hamburgerIcon
+                    objectName: "hamburgerIcon"
+                    width: 18
+                    height: 14
+                    anchors.centerIn: parent
+
+                    onPaint: {
+                        var ctx = getContext("2d")
+                        ctx.reset()
+                        ctx.strokeStyle = (hamburgerButton.hovered || hamburgerButton.visualFocus) ? root.plexOrange : "white"
+                        ctx.lineWidth = 2
+                        ctx.lineCap = "round"
+                        ctx.beginPath()
+                        ctx.moveTo(1, 2)
+                        ctx.lineTo(width - 1, 2)
+                        ctx.moveTo(1, height / 2)
+                        ctx.lineTo(width - 1, height / 2)
+                        ctx.moveTo(1, height - 2)
+                        ctx.lineTo(width - 1, height - 2)
+                        ctx.stroke()
+                    }
+
+                    Connections {
+                        target: hamburgerButton
+                        function onHoveredChanged() { hamburgerIcon.requestPaint() }
+                        function onVisualFocusChanged() { hamburgerIcon.requestPaint() }
+                    }
+                }
             }
             onClicked: root.sidebarToggleRequested()
         }
@@ -43,13 +76,17 @@ Rectangle {
             id: searchField
             objectName: "searchField"
             placeholderText: "Search..."
+            placeholderTextColor: "#9A9A9A"
             Layout.preferredWidth: 300
             color: "white"
             background: Rectangle {
                 color: "#2e2e2e"
                 radius: 15
+                border.width: 1
+                border.color: searchField.activeFocus ? "#E5A00D" : "#666666"
             }
             leftPadding: 15
+            rightPadding: 15
             
             Timer {
                 id: searchDebounce

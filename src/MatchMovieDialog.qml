@@ -107,6 +107,10 @@ Popup {
         radius: 8
     }
 
+    Overlay.modal: Rectangle {
+        color: "#B3000000"
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 20
@@ -126,18 +130,45 @@ Popup {
             Button {
                 id: closeBtn
                 objectName: "matchDialogCloseButton"
-                text: "✕"
+                text: ""
+                Accessible.name: "Close"
                 implicitWidth: 32
                 implicitHeight: 32
-                contentItem: Text {
-                    text: closeBtn.text
-                    color: closeBtn.hovered ? "#E5A00D" : "#cccccc"
-                    font.pixelSize: 16
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
+                hoverEnabled: true
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                contentItem: Item {
+                    Canvas {
+                        id: closeIcon
+                        objectName: "matchDialogCloseIcon"
+                        width: 12
+                        height: 12
+                        anchors.centerIn: parent
+
+                        onPaint: {
+                            var ctx = getContext("2d")
+                            ctx.reset()
+                            ctx.strokeStyle = (closeBtn.hovered || closeBtn.visualFocus) ? "#E5A00D" : "#cccccc"
+                            ctx.lineWidth = 2
+                            ctx.lineCap = "round"
+                            ctx.beginPath()
+                            ctx.moveTo(1, 1)
+                            ctx.lineTo(width - 1, height - 1)
+                            ctx.moveTo(width - 1, 1)
+                            ctx.lineTo(1, height - 1)
+                            ctx.stroke()
+                        }
+
+                        Connections {
+                            target: closeBtn
+                            function onHoveredChanged() { closeIcon.requestPaint() }
+                            function onVisualFocusChanged() { closeIcon.requestPaint() }
+                        }
+                    }
                 }
                 background: Rectangle {
-                    color: closeBtn.hovered ? "#333" : "transparent"
+                    color: closeBtn.hovered ? "#333333" : "transparent"
+                    border.width: closeBtn.visualFocus ? 1.5 : 0
+                    border.color: "#E5A00D"
                     radius: 4
                 }
                 onClicked: matchDialog.close()
@@ -168,7 +199,7 @@ Popup {
 
                     Text {
                         text: "Title"
-                        color: "#888"
+                        color: "#9A9A9A"
                         font.pixelSize: 14
                         visible: parent.text === ""
                         anchors.verticalCenter: parent.verticalCenter
@@ -196,7 +227,7 @@ Popup {
 
                     Text {
                         text: "Year"
-                        color: "#888"
+                        color: "#9A9A9A"
                         font.pixelSize: 14
                         visible: parent.text === ""
                         anchors.verticalCenter: parent.verticalCenter

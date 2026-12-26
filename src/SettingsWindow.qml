@@ -250,7 +250,7 @@ Rectangle {
 
                     ColumnLayout {
                         spacing: 8
-                        Text { text: "Plex API Token"; color: "gray"; font.pixelSize: 14 }
+                        Text { text: "Plex API Token"; color: "#9A9A9A"; font.pixelSize: 14 }
                         RowLayout {
                             spacing: 15
                             TextField {
@@ -258,11 +258,18 @@ Rectangle {
                                 objectName: "tokenField"
                                 Layout.preferredWidth: 450
                                 placeholderText: "Paste your Plex token here"
+                                placeholderTextColor: "#9A9A9A"
                                 text: appSettings.token
                                 color: "white"
                                 font.pixelSize: 16
-                                background: Rectangle { color: "#2e2e2e"; radius: 8 }
+                                background: Rectangle {
+                                    color: "#2e2e2e"
+                                    radius: 8
+                                    border.width: 1
+                                    border.color: tokenField.activeFocus ? "#E5A00D" : "#666666"
+                                }
                                 leftPadding: 15
+                                rightPadding: 15
                                 topPadding: 10
                                 bottomPadding: 10
                                 onTextEdited: settingsWindow.connectionState = 0
@@ -311,7 +318,7 @@ Rectangle {
                                 width: serverCheckList.width
                                 height: 45
                                 spacing: 15
-                                CheckBox {
+                                FlexCheckBox {
                                     checked: modelData.enabled
                                     onClicked: {
                                         var list = JSON.parse(appSettings.serverList || "[]")
@@ -585,7 +592,7 @@ Rectangle {
                                     
                                     property string uniqueKey: serverDelegateRoot.serverName + "_" + model.ratingKey
                                     
-                                    CheckBox {
+                                    FlexCheckBox {
                                         objectName: "libraryCheckbox"
                                         enabled: model.type === "movie" || model.type === "show" || model.type === "season" || model.type === "artist"
                                         checked: !!librariesTabCol.localLibrariesMap[uniqueKey]
@@ -896,20 +903,13 @@ Rectangle {
                     spacing: 20
                     Text { text: "Playback Configuration"; color: "white"; font.pixelSize: 32; font.bold: true; Layout.bottomMargin: 10 }
                     
-                    CheckBox {
+                    FlexCheckBox {
                         id: hdrEnableCheckbox
                         objectName: "hdrEnableCheckbox"
                         text: "Automatically Toggle system HDR on HDR movie playback"
                         checked: appSettings ? appSettings.autoToggleHdr : false
                         enabled: collectionsModel && (!collectionsModel.isFlatpak || collectionsModel.hasFlatpakSpawnPermission)
                         onCheckedChanged: { appSettings.autoToggleHdr = checked }
-                        contentItem: Text { 
-                            text: parent.text
-                            color: hdrEnableCheckbox.enabled ? "white" : "gray"
-                            font.pixelSize: 16
-                            verticalAlignment: Text.AlignVCenter
-                            leftPadding: parent.indicator.width + parent.spacing 
-                        }
                     }
                     ColumnLayout {
                         visible: collectionsModel.isFlatpak && !collectionsModel.hasFlatpakSpawnPermission
@@ -940,22 +940,17 @@ Rectangle {
                             leftPadding: 10
                         }
                     }
-                    CheckBox {
+                    FlexCheckBox {
                         id: singleClickPlaylistCheckbox
                         objectName: "singleClickPlaylistCheckbox"
                         text: "Single Click to add tracks to playlist"
                         checked: appSettings ? appSettings.singleClickToPlaylist : false
                         onCheckedChanged: { appSettings.singleClickToPlaylist = checked }
-                        contentItem: Text { 
-                            text: parent.text
-                            color: "white"
-                            font.pixelSize: 16
-                            verticalAlignment: Text.AlignVCenter
-                            leftPadding: parent.indicator.width + parent.spacing 
-                        }
                     }
-                    Text { text: "HDR Enable Command"; color: "gray"; font.pixelSize: 14; Layout.topMargin: 10 }
+                    Text { text: "HDR Enable Command"; color: "#9A9A9A"; font.pixelSize: 14; Layout.topMargin: 10 }
                     RowLayout {
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 780
                         spacing: 10
                         TextField {
                             id: hdrEnableCommand
@@ -963,8 +958,17 @@ Rectangle {
                             text: appSettings.hdrEnableCommand || "kscreen-doctor output.DP-1.hdr.enable"
                             color: "white"
                             font.pixelSize: 16
-                            Layout.preferredWidth: 400
-                            background: Rectangle { color: "#333333"; radius: 5 }
+                            Layout.fillWidth: true
+                            leftPadding: 12
+                            rightPadding: 12
+                            topPadding: 8
+                            bottomPadding: 8
+                            background: Rectangle {
+                                color: "#2e2e2e"
+                                radius: 6
+                                border.width: 1
+                                border.color: hdrEnableCommand.activeFocus ? "#E5A00D" : "#666666"
+                            }
                             onTextChanged: { appSettings.hdrEnableCommand = text }
                         }
                         FlexButton {
@@ -978,8 +982,10 @@ Rectangle {
                             onClicked: mainWindow.runHdrCommand(hdrEnableCommand.text)
                         }
                     }
-                    Text { text: "HDR Disable Command"; color: "gray"; font.pixelSize: 14; Layout.topMargin: 10 }
+                    Text { text: "HDR Disable Command"; color: "#9A9A9A"; font.pixelSize: 14; Layout.topMargin: 10 }
                     RowLayout {
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 780
                         spacing: 10
                         TextField {
                             id: hdrDisableCommand
@@ -987,8 +993,17 @@ Rectangle {
                             text: appSettings.hdrDisableCommand || "kscreen-doctor output.DP-1.hdr.disable"
                             color: "white"
                             font.pixelSize: 16
-                            Layout.preferredWidth: 400
-                            background: Rectangle { color: "#333333"; radius: 5 }
+                            Layout.fillWidth: true
+                            leftPadding: 12
+                            rightPadding: 12
+                            topPadding: 8
+                            bottomPadding: 8
+                            background: Rectangle {
+                                color: "#2e2e2e"
+                                radius: 6
+                                border.width: 1
+                                border.color: hdrDisableCommand.activeFocus ? "#E5A00D" : "#666666"
+                            }
                             onTextChanged: { appSettings.hdrDisableCommand = text }
                         }
                         FlexButton {
@@ -1011,19 +1026,12 @@ Rectangle {
                     
                     Text { text: "Music Library:"; color: "#E5A00D"; font.pixelSize: 20; font.bold: true }
                     
-                    CheckBox {
+                    FlexCheckBox {
                         id: minimizeSidebarCheckbox
                         objectName: "minimizeSidebarCheckbox"
                         text: "Minimize sidebar when switching to \"Music\" library"
                         checked: appSettings ? appSettings.minimizeSidebarOnMusic : false
                         onCheckedChanged: { appSettings.minimizeSidebarOnMusic = checked }
-                        contentItem: Text { 
-                            text: parent.text
-                            color: "white"
-                            font.pixelSize: 16
-                            verticalAlignment: Text.AlignVCenter
-                            leftPadding: parent.indicator.width + parent.spacing 
-                        }
                     }
 
                     Text { text: "Album Details:"; color: "#E5A00D"; font.pixelSize: 20; font.bold: true; Layout.topMargin: 20 }

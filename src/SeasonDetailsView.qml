@@ -102,6 +102,9 @@ Item {
                 font.pixelSize: 42
                 font.bold: true
                 Layout.fillWidth: true
+                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                maximumLineCount: 2
+                elide: Text.ElideRight
             }
         }
 

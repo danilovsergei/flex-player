@@ -1,0 +1,119 @@
+/*
+ * FlexCheckBox.qml
+ *
+ * Centralized dark-mode checkbox styling for Flex Player.
+ * Inherits from QtQuick.Controls.Basic (same rationale as FlexComboBox.qml
+ * and FlexButton.qml) so OS/KDE theme engines cannot override indicator contrast.
+ */
+import QtQuick
+import QtQuick.Controls.Basic
+
+CheckBox {
+    id: control
+
+    readonly property color uncheckedFillColor: "#262626"
+    readonly property color uncheckedHoverFillColor: "#363636"
+    readonly property color uncheckedPressedFillColor: "#1E1E1E"
+    readonly property color uncheckedBorderColor: "#888888"
+    readonly property color checkedFillColor: "#E5A00D"
+    readonly property color checkedHoverFillColor: "#F5B429"
+    readonly property color checkedPressedFillColor: "#CC8E0B"
+    readonly property color accentBorderColor: "#E5A00D"
+    readonly property color checkedMarkColor: "black"
+    readonly property color disabledFillColor: "#1E1E1E"
+    readonly property color disabledCheckedFillColor: "#3A3A3A"
+    readonly property color disabledBorderColor: "#444444"
+    readonly property color disabledTextColor: "#777777"
+
+    // Basic.CheckBox omits implicitIndicatorWidth from implicitWidth, which collapses
+    // textless checkboxes (text === "") to width 0 inside RowLayouts.
+    implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
+                            Math.max(implicitContentWidth, implicitIndicatorWidth) + leftPadding + rightPadding)
+    implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
+                             Math.max(implicitContentHeight, implicitIndicatorHeight) + topPadding + bottomPadding)
+
+    hoverEnabled: true
+    font.pixelSize: 16
+    padding: 0
+    spacing: control.text !== "" ? 10 : 0
+
+    HoverHandler {
+        cursorShape: control.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+    }
+
+    indicator: Rectangle {
+        id: box
+        implicitWidth: 22
+        implicitHeight: 22
+        x: control.leftPadding
+        y: (control.height - height) / 2
+        radius: 4
+        border.width: control.visualFocus ? 2 : 1.5
+        color: {
+            if (!control.enabled)
+                return control.checked ? control.disabledCheckedFillColor : control.disabledFillColor
+            if (control.checked) {
+                if (control.pressed)
+                    return control.checkedPressedFillColor
+                return control.hovered ? control.checkedHoverFillColor : control.checkedFillColor
+            }
+            if (control.pressed)
+                return control.uncheckedPressedFillColor
+            return control.hovered ? control.uncheckedHoverFillColor : control.uncheckedFillColor
+        }
+        border.color: {
+            if (!control.enabled)
+                return control.disabledBorderColor
+            if (control.checked || control.hovered || control.visualFocus)
+                return control.accentBorderColor
+            return control.uncheckedBorderColor
+        }
+
+        Canvas {
+            id: checkMark
+            anchors.fill: parent
+            visible: control.checked
+
+            onPaint: {
+                var ctx = getContext("2d")
+                ctx.reset()
+                ctx.strokeStyle = control.enabled ? control.checkedMarkColor : control.disabledTextColor
+                ctx.lineWidth = 2.5
+                ctx.lineCap = "round"
+                ctx.lineJoin = "round"
+                ctx.beginPath()
+                ctx.moveTo(width * 0.24, height * 0.52)
+                ctx.lineTo(width * 0.43, height * 0.72)
+                ctx.lineTo(width * 0.77, height * 0.30)
+                ctx.stroke()
+            }
+
+            onVisibleChanged: {
+                if (visible)
+                    requestPaint()
+            }
+
+            Connections {
+                target: control
+                function onCheckedChanged() {
+                    if (control.checked)
+                        checkMark.requestPaint()
+                }
+                function onEnabledChanged() {
+                    if (control.checked)
+                        checkMark.requestPaint()
+                }
+            }
+        }
+    }
+
+    contentItem: Text {
+        visible: control.text !== ""
+        text: control.text
+        font: control.font
+        color: control.enabled ? "white" : control.disabledTextColor
+        elide: Text.ElideRight
+        verticalAlignment: Text.AlignVCenter
+        leftPadding: control.text !== "" ? (control.indicator.width + control.spacing) : 0
+    }
+}
