@@ -159,7 +159,9 @@ Item {
             spacing: 20
             
             Button {
-                text: "▶ Play All"
+                id: playlistPlayAllBtn
+                objectName: "playlistPlayAllButton"
+                text: "Play All"
                 font.pixelSize: 16
                 font.bold: true
                 implicitWidth: 150
@@ -168,13 +170,41 @@ Item {
                     color: parent.hovered ? "#FFAA00" : "#E5A00D"
                     radius: 4
                 }
-                contentItem: Text {
-                    text: parent.text
-                    color: "black"
-                    font.pixelSize: 16
-                    font.bold: true
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
+                contentItem: RowLayout {
+                    spacing: 6
+                    Item { Layout.fillWidth: true }
+                    Item {
+                        Layout.preferredWidth: 20
+                        Layout.preferredHeight: 20
+                        Image {
+                            id: playAllIcon
+                            objectName: "playlistPlayAllIcon"
+                            anchors.fill: parent
+                            source: "../assets/play.svg"
+                            sourceSize.width: 20
+                            sourceSize.height: 20
+                            fillMode: Image.PreserveAspectFit
+                            layer.enabled: true
+                            visible: false
+                        }
+                        MultiEffect {
+                            id: playAllIconEffect
+                            objectName: "playlistPlayAllIconEffect"
+                            anchors.fill: playAllIcon
+                            source: playAllIcon
+                            colorization: 1.0
+                            colorizationColor: "black"
+                        }
+                    }
+                    Text {
+                        text: playlistPlayAllBtn.text
+                        color: "black"
+                        font.pixelSize: 16
+                        font.bold: true
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                    Item { Layout.fillWidth: true }
                 }
                 onClicked: {
                     if (playlistQueue.playlistModel.count > 0) {

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Window
+import QtQuick.Effects
 import flex.mpv 1.0
 import flex.plex 1.0
 
@@ -436,22 +437,39 @@ Item {
             Button {
                 id: playPauseButton
                 objectName: "playPauseButton"
+                readonly property bool showPlayIcon: mpvObject.paused || mpvObject.idleActive
                 Layout.preferredWidth: 40
                 Layout.preferredHeight: 40
                 Layout.alignment: Qt.AlignVCenter
                 padding: 0
-                text: mpvObject.paused ? "▶" : "⏸"
-                font.pixelSize: 24
+                Accessible.name: playPauseButton.showPlayIcon ? "Play" : "Pause"
                 
                 ToolTip.visible: hovered
-                ToolTip.text: mpvObject.paused ? "Play" : "Pause"
+                ToolTip.text: playPauseButton.showPlayIcon ? "Play" : "Pause"
                 
-                contentItem: Text {
-                    text: playPauseButton.text
-                    font: playPauseButton.font
-                    color: playPauseButton.hovered ? (playerView.rootApp ? playerView.rootApp.plexOrange : "orange") : "white"
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
+                contentItem: Item {
+                    Image {
+                        id: playerPlayPauseIcon
+                        objectName: "playerPlayPauseIcon"
+                        anchors.centerIn: parent
+                        anchors.verticalCenterOffset: 2
+                        width: 35
+                        height: 35
+                        sourceSize.width: 35
+                        sourceSize.height: 35
+                        source: playPauseButton.showPlayIcon ? "../assets/play.svg" : "../assets/pause.svg"
+                        fillMode: Image.PreserveAspectFit
+                        layer.enabled: true
+                        visible: false
+                    }
+                    MultiEffect {
+                        id: playerPlayPauseIconEffect
+                        objectName: "playerPlayPauseIconEffect"
+                        anchors.fill: playerPlayPauseIcon
+                        source: playerPlayPauseIcon
+                        colorization: playPauseButton.hovered ? 1.0 : 0.0
+                        colorizationColor: playerView.rootApp ? playerView.rootApp.plexOrange : "#E5A00D"
+                    }
                 }
                 background: Rectangle {
                     color: "transparent"
@@ -536,19 +554,33 @@ Item {
                 Layout.preferredHeight: 40
                 Layout.alignment: Qt.AlignVCenter
                 padding: 0
-                text: "💬"
-                font.pixelSize: 24
+                Accessible.name: "Subtitles"
                 
                 ToolTip.visible: hovered
                 ToolTip.text: "Subtitles: " + playerView.getCurrentSubName()
                 
-                contentItem: Text {
-                    text: playerSubtitleButton.text
-                    font: playerSubtitleButton.font
-                    color: playerSubtitleButton.hovered || playerSubtitleMenu.opened ? (playerView.rootApp ? playerView.rootApp.plexOrange : "orange") : "white"
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    opacity: 1.0
+                contentItem: Item {
+                    Image {
+                        id: playerSubtitleIcon
+                        objectName: "playerSubtitleIcon"
+                        anchors.centerIn: parent
+                        width: 26
+                        height: 26
+                        sourceSize.width: 26
+                        sourceSize.height: 26
+                        source: "../assets/subtitles.svg"
+                        fillMode: Image.PreserveAspectFit
+                        layer.enabled: true
+                        visible: false
+                    }
+                    MultiEffect {
+                        id: playerSubtitleIconEffect
+                        objectName: "playerSubtitleIconEffect"
+                        anchors.fill: playerSubtitleIcon
+                        source: playerSubtitleIcon
+                        colorization: (playerSubtitleButton.hovered || playerSubtitleMenu.opened) ? 1.0 : 0.0
+                        colorizationColor: playerView.rootApp ? playerView.rootApp.plexOrange : "#E5A00D"
+                    }
                 }
                 background: Rectangle {
                     color: "transparent"

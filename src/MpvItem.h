@@ -22,6 +22,7 @@ class MpvObject : public MpvAbstractItem
     Q_PROPERTY(double volume READ volume WRITE setVolume NOTIFY volumeChanged)
     Q_PROPERTY(bool videoIsHdr READ videoIsHdr WRITE setVideoIsHdr NOTIFY videoIsHdrChanged)
     Q_PROPERTY(bool buffering READ buffering WRITE setBuffering NOTIFY bufferingChanged)
+    Q_PROPERTY(bool idleActive READ idleActive NOTIFY idleActiveChanged)
 
 public:
     explicit MpvObject(QQuickItem *parent = nullptr) : MpvAbstractItem(parent)
@@ -52,6 +53,7 @@ public:
         observeProperty("volume", MPV_FORMAT_DOUBLE);
         observeProperty("video-out-params", MPV_FORMAT_NODE);
         observeProperty("core-idle", MPV_FORMAT_FLAG);
+        observeProperty("idle-active", MPV_FORMAT_FLAG);
         
         connect(mpvController(), &MpvController::propertyChanged, this, [this](const QString &prop, const QVariant &val) {
             if (prop == "duration") {
@@ -78,6 +80,12 @@ public:
             } else if (prop == "core-idle") {
                 m_coreIdle = val.toBool();
                 updateBuffering();
+            } else if (prop == "idle-active") {
+                bool idle = val.toBool();
+                if (m_idleActive != idle) {
+                    m_idleActive = idle;
+                    emit idleActiveChanged();
+                }
             }
         });
         
@@ -115,6 +123,8 @@ public:
         emit bufferingChanged();
     }
 
+    bool idleActive() const { return m_idleActive; }
+
 
     double volume() const { return m_volume; }
     void setVolume(double value) { if(m_volume == value) return; m_volume = value; emit volumeChanged(); setProperty("volume", value); }
@@ -142,6 +152,7 @@ signals:
     void volumeChanged();
     void videoIsHdrChanged();
     void bufferingChanged();
+    void idleActiveChanged();
     void fileLoaded();
     void endFile(const QString &reason);
     void videoReconfig();
@@ -168,6 +179,7 @@ private:
     bool m_videoIsHdr = false;
     bool m_coreIdle = false;
     bool m_buffering = false;
+    bool m_idleActive = true;
 };
 
 #endif

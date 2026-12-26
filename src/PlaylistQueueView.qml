@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Effects
 
 Item {
     id: root
@@ -433,21 +434,49 @@ Item {
                 Button {
                     id: playPauseButton
                     objectName: "musicPlayPauseButton"
-                    text: (typeof mainWindow !== "undefined" && mainWindow.playerView && mainWindow.playerView.mpvObject && mainWindow.playerView.mpvObject.paused) ? "▶" : "⏸"
-                    font.pixelSize: 24
+                    readonly property bool showPlayIcon: {
+                        if (typeof mainWindow === "undefined" || !mainWindow.playerView || !mainWindow.playerView.mpvObject) return true;
+                        return mainWindow.playerView.mpvObject.paused || mainWindow.playerView.mpvObject.idleActive;
+                    }
                     Layout.preferredWidth: 40
                     Layout.preferredHeight: 40
+                    padding: 0
+                    Accessible.name: playPauseButton.showPlayIcon ? "Play" : "Pause"
                     background: Rectangle { color: "transparent" }
-                    contentItem: Text {
-                        text: parent.text
-                        color: "white"
-                        font.pixelSize: 24
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
+                    contentItem: Item {
+                        Image {
+                            id: musicPlayPauseIcon
+                            objectName: "musicPlayPauseIcon"
+                            anchors.centerIn: parent
+                            width: 32
+                            height: 32
+                            sourceSize.width: 32
+                            sourceSize.height: 32
+                            source: playPauseButton.showPlayIcon ? "../assets/play.svg" : "../assets/pause.svg"
+                            fillMode: Image.PreserveAspectFit
+                            layer.enabled: true
+                            visible: false
+                        }
+                        MultiEffect {
+                            id: musicPlayPauseIconEffect
+                            objectName: "musicPlayPauseIconEffect"
+                            anchors.fill: musicPlayPauseIcon
+                            source: musicPlayPauseIcon
+                            colorization: playPauseButton.hovered ? 1.0 : 0.0
+                            colorizationColor: typeof mainWindow !== "undefined" ? mainWindow.plexOrange : "#E5A00D"
+                        }
                     }
                     onClicked: {
                         if (typeof mainWindow !== "undefined" && mainWindow.playerView && mainWindow.playerView.mpvObject) {
-                            mainWindow.playerView.mpvObject.paused = !mainWindow.playerView.mpvObject.paused;
+                            var mpv = mainWindow.playerView.mpvObject;
+                            if (mpv.idleActive) {
+                                if (playlistModel.count > 0) {
+                                    var idx = (playlistView.currentIndex >= 0 && playlistView.currentIndex < playlistModel.count) ? playlistView.currentIndex : 0;
+                                    root.playTrackAtIndex(idx);
+                                }
+                            } else {
+                                mpv.paused = !mpv.paused;
+                            }
                         }
                     }
                 }
