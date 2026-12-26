@@ -529,33 +529,18 @@ Item {
                             trackUrl = url + partKey + "?X-Plex-Token=" + token;
                         }
                         
-                        var parsedAlbum = item.parentTitle || "";
-                        var parsedArtist = item.grandparentTitle || item.originalTitle || "";
-                        var parsedTitle = item.title || "";
-                        
-                        if ((!parsedTitle || !parsedAlbum || !parsedArtist) && item.type === "track") {
-                            if (item.Media && item.Media.length > 0 && item.Media[0].Part && item.Media[0].Part.length > 0) {
-                                var filePath = item.Media[0].Part[0].file || "";
-                                if (filePath !== "") {
-                                    var parts = filePath.split("/");
-                                    if (!parsedTitle) {
-                                        var fileName = parts[parts.length - 1];
-                                        parsedTitle = fileName.replace(/\.[^/.]+$/, "");
-                                    }
-                                    if (parts.length >= 3) {
-                                        if (!parsedAlbum) {
-                                            parsedAlbum = parts[parts.length - 2].replace(/^\d{4}\s*-\s*/, "").replace(/^\d{4}\s+/, "").replace(/!$/, "").trim();
-                                        }
-                                        if (!parsedArtist) {
-                                            var aStr = parts[parts.length - 3].trim();
-                                            if (aStr === aStr.toUpperCase() && aStr.length > 1) {
-                                                aStr = aStr.charAt(0) + aStr.slice(1).toLowerCase();
-                                            }
-                                            parsedArtist = aStr;
-                                        }
-                                    }
-                                }
-                            }
+                        var parsedAlbum = "";
+                        var parsedArtist = "";
+                        var parsedTitle = "";
+                        if (item.type === "track") {
+                            var trackMeta = playlistQueue.parseTrackMetadata(item);
+                            parsedTitle = trackMeta.title;
+                            parsedAlbum = trackMeta.album;
+                            parsedArtist = trackMeta.artist;
+                        } else {
+                            parsedAlbum = item.parentTitle || "";
+                            parsedArtist = item.grandparentTitle || item.originalTitle || "";
+                            parsedTitle = item.title || "";
                         }
 
                         var node = {

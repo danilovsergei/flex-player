@@ -78,7 +78,8 @@ Item {
 
     function fetchTracks() {
         if (!detailsData || !rootApp) return;
-        playlistQueue.playlistModel.clear();
+        var albumTitle = detailsData.title || "";
+        var albumArtist = detailsData.parentTitle || "";
         var req = new XMLHttpRequest();
         var mServerUrl = rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerUrl !== "" ? rootApp.controller.detailsModel.currentServerUrl : (rootApp ? rootApp.serverUrl : "");
         var mServerToken = rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerToken !== "" ? rootApp.controller.detailsModel.currentServerToken : rootApp.token;
@@ -88,31 +89,42 @@ Item {
         req.onreadystatechange = function() {
             if (req.readyState === XMLHttpRequest.DONE) {
                 if (req.status === 200) {
-                    var parsed = JSON.parse(req.responseText);
-                    if (parsed.MediaContainer && parsed.MediaContainer.Metadata) {
-                        tracksData = parsed.MediaContainer.Metadata;
-                        for (var i = 0; i < tracksData.length; i++) {
-                            var track = tracksData[i];
-                            var trackUrl = "";
-                            if (track.Media && track.Media.length > 0 && track.Media[0].Part && track.Media[0].Part.length > 0) {
-                                trackUrl = mServerUrl + track.Media[0].Part[0].key + "?X-Plex-Token=" + mServerToken;
+                    try {
+                        var parsed = JSON.parse(req.responseText);
+                        playlistQueue.playlistModel.clear();
+                        if (parsed.MediaContainer && parsed.MediaContainer.Metadata) {
+                            tracksData = parsed.MediaContainer.Metadata;
+                            for (var i = 0; i < tracksData.length; i++) {
+                                var track = tracksData[i];
+                                var trackUrl = "";
+                                if (track.Media && track.Media.length > 0 && track.Media[0].Part && track.Media[0].Part.length > 0) {
+                                    var part = track.Media[0].Part[0];
+                                    var partKey = part.key || part.file || "";
+                                    if (partKey) trackUrl = mServerUrl + partKey + "?X-Plex-Token=" + mServerToken;
+                                }
+                                var meta = playlistQueue.parseTrackMetadata(track, albumTitle, albumArtist);
+                                var trackData = {
+                                    "title": meta.title,
+                                    "album": meta.album,
+                                    "artist": meta.artist,
+                                    "mediaUrl": trackUrl,
+                                    "duration": track.duration || 0,
+                                    "isSelected": false,
+                                    "ratingKey": track.ratingKey || track.key || ""
+                                };
+                                playlistQueue.playlistModel.append(trackData);
                             }
-                            var trackData = {
-                                "title": track.title || "",
-                                "album": detailsData.title || "",
-                                "artist": detailsData.parentTitle || "",
-                                "mediaUrl": trackUrl,
-                                "duration": track.duration || 0,
-                                "isSelected": false,
-                                "ratingKey": track.ratingKey || track.key || ""
-                            };
-                            playlistQueue.playlistModel.append(trackData);
+                        } else {
+                            tracksData = [];
                         }
-                    } else {
+                    } catch (e) {
+                        console.error("Failed to parse album tracks:", e);
+                        playlistQueue.playlistModel.clear();
                         tracksData = [];
                     }
                 } else {
                     console.log("Failed to fetch tracks: " + req.status);
+                    playlistQueue.playlistModel.clear();
                     tracksData = [];
                 }
             }

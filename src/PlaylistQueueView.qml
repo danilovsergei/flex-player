@@ -1115,6 +1115,44 @@ Item {
         }
     }
 
+    function parseTrackMetadata(item, fallbackAlbum, fallbackArtist) {
+        var title = (item && item.title !== undefined && item.title !== null) ? String(item.title).trim() : "";
+        var album = (item && item.parentTitle !== undefined && item.parentTitle !== null) ? String(item.parentTitle).trim() : "";
+        var artist = (item && item.grandparentTitle !== undefined && item.grandparentTitle !== null) ? String(item.grandparentTitle).trim() : "";
+        if (!artist && item && item.originalTitle !== undefined && item.originalTitle !== null) artist = String(item.originalTitle).trim();
+
+        if (!album && fallbackAlbum !== undefined && fallbackAlbum !== null) album = String(fallbackAlbum).trim();
+        if (!artist && fallbackArtist !== undefined && fallbackArtist !== null) artist = String(fallbackArtist).trim();
+
+        if (!title || !album || !artist) {
+            var filePath = "";
+            if (item && item.Media && item.Media.length > 0 && item.Media[0].Part && item.Media[0].Part.length > 0) {
+                filePath = String(item.Media[0].Part[0].file || "").trim();
+            }
+            if (filePath !== "") {
+                var parts = filePath.split(/[\\/]/).filter(function(p) { return p !== ""; });
+                if (!title && parts.length > 0) {
+                    var fileName = parts[parts.length - 1];
+                    var lastDot = fileName.lastIndexOf(".");
+                    title = (lastDot > 0) ? fileName.slice(0, lastDot) : fileName;
+                }
+                if (parts.length >= 3) {
+                    if (!album) {
+                        album = parts[parts.length - 2].replace(/^\d{4}\s*-\s*/, "").replace(/^\d{4}\s+/, "").replace(/!$/, "").trim();
+                    }
+                    if (!artist) {
+                        var aStr = parts[parts.length - 3].trim();
+                        if (aStr === aStr.toUpperCase() && aStr.length > 1) {
+                            aStr = aStr.charAt(0) + aStr.slice(1).toLowerCase();
+                        }
+                        artist = aStr;
+                    }
+                }
+            }
+        }
+        return { "title": title, "album": album, "artist": artist };
+    }
+
     function addPlexPlaylist(playlistId, insertIndex) {
         console.warn("addPlexPlaylist called with playlistId: " + playlistId);
         var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
@@ -1144,11 +1182,8 @@ Item {
                                 var partKey = item.Media[0].Part[0].key || item.Media[0].Part[0].file;
                                 trackUrl = url + partKey + "?X-Plex-Token=" + token;
                             }
-                            var parsedAlbum2 = item.parentTitle || "";
-                            var parsedArtist2 = item.grandparentTitle || item.originalTitle || "";
-                            var parsedTitle2 = item.title || "";
-                            
-                            var trackData = {"title": parsedTitle2, "album": parsedAlbum2, "artist": parsedArtist2, "mediaUrl": trackUrl, "duration": item.duration || 0, "isSelected": false, "ratingKey": item.ratingKey || item.key || ""};
+                            var meta = root.parseTrackMetadata(item);
+                            var trackData = {"title": meta.title, "album": meta.album, "artist": meta.artist, "mediaUrl": trackUrl, "duration": item.duration || 0, "isSelected": false, "ratingKey": item.ratingKey || item.key || ""};
                             if (state.currentIndex >= playlistModel.count) {
                                 playlistModel.append(trackData);
                             } else {
@@ -1208,36 +1243,8 @@ Item {
                                 var partKey = item.Media[0].Part[0].key || item.Media[0].Part[0].file;
                                 trackUrl = url + partKey + "?X-Plex-Token=" + token;
                             }
-                            var parsedAlbum2 = item.parentTitle || "";
-                            var parsedArtist2 = item.grandparentTitle || item.originalTitle || "";
-                            var parsedTitle2 = item.title || "";
-                            
-                            if (!parsedTitle2 || !parsedAlbum2 || !parsedArtist2) {
-                                if (item.Media && item.Media.length > 0 && item.Media[0].Part && item.Media[0].Part.length > 0) {
-                                    var filePath2 = item.Media[0].Part[0].file || "";
-                                    if (filePath2 !== "") {
-                                        var parts2 = filePath2.split("/");
-                                        if (!parsedTitle2) {
-                                            var fileName2 = parts2[parts2.length - 1];
-                                            parsedTitle2 = fileName2.replace(/\.[^/.]+$/, "");
-                                        }
-                                        if (parts2.length >= 3) {
-                                            if (!parsedAlbum2) {
-                                                parsedAlbum2 = parts2[parts2.length - 2].replace(/^\d{4}\s*-\s*/, "").replace(/^\d{4}\s+/, "").replace(/!$/, "").trim();
-                                            }
-                                            if (!parsedArtist2) {
-                                                var aStr2 = parts2[parts2.length - 3].trim();
-                                                if (aStr2 === aStr2.toUpperCase() && aStr2.length > 1) {
-                                                    aStr2 = aStr2.charAt(0) + aStr2.slice(1).toLowerCase();
-                                                }
-                                                parsedArtist2 = aStr2;
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            
-                            var trackData = {"title": parsedTitle2, "album": parsedAlbum2, "artist": parsedArtist2, "mediaUrl": trackUrl, "duration": item.duration || 0, "isSelected": false, "ratingKey": item.ratingKey || item.key || ""};
+                            var meta = root.parseTrackMetadata(item);
+                            var trackData = {"title": meta.title, "album": meta.album, "artist": meta.artist, "mediaUrl": trackUrl, "duration": item.duration || 0, "isSelected": false, "ratingKey": item.ratingKey || item.key || ""};
                             if (state.currentIndex >= playlistModel.count) {
                                 playlistModel.append(trackData);
                             } else {

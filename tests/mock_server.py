@@ -75,6 +75,31 @@ PLAYLIST_ITEMS = {
     ],
     "p5": [
         { "ratingKey": "pt1", "title": "Party Track 1", "parentTitle": "Album P", "grandparentTitle": "Artist P", "type": "track", "duration": 120000, "Media": [{"Part": [{"file": "/media/p1.mp3"}]}] }
+    ],
+    "p_untagged": [
+        {
+            "ratingKey": "ut1",
+            "title": "",
+            "type": "track",
+            "duration": 3600000,
+            "Media": [{"Part": [{"key": "/library/parts/ut1/file.mp3", "file": "/export/Storage/Music/Electro/TranceNova mixes/TranceNova Mix 01.mp3"}]}]
+        },
+        {
+            "ratingKey": "ut2",
+            "title": "   ",
+            "type": "track",
+            "duration": 2400000,
+            "Media": [{"Part": [{"key": "/library/parts/ut2/file.flac", "file": "/export/Storage/Music/Electro/TranceNova mixes/TranceNova.Vol.2.flac"}]}]
+        },
+        {
+            "ratingKey": "ut3",
+            "title": "Tagged Playlist Track",
+            "parentTitle": "Tagged Album",
+            "grandparentTitle": "Tagged Artist",
+            "type": "track",
+            "duration": 180000,
+            "Media": [{"Part": [{"key": "/library/parts/ut3/file.mp3", "file": "/export/Storage/Music/Electro/TranceNova mixes/03 - ignored.mp3"}]}]
+        }
     ]
 }
 
@@ -992,6 +1017,28 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
                     "Metadata": nodes
                 }
             }
+        elif path == "/library/metadata/al_untagged/children":
+            response_data = {
+                "MediaContainer": {
+                    "size": 2,
+                    "Metadata": [
+                        {
+                            "ratingKey": "at1",
+                            "title": "",
+                            "type": "track",
+                            "duration": 240000,
+                            "Media": [{"Part": [{"key": "/library/parts/at1/file.mp3", "file": "/export/Storage/Music/Electro/TranceNova mixes/TranceNova Album Cut.mp3"}]}]
+                        },
+                        {
+                            "ratingKey": "at2",
+                            "title": "Named Album Track",
+                            "type": "track",
+                            "duration": 180000,
+                            "Media": [{"Part": [{"key": "/library/parts/at2/file.mp3", "file": "/export/Storage/Music/Electro/TranceNova mixes/02 - ignored.mp3"}]}]
+                        }
+                    ]
+                }
+            }
         elif "/library/metadata/" in path:
             ratingKey = path.split("/")[-1]
             if ratingKey == "603":
@@ -1084,6 +1131,18 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
                             "year": 1998,
                             "studio": "Spinefarm Records",
                             "Style": [{"tag": "Symphonic Metal"}, {"tag": "Heavy Metal"}]
+                        }]
+                    }
+                }
+            elif ratingKey == "al_untagged":
+                response_data = {
+                    "MediaContainer": {
+                        "Metadata": [{
+                            "ratingKey": "al_untagged",
+                            "parentRatingKey": "ar1",
+                            "title": "TranceNova Anthology",
+                            "parentTitle": "DJ Electro",
+                            "type": "album"
                         }]
                     }
                 }
