@@ -18,6 +18,11 @@
 - Avoid hardcoded `/home/<user>` paths; rely on `PATH` and `nproc`.
 - One-time setup after cloning: `git config core.hooksPath .githooks`.
 
+## UX Review & Screenshots
+
+- Capture rendered `1280x720` screenshots of key views/dialogs/states inside headless Weston Docker with `./tests/capture_ux_screenshots.sh` (pass `--no-build` to reuse the existing `flex-player-test` image, or `--out <dir>` to override the output path).
+- Screenshots are written to gitignored `tests/results/screenshots/` via `tests/ux_capture/tst_ux_screenshots.qml` (also smoke-tested during `./verify_all.sh` using an ephemeral fallback path inside the container).
+
 ## Artifact Rebuilds
 
 - Local Flatpak bundle (`flex-player.flatpak`) is intentionally excluded from `artifact_checks` so edits are not blocked on Flatpak rebuilds.
