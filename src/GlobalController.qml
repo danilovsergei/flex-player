@@ -62,30 +62,8 @@ Item {
             if (playerView && playerView.visible) {
                 return;
             }
-            if (!mainWindow) {
-                return;
-            }
-            if (mainWindow.currentTab === 0) {
-                if (reason === "timeline") {
-                    root.refreshHomeContent();
-                } else {
-                    root.refreshContinueWatchingOnly();
-                }
-            } else if (mainWindow.currentTab === 1 && root.currentLibraryId !== "") {
-                var primaryUrl = connectionManager ? connectionManager.activeUrl : "";
-                var isPrimaryLibrary = (root.currentServerUrl === "" || root.currentServerUrl === primaryUrl);
-                if (!isPrimaryLibrary) {
-                    return;
-                }
-                var url = root.currentServerUrl !== "" ? root.currentServerUrl : (primaryUrl !== "" ? primaryUrl : appSettings.serverUrl);
-                var tok = root.currentServerToken !== "" ? root.currentServerToken : appSettings.token;
-                if (url !== "" && tok !== "") {
-                    m_libraryContinueWatchingModel.fetchEndpoint(url, tok, "/library/sections/" + root.currentLibraryId + "/onDeck");
-                    if (reason === "timeline") {
-                        var itemType = root.currentLibraryType === "show" ? "2" : "1";
-                        m_libraryRecentlyAddedModel.fetchEndpoint(url, tok, "/library/sections/" + root.currentLibraryId + "/all?type=" + itemType + "&sort=addedAt:desc");
-                    }
-                }
+            if (mainWindow && typeof mainWindow.handleRealtimeUpdate === "function") {
+                mainWindow.handleRealtimeUpdate(reason);
             }
         }
     }

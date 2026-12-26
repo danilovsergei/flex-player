@@ -15,6 +15,12 @@ Item {
     property var detailsData: null
     property var tracksData: null
     property var historyStack: []
+    readonly property bool isPlayingAudio: playlistQueue.currentlyPlayingMediaUrl !== "" &&
+        rootApp !== null &&
+        rootApp.playerView !== null &&
+        rootApp.playerView.currentMediaUrl === playlistQueue.currentlyPlayingMediaUrl &&
+        rootApp.playerView.mpvObject !== null &&
+        !rootApp.playerView.mpvObject.idleActive
 
     signal backRequested()
 
@@ -40,7 +46,6 @@ Item {
 
     function fetchTracks() {
         if (!detailsData || !rootApp) return;
-        playlistQueue.playlistModel.clear();
         var req = new XMLHttpRequest();
         var mServerUrl = rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerUrl !== "" ? rootApp.controller.detailsModel.currentServerUrl : (rootApp ? rootApp.serverUrl : "");
         var mServerToken = rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerToken !== "" ? rootApp.controller.detailsModel.currentServerToken : rootApp.token;
@@ -51,6 +56,7 @@ Item {
             if (req.readyState === XMLHttpRequest.DONE) {
                 if (req.status === 200) {
                     var parsed = JSON.parse(req.responseText);
+                    playlistQueue.playlistModel.clear();
                     if (parsed.MediaContainer && parsed.MediaContainer.Metadata) {
                         tracksData = parsed.MediaContainer.Metadata;
                         for (var i = 0; i < tracksData.length; i++) {

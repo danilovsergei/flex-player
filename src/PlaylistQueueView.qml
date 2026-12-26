@@ -265,7 +265,7 @@ Item {
     }
 
     function savePlaylist() {
-        if (!appSettings) return;
+        if (!appSettings || root.isAlbumMode) return;
         try {
             var list = [];
             for (var i = 0; i < playlistModel.count; i++) {

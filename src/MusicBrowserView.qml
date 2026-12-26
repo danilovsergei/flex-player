@@ -226,13 +226,7 @@ Item {
     property alias _isLoadingPlaylist: playlistQueue._isLoadingPlaylist
     function playTrackAtIndex(idx) { playlistQueue.playTrackAtIndex(idx); }
 
-    function refreshPage() {
-        if (root.leftViewMode === 0 && appCtrl && appCtrl.currentLibraryId !== "") {
-            loadFolder(appCtrl.currentLibraryId, "", 0, -1, "");
-        } else if (root.leftViewMode === 1) {
-            loadPlexPlaylists();
-        }
-        
+    function refreshRecommendedRails() {
         if (typeof recommendedContentLayout !== "undefined" && recommendedContentLayout) {
             for (var i = 0; i < recommendedContentLayout.children.length; i++) {
                 var child = recommendedContentLayout.children[i];
@@ -241,6 +235,22 @@ Item {
                 }
             }
         }
+    }
+
+    function refreshRealtime(reason) {
+        refreshRecommendedRails();
+        if (reason === "timeline" || root.leftViewMode === 1) {
+            loadPlexPlaylists();
+        }
+    }
+
+    function refreshPage() {
+        if (root.leftViewMode === 0 && appCtrl && appCtrl.currentLibraryId !== "") {
+            loadFolder(appCtrl.currentLibraryId, "", 0, -1, "");
+        } else if (root.leftViewMode === 1) {
+            loadPlexPlaylists();
+        }
+        refreshRecommendedRails();
     }
     function deleteSelectedItems() { playlistQueue.deleteSelectedItems(); }
     function triggerShortcut(name) { playlistQueue.triggerShortcut(name); }
