@@ -1,5 +1,7 @@
 REFRESH_MODE_ENABLED = False
+import copy
 import http.server
+import queue
 import ssl
 import json
 import sys
@@ -18,6 +20,41 @@ UNMATCHED_POLL_COUNTS = {}
 MATCHED_OVERRIDES = {}
 MATCH_POLL_COUNTS = {}
 WATCHED_OVERRIDES = {}
+ONDECK_OVERRIDE = None
+SSE_LOCK = threading.Lock()
+SSE_CLIENTS = []
+
+EXTERNAL_ONDECK_MOVIE = {
+    "type": "movie",
+    "title": "External Player Movie",
+    "ratingKey": "777",
+    "duration": 7200000,
+    "viewOffset": 3600000,
+    "Media": [{"Part": [{"key": "/library/parts/777/file.mkv", "file": "/app/tests/dummy1.mkv"}]}]
+}
+
+
+def broadcast_sse_raw(raw_bytes):
+    delivered = 0
+    with SSE_LOCK:
+        clients = list(SSE_CLIENTS)
+    for client_q in clients:
+        try:
+            client_q.put_nowait(raw_bytes)
+            delivered += 1
+        except queue.Full:
+            pass
+    return delivered
+
+
+def broadcast_sse(event_name, data_obj):
+    data_str = data_obj if isinstance(data_obj, str) else json.dumps(data_obj)
+    frame = (
+        f"event: {event_name}\ndata: {data_str}\n\n".encode("utf-8")
+        if event_name
+        else f"data: {data_str}\n\n".encode("utf-8")
+    )
+    return broadcast_sse_raw(frame)
 
 
 def apply_watched_override(item, rk):
@@ -201,7 +238,7 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
         self.wfile.write(json_bytes)
 
     def do_POST(self):
-        global NEXT_COLLECTION_ID
+        global NEXT_COLLECTION_ID, ONDECK_OVERRIDE
         with open("/app/tests/mock_server_requests.log", "a") as logf:
             logf.write("POST " + self.path + "\n")
             
@@ -234,6 +271,155 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
             self.send_header('Content-Length', str(len(json_bytes)))
             self.end_headers()
             self.wfile.write(json_bytes)
+            return
+
+        if path == "/tests/set_ondeck":
+            content_len = int(self.headers.get('Content-Length', '0') or 0) if getattr(self, 'headers', None) else 0
+            raw_body = self.rfile.read(content_len) if content_len > 0 else b""
+            mode = query.get("mode", [""])[0]
+            new_override = []
+            if raw_body:
+                try:
+                    parsed_body = json.loads(raw_body.decode("utf-8"))
+                    if isinstance(parsed_body, dict) and isinstance(parsed_body.get("items"), list):
+                        new_override = parsed_body["items"]
+                    else:
+                        new_override = []
+                except Exception:
+                    new_override = []
+            elif mode == "empty":
+                new_override = []
+            elif mode == "external_movie":
+                new_override = [copy.deepcopy(EXTERNAL_ONDECK_MOVIE)]
+            ONDECK_OVERRIDE = new_override
+            resp_bytes = json.dumps({"overrideCount": len(new_override)}).encode("utf-8")
+            self.send_response(200)
+            self.send_header('Content-type', 'application/json')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.send_header('Connection', 'close')
+            self.send_header('Content-Length', str(len(resp_bytes)))
+            self.end_headers()
+            self.wfile.write(resp_bytes)
+            return
+
+        if path == "/tests/reset_ondeck":
+            ONDECK_OVERRIDE = None
+            self.send_response(200)
+            self.send_header('Content-type', 'application/json')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.send_header('Connection', 'close')
+            json_bytes = b"{}"
+            self.send_header('Content-Length', str(len(json_bytes)))
+            self.end_headers()
+            self.wfile.write(json_bytes)
+            return
+
+        if path == "/tests/push_sse_event":
+            content_len = int(self.headers.get('Content-Length', '0') or 0) if getattr(self, 'headers', None) else 0
+            raw_body = self.rfile.read(content_len) if content_len > 0 else b""
+            event_name = query.get("event", [""])[0]
+            payload = None
+            if raw_body:
+                try:
+                    parsed_body = json.loads(raw_body.decode("utf-8"))
+                    if isinstance(parsed_body, dict):
+                        event_name = parsed_body.get("event", event_name)
+                        payload = parsed_body.get("data")
+                except Exception:
+                    payload = raw_body.decode("utf-8", errors="replace")
+            if payload is None:
+                if event_name == "playing":
+                    payload = {
+                        "PlaySessionStateNotification": [{
+                            "sessionKey": query.get("sessionKey", ["1"])[0],
+                            "state": query.get("state", ["paused"])[0],
+                            "ratingKey": query.get("ratingKey", ["777"])[0],
+                            "viewOffset": int(query.get("viewOffset", ["3600000"])[0])
+                        }]
+                    }
+                elif event_name == "timeline":
+                    payload = {
+                        "TimelineEntry": [{
+                            "identifier": "com.plexapp.plugins.library",
+                            "sectionID": query.get("sectionID", ["1"])[0],
+                            "itemID": query.get("itemID", ["777"])[0],
+                            "state": int(query.get("state", ["5"])[0])
+                        }]
+                    }
+                else:
+                    payload = {"message": query.get("message", ["noop"])[0]}
+            delivered = broadcast_sse(event_name, payload)
+            resp_bytes = json.dumps({"delivered": delivered}).encode("utf-8")
+            self.send_response(200)
+            self.send_header('Content-type', 'application/json')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.send_header('Connection', 'close')
+            self.send_header('Content-Length', str(len(resp_bytes)))
+            self.end_headers()
+            self.wfile.write(resp_bytes)
+            return
+
+        if path == "/tests/close_sse_clients":
+            closed = broadcast_sse_raw(None)
+            resp_bytes = json.dumps({"closed": closed}).encode("utf-8")
+            self.send_response(200)
+            self.send_header('Content-type', 'application/json')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.send_header('Connection', 'close')
+            self.send_header('Content-Length', str(len(resp_bytes)))
+            self.end_headers()
+            self.wfile.write(resp_bytes)
+            return
+
+        if path == "/tests/push_sse_scenario":
+            scenario = query.get("name", [""])[0]
+            delivered = 0
+            if scenario == "multiline_container":
+                delivered = broadcast_sse_raw(
+                    b'data: {"NotificationContainer":{"type":"playing",\r\n'
+                    b'data: "PlaySessionStateNotification":[{"ratingKey":777,"state":"paused"}]}}\r\n\r\n'
+                )
+            elif scenario == "playing_tick":
+                delivered = broadcast_sse("playing", {
+                    "PlaySessionStateNotification": [{"ratingKey": "555", "state": "playing"}]
+                })
+            elif scenario == "timeline_other_id":
+                delivered = broadcast_sse("timeline", {
+                    "TimelineEntry": [{"identifier": "com.plexapp.plugins.other", "state": 5}]
+                })
+            elif scenario == "timeline_intermediate":
+                delivered = broadcast_sse("timeline", {
+                    "TimelineEntry": [{"identifier": "com.plexapp.plugins.library", "state": 0}]
+                })
+            elif scenario == "timeline_state9":
+                delivered = broadcast_sse("timeline", {
+                    "TimelineEntry": [{"identifier": "com.plexapp.plugins.library", "state": 9}]
+                })
+            elif scenario == "timeline_missing_state":
+                delivered = broadcast_sse("timeline", {
+                    "TimelineEntry": [{"identifier": "com.plexapp.plugins.library"}]
+                })
+            elif scenario == "timeline_then_playing":
+                delivered = broadcast_sse_raw(
+                    b'event: timeline\n'
+                    b'data: {"TimelineEntry":[{"identifier":"com.plexapp.plugins.library","state":9}]}\n\n'
+                    b'event: playing\n'
+                    b'data: {"PlaySessionStateNotification":[{"ratingKey":"888","state":"paused"}]}\n\n'
+                )
+            elif scenario == "oversized_data_lines":
+                # Emit >1 MiB across newline-delimited data: lines without a blank-line terminator
+                chunk = b"data: " + (b"x" * 65536) + b"\n"
+                for _ in range(18):
+                    delivered = broadcast_sse_raw(chunk)
+                broadcast_sse_raw(b"\n")
+            resp_bytes = json.dumps({"delivered": delivered, "scenario": scenario}).encode("utf-8")
+            self.send_response(200)
+            self.send_header('Content-type', 'application/json')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.send_header('Connection', 'close')
+            self.send_header('Content-Length', str(len(resp_bytes)))
+            self.end_headers()
+            self.wfile.write(resp_bytes)
             return
 
         if path.startswith("/library/collections"):
@@ -285,6 +471,81 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
 
     def do_GET(self):
         global REFRESH_MODE_ENABLED
+        parsed_early = urlparse(self.path)
+        early_path = parsed_early.path
+        early_query = parse_qs(parsed_early.query)
+
+        if early_path == "/:/eventsource/notifications":
+            header_tok = self.headers.get("X-Plex-Token", "") if getattr(self, "headers", None) else ""
+            query_tok = early_query.get("X-Plex-Token", [""])[0]
+            if not (header_tok or query_tok):
+                err_bytes = json.dumps({"error": "Missing X-Plex-Token"}).encode("utf-8")
+                self.send_response(401)
+                self.send_header('Content-type', 'application/json')
+                self.send_header('Connection', 'close')
+                self.send_header('Content-Length', str(len(err_bytes)))
+                self.end_headers()
+                self.wfile.write(err_bytes)
+                return
+
+            client_q = queue.Queue(maxsize=64)
+            with SSE_LOCK:
+                SSE_CLIENTS.append(client_q)
+            try:
+                self.send_response(200)
+                self.send_header('Content-type', 'text/event-stream')
+                self.send_header('Cache-Control', 'no-cache')
+                self.send_header('Access-Control-Allow-Origin', '*')
+                self.send_header('Connection', 'keep-alive')
+                self.end_headers()
+                self.wfile.write(b": connected\n\n")
+                self.wfile.flush()
+                while True:
+                    try:
+                        frame = client_q.get(timeout=0.5)
+                    except queue.Empty:
+                        continue
+                    if frame is None:
+                        break
+                    self.wfile.write(frame)
+                    self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
+            finally:
+                self.close_connection = True
+                with SSE_LOCK:
+                    if client_q in SSE_CLIENTS:
+                        SSE_CLIENTS.remove(client_q)
+            return
+
+        if early_path == "/tests/sse_status":
+            with SSE_LOCK:
+                count = len(SSE_CLIENTS)
+            state_bytes = json.dumps({"connectedClients": count}).encode("utf-8")
+            self.send_response(200)
+            self.send_header('Content-type', 'application/json')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.send_header('Connection', 'close')
+            self.send_header('Content-Length', str(len(state_bytes)))
+            self.end_headers()
+            self.wfile.write(state_bytes)
+            return
+
+        if early_path == "/tests/ondeck_state":
+            ondeck_snapshot = ONDECK_OVERRIDE
+            state_bytes = json.dumps({
+                "hasOverride": ondeck_snapshot is not None,
+                "overrideCount": len(ondeck_snapshot) if ondeck_snapshot is not None else -1
+            }).encode("utf-8")
+            self.send_response(200)
+            self.send_header('Content-type', 'application/json')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.send_header('Connection', 'close')
+            self.send_header('Content-Length', str(len(state_bytes)))
+            self.end_headers()
+            self.wfile.write(state_bytes)
+            return
+
         if self.path.startswith("/tests/set_refresh_mode"):
             REFRESH_MODE_ENABLED = "enabled=1" in self.path
             self.send_response(200)
@@ -615,13 +876,18 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
                     }
                 }
         elif path == "/library/onDeck" or path.endswith("/onDeck"):
+            ondeck_snapshot = ONDECK_OVERRIDE
+            if ondeck_snapshot is not None:
+                items = [copy.deepcopy(it) for it in ondeck_snapshot]
+            else:
+                items = [
+                    {"type": "movie", "title": "Mock Movie Deck", "ratingKey": "101", "duration": 60000, "viewOffset": 30000, "Media": [{"Part": [{"file": "/app/tests/dummy2.mkv"}]}]},
+                    {"type": "show", "title": "Mock Show Deck", "ratingKey": "201", "duration": 60000, "viewOffset": 30000, "Media": [{"Part": [{"file": "/app/tests/dummy2.mkv"}]}]}
+                ]
             response_data = {
                 "MediaContainer": {
-                    "size": 2,
-                    "Metadata": [
-                        {"type": "movie", "title": "Mock Movie Deck", "ratingKey": "101", "duration": 60000, "viewOffset": 30000, "Media": [{"Part": [{"file": "/app/tests/dummy2.mkv"}]}]},
-                        {"type": "show", "title": "Mock Show Deck", "ratingKey": "201", "duration": 60000, "viewOffset": 30000, "Media": [{"Part": [{"file": "/app/tests/dummy2.mkv"}]}]}
-                    ]
+                    "size": len(items),
+                    "Metadata": items
                 }
             }
         elif path == "/playlists" or path.startswith("/playlists?"):
@@ -968,6 +1234,7 @@ if len(sys.argv) > 1:
     port = int(sys.argv[1])
 
 httpd = http.server.ThreadingHTTPServer(('127.0.0.1', port), MockPlexHandler)
+httpd.daemon_threads = True
 
 context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 context.load_cert_chain(certfile='/app/tests/mock_cert.pem', keyfile='/app/tests/mock_key.pem')

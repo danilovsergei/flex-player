@@ -72,6 +72,9 @@ ApplicationWindow {
             mainWindow.sidebarCollapsed = false;
             _autoCollapsedForMusic = false;
         }
+        if (currentTab === 0 && controller && controller.connectionManager && controller.connectionManager.activeUrl !== "" && (!playerView || !playerView.visible)) {
+            controller.refreshHomeContent();
+        }
     }
     
     property Component globalMovieDelegate: movieDelegate
@@ -283,7 +286,7 @@ ApplicationWindow {
         globalRefreshTriggered();
         refreshToast.show();
         if (currentTab === 0) {
-            controller.startupLogic();
+            controller.refreshHomeContent();
         } else if (currentTab === 1) {
             controller.loadLibraryContent(controller.currentLibraryId, controller.currentLibraryTitle, controller.currentLibraryType, controller.currentServerUrl, controller.currentLibraryUniqueId, controller.currentServerToken, controller.currentServerName);
         } else if (currentTab === 2) {

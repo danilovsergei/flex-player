@@ -19,29 +19,39 @@ ColumnLayout {
     property string serverToken: ""
     property Component movieDelegate
     property bool hasItems: delegateCwList.count > 0
+    property bool _initialized: false
 
     spacing: 10
 
     PlexModel {
         id: delegateCwModel
         objectName: "delegateCwModel"
+        connectionManager: cwRoot.rootApp && cwRoot.rootApp.controller ? cwRoot.rootApp.controller.connectionManager : null
+        onModelReset: {
+            if (delegateCwList.width > 0 && delegateCwList.count > 0) {
+                delegateCwList.forceLayout();
+            }
+        }
     }
 
     function refresh() {
-        var activeUrl = serverUrl !== "" ? serverUrl : (rootApp.controller.connectionManager ? rootApp.controller.connectionManager.activeUrl : "");
-        if (activeUrl !== "") {
-            delegateCwModel.fetchEndpoint(activeUrl, serverToken !== "" ? serverToken : rootApp.appSettings.token, "/library/onDeck");
-        } else {
+        var cm = (rootApp && rootApp.controller) ? rootApp.controller.connectionManager : null;
+        var node = (cm && serverName !== "") ? cm.getServer(serverName) : null;
+        var activeUrl = (node && node.activeUrl !== "") ? node.activeUrl : (serverUrl !== "" ? serverUrl : (cm ? cm.activeUrl : ""));
+        var token = serverToken !== "" ? serverToken : (rootApp && rootApp.appSettings ? rootApp.appSettings.token : "");
+        if (activeUrl !== "" && token !== "") {
+            delegateCwModel.fetchEndpoint(activeUrl, token, "/library/onDeck");
+        } else if (activeUrl === "") {
             retryTimer.restart();
         }
     }
 
-    onRootAppChanged: refresh()
+    onRootAppChanged: if (_initialized) refresh()
     Connections {
-        target: rootApp && rootApp.controller.connectionManager ? rootApp.controller.connectionManager : null
+        target: rootApp && rootApp.controller && rootApp.controller.connectionManager ? rootApp.controller.connectionManager : null
         function onActiveUrlChanged() { cwRoot.refresh() }
     }
-    onServerUrlChanged: refresh()
+    onServerUrlChanged: if (_initialized) refresh()
     
     Timer {
         id: retryTimer
@@ -50,7 +60,10 @@ ColumnLayout {
         onTriggered: cwRoot.refresh()
     }
 
-    Component.onCompleted: refresh()
+    Component.onCompleted: {
+        _initialized = true;
+        refresh();
+    }
 
     Text {
         text: "Continue Watching" + (serverName !== "" ? " (" + serverName + ")" : "")
@@ -78,6 +91,11 @@ ColumnLayout {
             delegate: movieDelegate
             clip: true
             interactive: false
+            onWidthChanged: {
+                if (width > 0 && count > 0) {
+                    forceLayout();
+                }
+            }
             
             Behavior on contentX {
                 NumberAnimation { duration: 300; easing.type: Easing.InOutQuad }

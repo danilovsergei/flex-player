@@ -13,6 +13,7 @@
 #include "../src/ScreenSaverInhibitor.h"
 #include "../src/MpvItem.h"
 #include "../src/PlexConnectionManager.h"
+#include "../src/PlexNotificationListener.h"
 
 
 class MyNetworkAccessManagerFactory : public QQmlNetworkAccessManagerFactory
@@ -54,6 +55,7 @@ public slots:
         qmlRegisterType<MpvObject>("flex.mpv", 1, 0, "MpvObject");
         qmlRegisterUncreatableType<PlexServerNode>("flex.plex", 1, 0, "PlexServerNode", "Cannot create PlexServerNode in QML");
     qmlRegisterType<PlexConnectionManager>("flex.plex", 1, 0, "PlexConnectionManager");
+        qmlRegisterType<PlexNotificationListener>("flex.plex", 1, 0, "PlexNotificationListener");
         qmlRegisterType<PlexModel>("flex.plex", 1, 0, "PlexModel");
         qmlRegisterType<PlexAuth>("flex.plex", 1, 0, "PlexAuth");
         qmlRegisterType<ScreenSaverInhibitor>("flex.plex", 1, 0, "ScreenSaverInhibitor");

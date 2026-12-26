@@ -41,18 +41,33 @@ Rectangle {
                     }
 
                     Button {
+                        id: homeTabButton
                         text: mainWindow.sidebarCollapsed ? "🏠" : "🏠 Home"
                         objectName: "homeTabButton"
+                        Accessible.name: "Home"
                         Layout.fillWidth: true
+                        hoverEnabled: true
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
                         contentItem: Text {
-                            text: parent.text
+                            text: homeTabButton.text
                             color: mainWindow.currentTab === 0 ? mainWindow.plexOrange : "white"
                             font.pixelSize: 18
                             font.bold: mainWindow.currentTab === 0
                             horizontalAlignment: mainWindow.sidebarCollapsed ? Text.AlignHCenter : Text.AlignLeft
                         }
-                        background: Rectangle { color: "transparent" }
-                        onClicked: mainWindow.currentTab = 0
+                        background: Rectangle {
+                            color: homeTabButton.hovered || homeTabButton.pressed ? "#2e2e2e" : "transparent"
+                            border.width: homeTabButton.visualFocus ? 1.5 : 0
+                            border.color: mainWindow.plexOrange
+                            radius: 4
+                        }
+                        onClicked: {
+                            if (mainWindow.currentTab === 0) {
+                                mainWindow.refreshPage()
+                            } else {
+                                mainWindow.currentTab = 0
+                            }
+                        }
                     }
 
                     Repeater {

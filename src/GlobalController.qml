@@ -53,6 +53,42 @@ Item {
     property alias libraryDeckModel: m_libraryContinueWatchingModel
     property alias libraryCollectionsModel: m_libraryCollectionsModel
     property alias libraryAllModel: m_libraryAllModel
+    property alias notificationListener: m_notificationListener
+
+    PlexNotificationListener {
+        id: m_notificationListener
+        objectName: "plexNotificationListener"
+        onLibraryRefreshNeeded: function(reason) {
+            if (playerView && playerView.visible) {
+                return;
+            }
+            if (!mainWindow) {
+                return;
+            }
+            if (mainWindow.currentTab === 0) {
+                if (reason === "timeline") {
+                    root.refreshHomeContent();
+                } else {
+                    root.refreshContinueWatchingOnly();
+                }
+            } else if (mainWindow.currentTab === 1 && root.currentLibraryId !== "") {
+                var primaryUrl = connectionManager ? connectionManager.activeUrl : "";
+                var isPrimaryLibrary = (root.currentServerUrl === "" || root.currentServerUrl === primaryUrl);
+                if (!isPrimaryLibrary) {
+                    return;
+                }
+                var url = root.currentServerUrl !== "" ? root.currentServerUrl : (primaryUrl !== "" ? primaryUrl : appSettings.serverUrl);
+                var tok = root.currentServerToken !== "" ? root.currentServerToken : appSettings.token;
+                if (url !== "" && tok !== "") {
+                    m_libraryContinueWatchingModel.fetchEndpoint(url, tok, "/library/sections/" + root.currentLibraryId + "/onDeck");
+                    if (reason === "timeline") {
+                        var itemType = root.currentLibraryType === "show" ? "2" : "1";
+                        m_libraryRecentlyAddedModel.fetchEndpoint(url, tok, "/library/sections/" + root.currentLibraryId + "/all?type=" + itemType + "&sort=addedAt:desc");
+                    }
+                }
+            }
+        }
+    }
 
     property var searchResultsModel: ListModel {}
     property int currentSearchId: 0
@@ -277,6 +313,43 @@ Item {
 
 
     signal homeContentRefreshRequested()
+    signal continueWatchingRefreshRequested()
+
+    function syncNotificationListener() {
+        var activeUrl = connectionManager ? connectionManager.activeUrl : "";
+        var tok = (connectionManager && connectionManager.token !== "") ? connectionManager.token : (appSettings ? appSettings.token : "");
+        if (activeUrl !== "" && tok !== "") {
+            m_notificationListener.connectToServer(activeUrl, tok);
+        } else {
+            m_notificationListener.disconnectFromServer();
+        }
+    }
+
+    function refreshContinueWatchingOnly() {
+        var activeUrl = connectionManager ? connectionManager.activeUrl : "";
+        if (activeUrl === "") {
+            return;
+        }
+        var tok = (connectionManager && connectionManager.token !== "") ? connectionManager.token : (appSettings ? appSettings.token : "");
+        continueWatchingRefreshRequested();
+        if (tok !== "") {
+            m_continueWatchingModel.fetchEndpoint(activeUrl, tok, "/library/onDeck");
+        }
+    }
+
+    function refreshHomeContent() {
+        var activeUrl = connectionManager ? connectionManager.activeUrl : "";
+        if (activeUrl === "") {
+            startupLogic();
+            return;
+        }
+        var tok = (connectionManager && connectionManager.token !== "") ? connectionManager.token : (appSettings ? appSettings.token : "");
+        homeContentRefreshRequested();
+        if (tok !== "") {
+            m_continueWatchingModel.fetchEndpoint(activeUrl, tok, "/library/onDeck");
+            m_recentlyAddedModel.fetchEndpoint(activeUrl, tok, "/library/recentlyAdded");
+        }
+    }
 
     function refreshAllContent() {
         console.log("GlobalController: Refreshing all content after playback");
@@ -428,6 +501,12 @@ Item {
 
     Connections {
         target: connectionManager
+        function onActiveUrlChanged() {
+            root.syncNotificationListener();
+        }
+        function onTokenChanged() {
+            root.syncNotificationListener();
+        }
         function onResolutionFinished(success) {
             console.log("GlobalController: Resolution finished, success=" + success + " activeUrl=" + connectionManager.activeUrl);
             if (success) {
@@ -436,6 +515,9 @@ Item {
                 m_allLibrariesModel.fetchEndpoint(activeUrl, token, "/library/sections");
                 m_continueWatchingModel.fetchEndpoint(activeUrl, token, "/library/onDeck");
                 m_recentlyAddedModel.fetchEndpoint(activeUrl, token, "/library/recentlyAdded");
+                root.syncNotificationListener();
+            } else {
+                m_notificationListener.disconnectFromServer();
             }
         }
     }

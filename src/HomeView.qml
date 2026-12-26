@@ -35,6 +35,12 @@ ScrollView {
                 if (lib && lib.refresh) lib.refresh();
             }
         }
+        function onContinueWatchingRefreshRequested() {
+            for (var i = 0; i < continueWatchingRepeater.count; i++) {
+                var cw = continueWatchingRepeater.itemAt(i);
+                if (cw && cw.refresh) cw.refresh();
+            }
+        }
     }
 
     ColumnLayout {
@@ -67,7 +73,7 @@ ScrollView {
                 }
                 Text {
                     text: "Please enable some libraries in settings to get started."
-                    color: "gray"
+                    color: "#9A9A9A"
                     font.pixelSize: 18
                     anchors.horizontalCenter: parent.horizontalCenter
                 }
