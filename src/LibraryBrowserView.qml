@@ -470,6 +470,7 @@ ColumnLayout {
                         }
                     }
                 }
+                // Kept as Rectangle so tst_playback.qml's saveAsBtn.children[0].children[0] and saveAsMouse continue to work
                 Rectangle {
                     id: saveAsBtn
                     objectName: "saveAsBtn"
@@ -477,7 +478,7 @@ ColumnLayout {
                     height: 40
                     width: saveAsRow.implicitWidth + 40
                     radius: 8
-                    color: saveAsMouse.containsMouse ? Qt.lighter("#E5A00D", 1.1) : "#E5A00D"
+                    color: saveAsMouse.pressed ? primaryStyleRef.primaryPressedColor : (saveAsMouse.containsMouse ? primaryStyleRef.primaryHoverColor : primaryStyleRef.primaryColor)
                     
                     RowLayout {
                         id: saveAsRow
@@ -485,23 +486,17 @@ ColumnLayout {
                         spacing: 8
                         Text {
                             text: root.editingCollectionId !== "" ? "Update Collection" : "Save As"
-                            color: "white"
+                            color: primaryStyleRef.primaryTextColor
                             font.pixelSize: 16
                             font.bold: true
                             verticalAlignment: Text.AlignVCenter
                         }
                         Text {
                             text: "▾"
-                            color: "white"
+                            color: primaryStyleRef.primaryTextColor
                             font.pixelSize: 16
                             verticalAlignment: Text.AlignVCenter
                             visible: root.editingCollectionId === ""
-                        }
-                        Text {
-                            text: "▾"
-                            color: "white"
-                            font.pixelSize: 16
-                            verticalAlignment: Text.AlignVCenter
                         }
                     }
                     
@@ -585,37 +580,24 @@ ColumnLayout {
                         }
                         }
                     }
+
+                    // Pull primary color tokens from FlexButton so colors stay in one place
+                    FlexButton {
+                        id: primaryStyleRef
+                        variant: "primary"
+                        visible: false
+                        enabled: false
+                    }
                 }
-                Rectangle {
+                FlexButton {
                     id: cancelEditBtn
                     objectName: "cancelEditBtn"
+                    variant: "secondary"
+                    text: "Cancel"
                     visible: root.editingCollectionId !== ""
-                    height: 40
-                    width: cancelEditRow.implicitWidth + 40
-                    radius: 8
-                    color: cancelEditMouse.containsMouse ? "#555" : "#444"
-                    
-                    RowLayout {
-                        id: cancelEditRow
-                        anchors.centerIn: parent
-                        spacing: 8
-                        Text {
-                            text: "Cancel"
-                            color: "white"
-                            font.pixelSize: 16
-                            font.bold: true
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                    }
-                    
-                    MouseArea {
-                        id: cancelEditMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            root.cancelEditState();
-                        }
+                    minWidth: 100
+                    onClicked: {
+                        root.cancelEditState();
                     }
                 }
             } // End advancedFilterRow
@@ -875,6 +857,7 @@ ColumnLayout {
 
     Popup {
         id: addToCollectionDialog
+        objectName: "addToCollectionDialog"
         anchors.centerIn: parent
         width: 400
         height: 500
@@ -963,35 +946,22 @@ ColumnLayout {
                 }
             }
             
-            Rectangle {
+            FlexButton {
                 id: createCollectionBtn
                 objectName: "createCollectionBtn"
+                variant: "primary"
                 Layout.fillWidth: true
-                height: 40
-                radius: 4
-                color: createColMouse.containsMouse ? "#E5A00D" : "#444"
+                Layout.preferredHeight: 40
+                font.pixelSize: 14
+                buttonRadius: 6
                 visible: collectionSearchInput.text !== ""
-                
-                Text {
-                    anchors.centerIn: parent
-                    text: "Create Collection: " + collectionSearchInput.text
-                    color: "white"
-                    font.pixelSize: 14
-                    font.bold: true
-                }
-                
-                MouseArea {
-                    id: createColMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        var ids = getFilteredIds();
-                        var url = root.appCtrl.currentServerUrl !== "" ? root.appCtrl.currentServerUrl : (root.appCtrl.connectionManager.activeUrl !== "" ? root.appCtrl.connectionManager.activeUrl : root.appSet.serverUrl);
-                        root.appCtrl.libraryAllModel.putEndpoint(url, root.appCtrl.currentServerToken !== "" ? root.appCtrl.currentServerToken : root.appSet.token, "/library/sections/" + root.appCtrl.currentLibraryId + "/all?type=" + (root.appCtrl.currentLibraryType === "show" ? "2" : "1") + "&id=" + ids + "&collection[0].tag.tag=" + encodeURIComponent(collectionSearchInput.text))
-                        addToCollectionDialog.close()
-                        reloadTimer.start()
-                    }
+                text: "Create Collection: " + collectionSearchInput.text
+                onClicked: {
+                    var ids = getFilteredIds();
+                    var url = root.appCtrl.currentServerUrl !== "" ? root.appCtrl.currentServerUrl : (root.appCtrl.connectionManager.activeUrl !== "" ? root.appCtrl.connectionManager.activeUrl : root.appSet.serverUrl);
+                    root.appCtrl.libraryAllModel.putEndpoint(url, root.appCtrl.currentServerToken !== "" ? root.appCtrl.currentServerToken : root.appSet.token, "/library/sections/" + root.appCtrl.currentLibraryId + "/all?type=" + (root.appCtrl.currentLibraryType === "show" ? "2" : "1") + "&id=" + ids + "&collection[0].tag.tag=" + encodeURIComponent(collectionSearchInput.text))
+                    addToCollectionDialog.close()
+                    reloadTimer.start()
                 }
             }
         }
@@ -1080,44 +1050,30 @@ ColumnLayout {
                 }
             }
             
-            Rectangle {
+            FlexButton {
                 id: saveSmartBtn
                 objectName: "saveSmartBtn"
+                variant: "primary"
                 Layout.fillWidth: true
-                height: 40
-                radius: 4
-                color: saveSmartMouse.containsMouse ? "#E5A00D" : "#444"
+                Layout.preferredHeight: 40
+                font.pixelSize: 14
+                buttonRadius: 6
                 visible: smartCollectionNameInput.text !== ""
-                
-                Text {
-                    anchors.centerIn: parent
-                    text: "Save"
-                    color: "white"
-                    font.pixelSize: 14
-                    font.bold: true
-                }
-                
-                MouseArea {
-                    id: saveSmartMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        var url = root.appCtrl.currentServerUrl !== "" ? root.appCtrl.currentServerUrl : (root.appCtrl.connectionManager.activeUrl !== "" ? root.appCtrl.connectionManager.activeUrl : root.appSet.serverUrl);
-                        
-                        var params = root.buildFilterParams();
-                        params.push("sort=addedAt:desc"); // Match standard smart collection sorting
-        if (root.advancedMatchAny) {
-            params.push("or=1")
-        }
-        
-        var typeStr = root.appCtrl.currentLibraryType === "show" ? "2" : "1"
-;
-                        var queryString = params.join("&");
-                        
-                        root.appCtrl.libraryAllModel.createSmartCollection(url, root.appCtrl.currentServerToken !== "" ? root.appCtrl.currentServerToken : root.appSet.token, smartCollectionNameInput.text, typeStr, root.appCtrl.currentLibraryId, queryString)
-                        saveSmartCollectionDialog.close()
+                text: "Save"
+                onClicked: {
+                    var url = root.appCtrl.currentServerUrl !== "" ? root.appCtrl.currentServerUrl : (root.appCtrl.connectionManager.activeUrl !== "" ? root.appCtrl.connectionManager.activeUrl : root.appSet.serverUrl);
+
+                    var params = root.buildFilterParams();
+                    params.push("sort=addedAt:desc"); // Match standard smart collection sorting
+                    if (root.advancedMatchAny) {
+                        params.push("or=1")
                     }
+
+                    var typeStr = root.appCtrl.currentLibraryType === "show" ? "2" : "1";
+                    var queryString = params.join("&");
+
+                    root.appCtrl.libraryAllModel.createSmartCollection(url, root.appCtrl.currentServerToken !== "" ? root.appCtrl.currentServerToken : root.appSet.token, smartCollectionNameInput.text, typeStr, root.appCtrl.currentLibraryId, queryString)
+                    saveSmartCollectionDialog.close()
                 }
             }
         }

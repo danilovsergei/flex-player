@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtQuick.Effects
 
 Item {
     implicitWidth: 1280
@@ -422,12 +421,14 @@ Item {
                     Layout.topMargin: 20
                     spacing: 15
 
-                    Button {
+                    FlexButton {
                         id: playBtn
                         objectName: "detailsPlayButton"
+                        variant: "primary"
+                        iconSource: "../assets/play.svg"
+                        iconObjectName: "detailsPlayButtonIcon"
+                        minWidth: 120
                         text: detailsData && detailsData.viewOffset > 0 ? "Resume" : "Play"
-                        contentItem: Text { text: playBtn.text; color: "white"; font.pixelSize: 16; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                        background: Rectangle { implicitWidth: 120; implicitHeight: 40; color: "#E5A00D"; radius: 8 }
                         onClicked: {
                             try {
                                 if (detailsData && detailsData.Media && detailsData.Media.length > 0) {
@@ -450,35 +451,22 @@ Item {
                         }
                     }
 
-                    Button {
+                    FlexButton {
                         id: watchedBtn
                         objectName: "detailsWatchedButton"
+                        variant: "secondary"
+                        minWidth: 140
                         text: "Mark Watched"
-                        contentItem: Text { text: watchedBtn.text; color: "white"; font.pixelSize: 16; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                        background: Rectangle { implicitWidth: 140; implicitHeight: 40; color: "#444444"; radius: 8 }
                     }
 
-                    Button {
+                    FlexButton {
                         id: unmatchBtn
                         objectName: "detailsUnmatchButton"
+                        variant: "secondary"
+                        minWidth: 120
                         visible: root.isMovieItem
                         enabled: !root.isUnmatching && !root.isMatching
                         text: root.isUnmatching ? "Unmatching..." : (root.isMatching ? "Matching..." : (root.isAlreadyUnmatched ? "Match" : "Unmatch"))
-                        implicitWidth: Math.max(120, unmatchBtnText.implicitWidth + 32)
-                        implicitHeight: 40
-                        contentItem: Text {
-                            id: unmatchBtnText
-                            text: unmatchBtn.text
-                            color: "white"
-                            font.pixelSize: 16
-                            font.bold: true
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                        background: Rectangle {
-                            color: unmatchBtn.enabled && unmatchBtn.hovered ? "#555555" : "#444444"
-                            radius: 8
-                        }
                         onClicked: {
                             if (!detailsData || !detailsData.ratingKey || root.isUnmatching || root.isMatching) {
                                 return

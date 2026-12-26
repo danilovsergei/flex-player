@@ -71,8 +71,11 @@ ScrollView {
                     font.pixelSize: 18
                     anchors.horizontalCenter: parent.horizontalCenter
                 }
-                Button {
+                FlexButton {
+                    objectName: "emptyStateOpenSettingsButton"
+                    variant: "primary"
                     text: "Open Settings"
+                    minWidth: 160
                     anchors.horizontalCenter: parent.horizontalCenter
                     onClicked: root.openSettingsRequested()
                 }

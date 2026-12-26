@@ -385,44 +385,28 @@ Item {
                     font.bold: true
                     Layout.fillWidth: true
                 }
-                Rectangle {
+                FlexButton {
                     id: saveQueueBtn
                     objectName: "saveQueueBtn"
+                    variant: "primary"
+                    text: "Save"
                     visible: playlistModel.count > 0 && !root.isAlbumMode
-                    height: 30
-                    width: saveQueueRow.implicitWidth + 30
-                    radius: 6
-                    color: saveQueueMouse.containsMouse ? Qt.lighter(typeof mainWindow !== "undefined" ? mainWindow.plexOrange : "#e5a00d", 1.1) : (typeof mainWindow !== "undefined" ? mainWindow.plexOrange : "#e5a00d")
-                    
-                    ToolTip.visible: saveQueueMouse.containsMouse
+                    implicitHeight: 30
+                    font.pixelSize: 14
+                    buttonRadius: 6
+                    leftPadding: 15
+                    rightPadding: 15
+
+                    ToolTip.visible: hovered
                     ToolTip.text: "Save as new playlist, append, or update"
                     ToolTip.delay: 500
                     ToolTip.timeout: 5000
-                    
-                    RowLayout {
-                        id: saveQueueRow
-                        anchors.centerIn: parent
-                        spacing: 8
-                        Text {
-                            text: "Save"
-                            color: "white"
-                            font.pixelSize: 14
-                            font.bold: true
-                        }
-                    }
-                    
-                    MouseArea {
-                        id: saveQueueMouse
-                        objectName: "saveQueueMouse"
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            saveQueueDialog.targetKeys = root.getQueueRatingKeys();
-                            saveQueueDialog.isSelectionMode = false;
-                            if (plexPlaylistsModel.count === 0) root.loadPlexPlaylists();
-                            saveQueueDialog.open()
-                        }
+
+                    onClicked: {
+                        saveQueueDialog.targetKeys = root.getQueueRatingKeys();
+                        saveQueueDialog.isSelectionMode = false;
+                        if (plexPlaylistsModel.count === 0) root.loadPlexPlaylists();
+                        saveQueueDialog.open()
                     }
                 }
             }
@@ -1602,91 +1586,55 @@ Item {
                     spacing: 10
                     
                     // Create New Button
-                Rectangle {
+                FlexButton {
                     id: createPlaylistBtn
                     objectName: "createPlaylistBtn"
+                    variant: "primary"
+                    text: "Save as New Playlist"
                     Layout.fillWidth: true
-                    height: 40
+                    Layout.preferredHeight: 40
+                    font.pixelSize: 14
+                    buttonRadius: 6
                     visible: saveQueueDialog.selectedPlaylistId === "" && playlistNameInput.text !== ""
-                    radius: 4
-                    color: cpMouse.containsMouse ? Qt.lighter(typeof mainWindow !== "undefined" ? mainWindow.plexOrange : "#e5a00d", 1.1) : (typeof mainWindow !== "undefined" ? mainWindow.plexOrange : "#e5a00d")
-                    
-                    Text {
-                        text: "Save as New Playlist"
-                        color: "white"
-                        font.bold: true
-                        anchors.centerIn: parent
-                    }
-                    
-                    MouseArea {
-                        id: cpMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            if (playlistNameInput.text !== "") {
-                                root.saveQueueAsNewPlaylist(playlistNameInput.text, saveQueueDialog.targetKeys);
-                                saveQueueDialog.close();
-                            }
+                    onClicked: {
+                        if (playlistNameInput.text !== "") {
+                            root.saveQueueAsNewPlaylist(playlistNameInput.text, saveQueueDialog.targetKeys);
+                            saveQueueDialog.close();
                         }
                     }
                 }
                 
                 // Replace Button
-                Rectangle {
+                FlexButton {
                     id: replacePlaylistBtn
                     objectName: "replacePlaylistBtn"
+                    variant: "primary"
+                    text: "Update Playlist"
                     Layout.fillWidth: true
-                    height: 40
+                    Layout.preferredHeight: 40
+                    font.pixelSize: 14
+                    buttonRadius: 6
                     visible: saveQueueDialog.selectedPlaylistId !== "" && !saveQueueDialog.isSelectionMode
-                    radius: 4
-                    color: repMouse.containsMouse ? Qt.lighter(typeof mainWindow !== "undefined" ? mainWindow.plexOrange : "#e5a00d", 1.1) : (typeof mainWindow !== "undefined" ? mainWindow.plexOrange : "#e5a00d")
-                    
-                    Text {
-                        text: "Update Playlist"
-                        color: "white"
-                        font.bold: true
-                        anchors.centerIn: parent
-                    }
-                    
-                    MouseArea {
-                        id: repMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            root.replacePlaylistWithQueue(saveQueueDialog.selectedPlaylistId, saveQueueDialog.targetKeys);
-                            saveQueueDialog.close();
-                        }
+                    onClicked: {
+                        root.replacePlaylistWithQueue(saveQueueDialog.selectedPlaylistId, saveQueueDialog.targetKeys);
+                        saveQueueDialog.close();
                     }
                 }
                 
                 // Append Button
-                Rectangle {
+                FlexButton {
                     id: appendPlaylistBtn
                     objectName: "appendPlaylistBtn"
+                    variant: "secondary"
+                    text: "Append to Playlist"
                     Layout.fillWidth: true
-                    height: 40
+                    Layout.preferredHeight: 40
+                    font.pixelSize: 14
+                    buttonRadius: 6
                     visible: saveQueueDialog.selectedPlaylistId !== ""
-                    radius: 4
-                    color: appMouse.containsMouse ? "#555" : "#444"
-                    
-                    Text {
-                        text: "Append to Playlist"
-                        color: "white"
-                        font.bold: true
-                        anchors.centerIn: parent
-                    }
-                    
-                    MouseArea {
-                        id: appMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            root.appendQueueToPlaylist(saveQueueDialog.selectedPlaylistId, saveQueueDialog.targetKeys);
-                            saveQueueDialog.close();
-                        }
+                    onClicked: {
+                        root.appendQueueToPlaylist(saveQueueDialog.selectedPlaylistId, saveQueueDialog.targetKeys);
+                        saveQueueDialog.close();
                     }
                 }
             }
@@ -1993,22 +1941,15 @@ Item {
                                 }
                             }
                             Item { Layout.fillHeight: true }
-                            Button {
+                            FlexButton {
+                                objectName: "trackDetailsCloseButton"
+                                variant: "secondary"
                                 text: "Close"
                                 Layout.alignment: Qt.AlignRight
-                                Layout.preferredHeight: 36
+                                minWidth: 90
+                                implicitHeight: 36
                                 font.pixelSize: 14
-                                font.bold: true
-                                background: Rectangle {
-                                    color: parent.hovered ? "#3B4252" : "#2D3748"
-                                    radius: 6
-                                }
-                                contentItem: Text {
-                                    text: parent.text
-                                    color: "white"
-                                    horizontalAlignment: Text.AlignHCenter
-                                    verticalAlignment: Text.AlignVCenter
-                                }
+                                buttonRadius: 6
                                 onClicked: detailsDialog.close()
                             }
                         }

@@ -163,12 +163,13 @@ Item {
                     Layout.topMargin: 20
                     spacing: 15
 
-                    Button {
+                    FlexButton {
                         id: playBtn
                         objectName: "seasonDetailsPlayButton"
+                        variant: "primary"
+                        iconSource: "../assets/play.svg"
+                        minWidth: 120
                         text: root.epToPlay && root.epToPlay.viewOffset > 0 ? "Resume" : "Play"
-                        contentItem: Text { text: playBtn.text; color: "white"; font.pixelSize: 16; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                        background: Rectangle { implicitWidth: 120; implicitHeight: 40; color: "#E5A00D"; radius: 8 }
                         onClicked: {
                             if (root.epToPlay && root.epToPlay.Media && root.epToPlay.Media.length > 0) {
                                 var part = root.epToPlay.Media[0].Part[0];

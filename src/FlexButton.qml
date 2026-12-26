@@ -1,0 +1,149 @@
+/*
+ * FlexButton.qml
+ *
+ * Centralized action button styling for Flex Player.
+ * Inherits from QtQuick.Controls.Basic (same rationale as FlexComboBox.qml)
+ * so OS/KDE theme engines cannot override button colors or text contrast.
+ */
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+import QtQuick.Effects
+
+Button {
+    id: control
+
+    // Variant: "primary" (yellow CTA) or "secondary" (outlined dark)
+    property string variant: "secondary"
+    property url iconSource: ""
+    property int iconSize: 20
+    property string iconObjectName: ""
+    property string iconEffectObjectName: ""
+    property int minWidth: 0
+    property int buttonRadius: 8
+
+    // Single source of truth for Primary & Secondary button tokens
+    readonly property color primaryColor: "#E5A00D"
+    readonly property color primaryHoverColor: "#F5B429"
+    readonly property color primaryPressedColor: "#CC8E0B"
+    readonly property color primaryDisabledColor: "#3A3A3A"
+    readonly property color primaryTextColor: "black"
+
+    readonly property color secondaryColor: "#262626"
+    readonly property color secondaryHoverColor: "#363636"
+    readonly property color secondaryPressedColor: "#1E1E1E"
+    readonly property color secondaryDisabledColor: "#1E1E1E"
+    readonly property color secondaryBorderColor: "#666666"
+    readonly property color secondaryHoverBorderColor: "#E5A00D"
+    readonly property color secondaryDisabledBorderColor: "#333333"
+    readonly property color secondaryTextColor: "white"
+
+    readonly property color disabledTextColor: "#777777"
+
+    readonly property bool isPrimary: control.variant === "primary"
+    readonly property bool hasIcon: control.iconSource.toString() !== ""
+
+    readonly property color resolvedTextColor: {
+        if (!control.enabled)
+            return control.disabledTextColor
+        return control.isPrimary ? control.primaryTextColor : control.secondaryTextColor
+    }
+
+    readonly property color resolvedFillColor: {
+        if (control.isPrimary) {
+            if (!control.enabled)
+                return control.primaryDisabledColor
+            if (control.pressed)
+                return control.primaryPressedColor
+            return control.hovered ? control.primaryHoverColor : control.primaryColor
+        }
+        if (!control.enabled)
+            return control.secondaryDisabledColor
+        if (control.pressed)
+            return control.secondaryPressedColor
+        return control.hovered ? control.secondaryHoverColor : control.secondaryColor
+    }
+
+    readonly property color resolvedBorderColor: {
+        if (control.isPrimary)
+            return "transparent"
+        if (!control.enabled)
+            return control.secondaryDisabledBorderColor
+        return control.hovered ? control.secondaryHoverBorderColor : control.secondaryBorderColor
+    }
+
+    hoverEnabled: true
+    font.pixelSize: 16
+    font.bold: true
+    leftPadding: 16
+    rightPadding: 16
+    topPadding: 0
+    bottomPadding: 0
+
+    HoverHandler {
+        cursorShape: control.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+    }
+
+    background: Rectangle {
+        implicitWidth: control.minWidth
+        implicitHeight: 40
+        radius: control.buttonRadius
+        color: control.resolvedFillColor
+        border.width: control.isPrimary ? 0 : 1
+        border.color: control.resolvedBorderColor
+    }
+
+    contentItem: Item {
+        implicitWidth: contentRow.implicitWidth
+        implicitHeight: contentRow.implicitHeight
+
+        RowLayout {
+            id: contentRow
+            anchors.centerIn: parent
+            width: parent.width > 0 ? Math.min(implicitWidth, parent.width) : implicitWidth
+            spacing: 6
+
+            Loader {
+                active: control.hasIcon
+                visible: active
+                Layout.preferredWidth: control.iconSize
+                Layout.preferredHeight: control.iconSize
+
+                sourceComponent: Item {
+                    implicitWidth: control.iconSize
+                    implicitHeight: control.iconSize
+
+                    Image {
+                        id: btnIcon
+                        objectName: control.iconObjectName
+                        anchors.fill: parent
+                        source: control.iconSource
+                        sourceSize.width: control.iconSize
+                        sourceSize.height: control.iconSize
+                        fillMode: Image.PreserveAspectFit
+                        layer.enabled: true
+                        visible: false
+                    }
+
+                    MultiEffect {
+                        objectName: control.iconEffectObjectName
+                        anchors.fill: btnIcon
+                        source: btnIcon
+                        colorization: 1.0
+                        colorizationColor: control.resolvedTextColor
+                    }
+                }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                text: control.text
+                color: control.resolvedTextColor
+                font: control.font
+                elide: Text.ElideRight
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
+        }
+    }
+}

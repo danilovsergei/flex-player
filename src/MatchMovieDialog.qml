@@ -204,25 +204,14 @@ Popup {
                 }
             }
 
-            Button {
+            FlexButton {
                 id: searchBtn
                 objectName: "matchSearchButton"
+                variant: "primary"
                 text: "Search"
                 enabled: !matchDialog.isSearching
-                implicitWidth: 96
-                implicitHeight: 40
-                contentItem: Text {
-                    text: searchBtn.text
-                    color: "black"
-                    font.pixelSize: 14
-                    font.bold: true
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-                background: Rectangle {
-                    color: searchBtn.enabled ? (searchBtn.hovered ? "#f0b429" : "#E5A00D") : "#666"
-                    radius: 6
-                }
+                minWidth: 96
+                font.pixelSize: 14
                 onClicked: matchDialog.searchMatches(true)
             }
         }

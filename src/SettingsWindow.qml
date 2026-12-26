@@ -267,23 +267,12 @@ Rectangle {
                                 bottomPadding: 10
                                 onTextEdited: settingsWindow.connectionState = 0
                             }
-                            Button {
+                            FlexButton {
                                 objectName: "getFromPlexButton"
+                                variant: "primary"
                                 text: "Login with Plex"
-                                contentItem: Text { 
-                                    text: parent.text
-                                    color: "white"
-                                    font.pixelSize: 16
-                                    font.bold: true
-                                    horizontalAlignment: Text.AlignHCenter
-                                    verticalAlignment: Text.AlignVCenter 
-                                }
-                                background: Rectangle { 
-                                    implicitWidth: 160
-                                    implicitHeight: 44
-                                    color: "#E5A00D"
-                                    radius: 8 
-                                }
+                                minWidth: 160
+                                implicitHeight: 44
                                 onClicked: plexAuth.requestPin()
                             }
                         }
@@ -298,9 +287,16 @@ Rectangle {
                             Button {
                                 text: "🔄 Refresh"
                                 visible: tokenField.text !== ""
+                                hoverEnabled: true
+                                HoverHandler { cursorShape: Qt.PointingHandCursor }
                                 onClicked: plexAuth.fetchServers(tokenField.text)
                                 background: Rectangle { color: "transparent" }
-                                contentItem: Text { text: parent.text; color: "#E5A00D"; font.pixelSize: 14; font.bold: true }
+                                contentItem: Text {
+                                    text: parent.text
+                                    color: parent.hovered ? "#F5B429" : "#E5A00D"
+                                    font.pixelSize: 14
+                                    font.bold: true
+                                }
                             }
                         }
                         
@@ -331,23 +327,14 @@ Rectangle {
                                 property var serverNode: typeof connectionManager !== "undefined" ? connectionManager.getServer(modelData.name) : null
                                 property bool isOffline: serverNode ? !serverNode.isOnline : false
                                 Text { text: "🖥️ " + modelData.name + (isOffline ? " ❌" : ""); color: isOffline ? "#888" : "white"; font.pixelSize: 18; Layout.fillWidth: true }
-                                Button {
+                                FlexButton {
+                                    variant: "secondary"
                                     text: "Test"
+                                    minWidth: 80
+                                    implicitHeight: 32
+                                    font.pixelSize: 13
+                                    buttonRadius: 6
                                     onClicked: testAndSetBestConnection(modelData)
-                                    background: Rectangle { 
-                                        implicitWidth: 80
-                                        implicitHeight: 32
-                                        color: "#333333"
-                                        radius: 6
-                                        border.color: "#444444" 
-                                    }
-                                    contentItem: Text { 
-                                        text: parent.text
-                                        color: "white"
-                                        font.pixelSize: 13
-                                        horizontalAlignment: Text.AlignHCenter
-                                        verticalAlignment: Text.AlignVCenter 
-                                    }
                                 }
                             }
                         }
@@ -385,42 +372,18 @@ Rectangle {
                     RowLayout {
                         Layout.topMargin: 20
                         spacing: 15
-                        Button {
+                        FlexButton {
+                            variant: "secondary"
                             text: "Cancel"
-                            contentItem: Text { 
-                                text: parent.text
-                                color: "white"
-                                font.pixelSize: 16
-                                font.bold: true
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter 
-                            }
-                            background: Rectangle { 
-                                implicitWidth: 120
-                                implicitHeight: 40
-                                color: "#444444"
-                                radius: 8 
-                            }
+                            minWidth: 120
                             onClicked: closeSettings()
                         }
-                        Button {
+                        FlexButton {
                             id: saveSettingsButton
                             objectName: "saveSettingsButton"
+                            variant: "primary"
                             text: "Save & Apply"
-                            contentItem: Text { 
-                                text: parent.text
-                                color: "white"
-                                font.pixelSize: 16
-                                font.bold: true
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter 
-                            }
-                            background: Rectangle { 
-                                implicitWidth: 160
-                                implicitHeight: 40
-                                color: "#E5A00D"
-                                radius: 8 
-                            }
+                            minWidth: 160
                             onClicked: {
                                 appSettings.token = tokenField.text
                                 closeSettings()
@@ -659,42 +622,18 @@ Rectangle {
                     RowLayout {
                         Layout.topMargin: 20
                         spacing: 15
-                        Button {
+                        FlexButton {
+                            variant: "secondary"
                             text: "Cancel"
-                            contentItem: Text { 
-                                text: parent.text
-                                color: "white"
-                                font.pixelSize: 16
-                                font.bold: true
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter 
-                            }
-                            background: Rectangle { 
-                                implicitWidth: 120
-                                implicitHeight: 40
-                                color: "#444444"
-                                radius: 8 
-                            }
+                            minWidth: 120
                             onClicked: closeSettings()
                         }
-                        Button {
+                        FlexButton {
                             id: saveLibrariesButton
                             objectName: "saveLibrariesButton"
+                            variant: "primary"
                             text: "Save & Apply"
-                            contentItem: Text { 
-                                text: parent.text
-                                color: "white"
-                                font.pixelSize: 16
-                                font.bold: true
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter 
-                            }
-                            background: Rectangle { 
-                                implicitWidth: 160
-                                implicitHeight: 40
-                                color: "#E5A00D"
-                                radius: 8 
-                            }
+                            minWidth: 160
                             onClicked: {
                                 appSettings.enabledLibraries = JSON.stringify(librariesTabCol.localLibrariesMap)
                                 closeSettings()
@@ -738,11 +677,14 @@ Rectangle {
                                 font.bold: true
                                 Layout.preferredWidth: 150 
                             }
-                            Button {
+                            FlexButton {
+                                variant: "secondary"
                                 text: "Set"
                                 objectName: "setRefreshHotkeyBtn"
-                                contentItem: Text { text: parent.text; color: "white"; font.pixelSize: 14; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                                background: Rectangle { implicitWidth: 80; implicitHeight: 32; color: "#444444"; radius: 6 }
+                                minWidth: 80
+                                implicitHeight: 32
+                                font.pixelSize: 14
+                                buttonRadius: 6
                                 onClicked: { hotkeyOverlay.actionToBind = "refresh"; hotkeyOverlay.visible = true; hotkeyOverlay.forceActiveFocus() }
                             }
                         }
@@ -771,11 +713,14 @@ Rectangle {
                             font.bold: true
                             Layout.preferredWidth: 150 
                         }
-                        Button {
+                        FlexButton {
+                            variant: "secondary"
                             text: "Set"
                             objectName: "setFsHotkeyBtn"
-                            contentItem: Text { text: parent.text; color: "white"; font.pixelSize: 14; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                            background: Rectangle { implicitWidth: 80; implicitHeight: 32; color: "#444444"; radius: 6 }
+                            minWidth: 80
+                            implicitHeight: 32
+                            font.pixelSize: 14
+                            buttonRadius: 6
                             onClicked: { hotkeyOverlay.actionToBind = "fullscreen"; hotkeyOverlay.visible = true; hotkeyOverlay.forceActiveFocus() }
                         }
                     }
@@ -793,11 +738,14 @@ Rectangle {
                             font.bold: true
                             Layout.preferredWidth: 150 
                         }
-                        Button {
+                        FlexButton {
+                            variant: "secondary"
                             text: "Set"
                             objectName: "setPpHotkeyBtn"
-                            contentItem: Text { text: parent.text; color: "white"; font.pixelSize: 14; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                            background: Rectangle { implicitWidth: 80; implicitHeight: 32; color: "#444444"; radius: 6 }
+                            minWidth: 80
+                            implicitHeight: 32
+                            font.pixelSize: 14
+                            buttonRadius: 6
                             onClicked: { hotkeyOverlay.actionToBind = "playpause"; hotkeyOverlay.visible = true; hotkeyOverlay.forceActiveFocus() }
                         }
                     }
@@ -815,11 +763,14 @@ Rectangle {
                             font.bold: true
                             Layout.preferredWidth: 150 
                         }
-                        Button {
+                        FlexButton {
+                            variant: "secondary"
                             text: "Set"
                             objectName: "setVolUpHotkeyBtn"
-                            contentItem: Text { text: parent.text; color: "white"; font.pixelSize: 14; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                            background: Rectangle { implicitWidth: 80; implicitHeight: 32; color: "#444444"; radius: 6 }
+                            minWidth: 80
+                            implicitHeight: 32
+                            font.pixelSize: 14
+                            buttonRadius: 6
                             onClicked: { hotkeyOverlay.actionToBind = "volup"; hotkeyOverlay.visible = true; hotkeyOverlay.forceActiveFocus() }
                         }
                     }
@@ -837,11 +788,14 @@ Rectangle {
                             font.bold: true
                             Layout.preferredWidth: 150 
                         }
-                        Button {
+                        FlexButton {
+                            variant: "secondary"
                             text: "Set"
                             objectName: "setVolDownHotkeyBtn"
-                            contentItem: Text { text: parent.text; color: "white"; font.pixelSize: 14; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                            background: Rectangle { implicitWidth: 80; implicitHeight: 32; color: "#444444"; radius: 6 }
+                            minWidth: 80
+                            implicitHeight: 32
+                            font.pixelSize: 14
+                            buttonRadius: 6
                             onClicked: { hotkeyOverlay.actionToBind = "voldown"; hotkeyOverlay.visible = true; hotkeyOverlay.forceActiveFocus() }
                         }
                     }
@@ -861,9 +815,9 @@ Rectangle {
                         Text { text: "Up"; color: "white"; font.pixelSize: 16; Layout.preferredWidth: 200 }
                         Text { text: "Moves up in the playlist"; color: "#aaaaaa"; font.pixelSize: 14; Layout.fillWidth: true }
                         Text { text: appSettings.musicUpHotkey; color: "#E5A00D"; font.pixelSize: 18; font.bold: true; Layout.preferredWidth: 150 }
-                        Button {
-                            text: "Set"; contentItem: Text { text: parent.text; color: "white"; font.pixelSize: 14; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                            background: Rectangle { implicitWidth: 80; implicitHeight: 32; color: "#444444"; radius: 6 }
+                        FlexButton {
+                            variant: "secondary"
+                            text: "Set"; minWidth: 80; implicitHeight: 32; font.pixelSize: 14; buttonRadius: 6
                             onClicked: { hotkeyOverlay.actionToBind = "mUp"; hotkeyOverlay.visible = true; hotkeyOverlay.forceActiveFocus() }
                         }
                     }
@@ -872,9 +826,9 @@ Rectangle {
                         Text { text: "Down"; color: "white"; font.pixelSize: 16; Layout.preferredWidth: 200 }
                         Text { text: "Moves down in the playlist"; color: "#aaaaaa"; font.pixelSize: 14; Layout.fillWidth: true }
                         Text { text: appSettings.musicDownHotkey; color: "#E5A00D"; font.pixelSize: 18; font.bold: true; Layout.preferredWidth: 150 }
-                        Button {
-                            text: "Set"; contentItem: Text { text: parent.text; color: "white"; font.pixelSize: 14; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                            background: Rectangle { implicitWidth: 80; implicitHeight: 32; color: "#444444"; radius: 6 }
+                        FlexButton {
+                            variant: "secondary"
+                            text: "Set"; minWidth: 80; implicitHeight: 32; font.pixelSize: 14; buttonRadius: 6
                             onClicked: { hotkeyOverlay.actionToBind = "mDown"; hotkeyOverlay.visible = true; hotkeyOverlay.forceActiveFocus() }
                         }
                     }
@@ -883,9 +837,9 @@ Rectangle {
                         Text { text: "Select All"; color: "white"; font.pixelSize: 16; Layout.preferredWidth: 200 }
                         Text { text: "Selects all items"; color: "#aaaaaa"; font.pixelSize: 14; Layout.fillWidth: true }
                         Text { text: appSettings.musicSelectAllHotkey; color: "#E5A00D"; font.pixelSize: 18; font.bold: true; Layout.preferredWidth: 150 }
-                        Button {
-                            text: "Set"; contentItem: Text { text: parent.text; color: "white"; font.pixelSize: 14; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                            background: Rectangle { implicitWidth: 80; implicitHeight: 32; color: "#444444"; radius: 6 }
+                        FlexButton {
+                            variant: "secondary"
+                            text: "Set"; minWidth: 80; implicitHeight: 32; font.pixelSize: 14; buttonRadius: 6
                             onClicked: { hotkeyOverlay.actionToBind = "mSelAll"; hotkeyOverlay.visible = true; hotkeyOverlay.forceActiveFocus() }
                         }
                     }
@@ -894,9 +848,9 @@ Rectangle {
                         Text { text: "Delete"; color: "white"; font.pixelSize: 16; Layout.preferredWidth: 200 }
                         Text { text: "Deletes current selection"; color: "#aaaaaa"; font.pixelSize: 14; Layout.fillWidth: true }
                         Text { text: appSettings.musicDeleteHotkey; color: "#E5A00D"; font.pixelSize: 18; font.bold: true; Layout.preferredWidth: 150 }
-                        Button {
-                            text: "Set"; contentItem: Text { text: parent.text; color: "white"; font.pixelSize: 14; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                            background: Rectangle { implicitWidth: 80; implicitHeight: 32; color: "#444444"; radius: 6 }
+                        FlexButton {
+                            variant: "secondary"
+                            text: "Set"; minWidth: 80; implicitHeight: 32; font.pixelSize: 14; buttonRadius: 6
                             onClicked: { hotkeyOverlay.actionToBind = "mDel"; hotkeyOverlay.visible = true; hotkeyOverlay.forceActiveFocus() }
                         }
                     }
@@ -905,9 +859,9 @@ Rectangle {
                         Text { text: "Select & Move Down"; color: "white"; font.pixelSize: 16; Layout.preferredWidth: 200 }
                         Text { text: "Selects and moves down"; color: "#aaaaaa"; font.pixelSize: 14; Layout.fillWidth: true }
                         Text { text: appSettings.musicShiftDownHotkey; color: "#E5A00D"; font.pixelSize: 18; font.bold: true; Layout.preferredWidth: 150 }
-                        Button {
-                            text: "Set"; contentItem: Text { text: parent.text; color: "white"; font.pixelSize: 14; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                            background: Rectangle { implicitWidth: 80; implicitHeight: 32; color: "#444444"; radius: 6 }
+                        FlexButton {
+                            variant: "secondary"
+                            text: "Set"; minWidth: 80; implicitHeight: 32; font.pixelSize: 14; buttonRadius: 6
                             onClicked: { hotkeyOverlay.actionToBind = "mSDown"; hotkeyOverlay.visible = true; hotkeyOverlay.forceActiveFocus() }
                         }
                     }
@@ -916,9 +870,9 @@ Rectangle {
                         Text { text: "Select & Move Up"; color: "white"; font.pixelSize: 16; Layout.preferredWidth: 200 }
                         Text { text: "Selects and moves up"; color: "#aaaaaa"; font.pixelSize: 14; Layout.fillWidth: true }
                         Text { text: appSettings.musicShiftUpHotkey; color: "#E5A00D"; font.pixelSize: 18; font.bold: true; Layout.preferredWidth: 150 }
-                        Button {
-                            text: "Set"; contentItem: Text { text: parent.text; color: "white"; font.pixelSize: 14; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                            background: Rectangle { implicitWidth: 80; implicitHeight: 32; color: "#444444"; radius: 6 }
+                        FlexButton {
+                            variant: "secondary"
+                            text: "Set"; minWidth: 80; implicitHeight: 32; font.pixelSize: 14; buttonRadius: 6
                             onClicked: { hotkeyOverlay.actionToBind = "mSUp"; hotkeyOverlay.visible = true; hotkeyOverlay.forceActiveFocus() }
                         }
                     }
@@ -927,9 +881,9 @@ Rectangle {
                         Text { text: "Play/Pause"; color: "white"; font.pixelSize: 16; Layout.preferredWidth: 200 }
                         Text { text: "Pauses and plays selected track"; color: "#aaaaaa"; font.pixelSize: 14; Layout.fillWidth: true }
                         Text { text: appSettings.musicPlayPauseHotkey; color: "#E5A00D"; font.pixelSize: 18; font.bold: true; Layout.preferredWidth: 150 }
-                        Button {
-                            text: "Set"; contentItem: Text { text: parent.text; color: "white"; font.pixelSize: 14; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                            background: Rectangle { implicitWidth: 80; implicitHeight: 32; color: "#444444"; radius: 6 }
+                        FlexButton {
+                            variant: "secondary"
+                            text: "Set"; minWidth: 80; implicitHeight: 32; font.pixelSize: 14; buttonRadius: 6
                             onClicked: { hotkeyOverlay.actionToBind = "mPP"; hotkeyOverlay.visible = true; hotkeyOverlay.forceActiveFocus() }
                         }
                     }
@@ -1013,9 +967,14 @@ Rectangle {
                             background: Rectangle { color: "#333333"; radius: 5 }
                             onTextChanged: { appSettings.hdrEnableCommand = text }
                         }
-                        Button {
+                        FlexButton {
                             objectName: "testHdrEnableButton"
+                            variant: "secondary"
                             text: "Test"
+                            minWidth: 80
+                            implicitHeight: 36
+                            font.pixelSize: 14
+                            buttonRadius: 6
                             onClicked: mainWindow.runHdrCommand(hdrEnableCommand.text)
                         }
                     }
@@ -1032,9 +991,14 @@ Rectangle {
                             background: Rectangle { color: "#333333"; radius: 5 }
                             onTextChanged: { appSettings.hdrDisableCommand = text }
                         }
-                        Button {
+                        FlexButton {
                             objectName: "testHdrDisableButton"
+                            variant: "secondary"
                             text: "Test"
+                            minWidth: 80
+                            implicitHeight: 36
+                            font.pixelSize: 14
+                            buttonRadius: 6
                             onClicked: mainWindow.runHdrCommand(hdrDisableCommand.text)
                         }
                     }
@@ -1129,23 +1093,13 @@ Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
                 textFormat: Text.RichText 
             }
-            Button {
+            FlexButton {
+                variant: "secondary"
                 text: "Cancel"
                 anchors.horizontalCenter: parent.horizontalCenter
-                contentItem: Text { 
-                    text: parent.text
-                    color: "white"
-                    font.pixelSize: 18
-                    font.bold: true
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter 
-                }
-                background: Rectangle { 
-                    implicitWidth: 160
-                    implicitHeight: 48
-                    color: "#444444"
-                    radius: 8 
-                }
+                minWidth: 160
+                implicitHeight: 48
+                font.pixelSize: 18
                 onClicked: plexAuth.cancelLogin()
             }
         }
@@ -1219,25 +1173,13 @@ Rectangle {
                 horizontalAlignment: Text.AlignHCenter
                 anchors.horizontalCenter: parent.horizontalCenter 
             }
-            Button { 
-                text: "Cancel"
+            FlexButton {
                 objectName: "cancelHotkeyBtn"
+                variant: "secondary"
+                text: "Cancel"
                 anchors.horizontalCenter: parent.horizontalCenter
-                contentItem: Text { 
-                    text: parent.text
-                    color: "white"
-                    font.pixelSize: 16
-                    font.bold: true
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter 
-                }
-                background: Rectangle { 
-                    implicitWidth: 120
-                    implicitHeight: 40
-                    color: "#444444"
-                    radius: 6 
-                }
-                onClicked: { hotkeyOverlay.visible = false } 
+                minWidth: 120
+                onClicked: { hotkeyOverlay.visible = false }
             }
         }
     }
