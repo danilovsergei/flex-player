@@ -1,0 +1,45 @@
+{
+  "prod_regexes": [
+    "^src/.*\\.(cpp|h|hpp|qml)$",
+    "^CMakeLists\\.txt$",
+    "^assets/.*\\.svg$",
+    "^io\\.github\\.danilovsergei\\.flex-player\\.(json|desktop|metainfo\\.xml)$"
+  ],
+  "test_regexes": [
+    "^tests/.*\\.(qml|cpp|h|py)$"
+  ],
+  "ignored_regexes": [
+    "(^|/)__pycache__/",
+    "\\.pyc$",
+    "^build/",
+    "^build-dir/",
+    "^\\.flatpak-builder/",
+    "^repo/",
+    "^tests/results/",
+    "\\.log$",
+    "\\.backup\\."
+  ],
+  "high_risk_path_regexes": [
+    "\\.sql$",
+    "(^|/)migrations/",
+    "\\.(keystore|jks)$",
+    "^\\.github/workflows/",
+    "^io\\.github\\.danilovsergei\\.flex-player\\.json$",
+    "^flatpak/patches/",
+    "^Dockerfile\\.test$"
+  ],
+  "artifact_checks": [],
+  "suites": [
+    {
+      "name": "app-headless",
+      "match": "^(src/|tests/|assets/|3rdparty/mpvqt/|CMakeLists\\.txt$|Dockerfile\\.test$|flatpak/patches/)",
+      "command": "([ -f build/CMakeCache.txt ] || cmake -B build) && cmake --build build -j \"$(nproc)\" && mkdir -p tests/results && docker build -t flex-player-test -f Dockerfile.test . && ./tests/run_headless_suite.sh -j \"$(nproc)\"",
+      "timeout": 300
+    }
+  ],
+  "review_gate": {
+    "enabled": true,
+    "min_prod_files": 2,
+    "min_prod_lines": 30
+  }
+}

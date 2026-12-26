@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  headless-ui-tests:
+    name: Headless Weston UI Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Prepare test results directory
+        run: mkdir -p tests/results
+
+      - name: Build test Docker image
+        run: docker build -t flex-player-test -f Dockerfile.test .
+
+      - name: Run headless UI suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          IMAGE_NAME="flex-player-test"
+          OUT_DIR="tests/results"
+          mkdir -p "$OUT_DIR"
+          rm -f "$OUT_DIR"/*.log "$OUT_DIR"/*.res
+
+          FUNCS="$(docker run --rm --entrypoint /app/build_container/flex_player_test "$IMAGE_NAME" -platform offscreen -functions 2>&1 | grep "::test_" || true)"
+          if [ -z "$FUNCS" ]; then
+            echo "::error::Could not list test functions from $IMAGE_NAME."
+            exit 1
+          fi
+
+          JOBS="$(nproc)"
+          CURRENT_JOBS=0
+          echo "Running headless suite with $JOBS parallel jobs..."
+
+          for FUNC in $FUNCS; do
+            FNAME="$(echo "$FUNC" | cut -d'(' -f1)"
+            if [[ "$FNAME" == *"RealConnectionTest"* ]]; then
+              echo "  [ SKIP ] $FNAME (requires physical host network)"
+              echo "PASS" > "$OUT_DIR/$FNAME.res"
+              continue
+            fi
+
+            (
+              LOG_FILE="$OUT_DIR/$FNAME.log"
+              RES_FILE="$OUT_DIR/$FNAME.res"
+              if timeout 120s docker run --rm --pull=never --add-host mock-remote.plex.tv:127.0.0.1 "$IMAGE_NAME" "$FNAME" > "$LOG_FILE" 2>&1 \
+                && grep -q "PASS   : .*$FNAME" "$LOG_FILE"; then
+                echo "PASS" > "$RES_FILE"
+                echo "  [ PASS ] $FNAME"
+              else
+                echo "FAIL" > "$RES_FILE"
+                echo "  [ FAIL ] $FNAME"
+              fi
+            ) &
+
+            CURRENT_JOBS=$((CURRENT_JOBS + 1))
+            if [ "$CURRENT_JOBS" -ge "$JOBS" ]; then
+              wait -n
+              CURRENT_JOBS=$((CURRENT_JOBS - 1))
+            fi
+          done
+
+          wait
+
+          PASS_COUNT=0
+          FAIL_COUNT=0
+          for FUNC in $(echo "$FUNCS" | sort); do
+            FNAME="$(echo "$FUNC" | cut -d'(' -f1)"
+            if [ -f "$OUT_DIR/$FNAME.res" ] && [ "$(cat "$OUT_DIR/$FNAME.res")" = "PASS" ]; then
+              PASS_COUNT=$((PASS_COUNT + 1))
+            else
+              FAIL_COUNT=$((FAIL_COUNT + 1))
+              echo "::group::Failure log: $FNAME"
+              cat "$OUT_DIR/$FNAME.log" || true
+              echo "::endgroup::"
+            fi
+          done
+
+          echo "Total: $PASS_COUNT passed, $FAIL_COUNT failed"
+          if [ "$FAIL_COUNT" -gt 0 ]; then
+            exit 1
+          fi
