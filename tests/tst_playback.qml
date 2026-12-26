@@ -662,7 +662,7 @@ TestCase {
         musicView.triggerShortcut("Shift+Up");
         wait(100);
         verify(playlistModel.get(2).isSelected === true, "Item 2 should remain selected");
-        verify(playlistModel.get(3).isSelected === true, "Item 3 should remain selected");
+        verify(playlistModel.get(3).isSelected === false, "Item 3 should be unselected when moving back up with Shift+Up");
         verify(playlistView.currentIndex === 2, "Current index should move back to 2");
         
         // Delete selected

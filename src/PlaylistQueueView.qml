@@ -80,9 +80,35 @@ Item {
     
     property string currentlyPlayingMediaUrl: ""
     property int currentlyPlayingIndex: -1
-    
+    property int selectionAnchor: -1
+    property bool _updatingShiftSelection: false
+
+    function selectRangeTo(targetIndex) {
+        if (targetIndex < 0 || targetIndex >= playlistModel.count) return;
+        if (root.selectionAnchor < 0 || root.selectionAnchor >= playlistModel.count) {
+            root.selectionAnchor = (playlistView.currentIndex >= 0 && playlistView.currentIndex < playlistModel.count)
+                ? playlistView.currentIndex
+                : targetIndex;
+        }
+        var startIdx = Math.min(root.selectionAnchor, targetIndex);
+        var endIdx = Math.max(root.selectionAnchor, targetIndex);
+        for (var i = 0; i < playlistModel.count; i++) {
+            var desired = (i >= startIdx && i <= endIdx);
+            if ((playlistModel.get(i).isSelected || false) !== desired) {
+                playlistModel.setProperty(i, "isSelected", desired);
+            }
+        }
+        root._updatingShiftSelection = true;
+        try {
+            playlistView.currentIndex = targetIndex;
+        } finally {
+            root._updatingShiftSelection = false;
+        }
+    }
+
     function playTrackAtIndex(idx) {
         if (idx >= 0 && idx < playlistModel.count) {
+            root.selectionAnchor = -1;
             playlistView.currentIndex = idx;
             var item = playlistModel.get(idx);
             
@@ -193,6 +219,7 @@ Item {
         id: playlistModel
         objectName: "playlistModel" 
         onCountChanged: {
+            root.selectionAnchor = -1;
             root.updateRequiredWidth();
             if (!root._isLoadingPlaylist) {
                 root.savePlaylist();
@@ -201,6 +228,7 @@ Item {
     }
 
     function deleteSelectedItems() {
+        root.selectionAnchor = -1;
         var hasSelection = false;
         for (var i = playlistModel.count - 1; i >= 0; i--) {
             var m = playlistModel.get(i);
@@ -238,27 +266,28 @@ Item {
                 }
             }
         } else if (name === "Ctrl+A") {
+            root.selectionAnchor = -1;
             for (var i = 0; i < playlistModel.count; i++) playlistModel.setProperty(i, "isSelected", true);
         } else if (name === "Shift+Up") {
             if (playlistView.currentIndex > 0) {
-                playlistModel.setProperty(playlistView.currentIndex, "isSelected", true);
-                playlistView.currentIndex--;
-                playlistModel.setProperty(playlistView.currentIndex, "isSelected", true);
+                root.selectRangeTo(playlistView.currentIndex - 1);
             }
         } else if (name === "Shift+Down") {
-            if (playlistView.currentIndex < playlistModel.count - 1) {
-                playlistModel.setProperty(playlistView.currentIndex, "isSelected", true);
-                playlistView.currentIndex++;
-                playlistModel.setProperty(playlistView.currentIndex, "isSelected", true);
+            if (playlistView.currentIndex >= 0 && playlistView.currentIndex < playlistModel.count - 1) {
+                root.selectRangeTo(playlistView.currentIndex + 1);
+            } else if (playlistView.currentIndex < 0 && playlistModel.count > 0) {
+                root.selectRangeTo(0);
             }
         } else if (name === "Up") {
+            root.selectionAnchor = -1;
+            for (var j = 0; j < playlistModel.count; j++) playlistModel.setProperty(j, "isSelected", false);
             if (playlistView.currentIndex > 0) {
-                for (var j = 0; j < playlistModel.count; j++) playlistModel.setProperty(j, "isSelected", false);
                 playlistView.currentIndex--;
             }
         } else if (name === "Down") {
+            root.selectionAnchor = -1;
+            for (var k = 0; k < playlistModel.count; k++) playlistModel.setProperty(k, "isSelected", false);
             if (playlistView.currentIndex < playlistModel.count - 1) {
-                for (var k = 0; k < playlistModel.count; k++) playlistModel.setProperty(k, "isSelected", false);
                 playlistView.currentIndex++;
             }
         }
@@ -287,6 +316,7 @@ Item {
             if (!listStr || listStr === "[]" || listStr === "") return;
             var list = JSON.parse(listStr);
             root._isLoadingPlaylist = true;
+            root.selectionAnchor = -1;
             playlistModel.clear();
             for (var i = 0; i < list.length; i++) {
                 var l = list[i];
@@ -800,7 +830,9 @@ Item {
                 }
                 
                 onCurrentIndexChanged: {
-                    // intentionally blank or handle focus/scrolling if needed in the future
+                    if (!root._updatingShiftSelection) {
+                        root.selectionAnchor = -1;
+                    }
                 }
                 
                 property int hoveredDropIndex: -1
@@ -834,6 +866,7 @@ Item {
                     }
                     
                     Rectangle {
+                        objectName: "trackRowBackground"
                         width: parent.width
                         height: 50
                         y: playlistView.hoveredDropIndex === index ? 40 : 0
@@ -895,15 +928,12 @@ Item {
                                 if (mouse.modifiers & Qt.ControlModifier) {
                                     var curSel = model.isSelected || false;
                                     playlistModel.setProperty(index, "isSelected", !curSel);
+                                    root.selectionAnchor = -1;
                                     playlistView.currentIndex = index;
                                 } else if (mouse.modifiers & Qt.ShiftModifier) {
-                                    var startIdx = Math.min(playlistView.currentIndex, index);
-                                    var endIdx = Math.max(playlistView.currentIndex, index);
-                                    for (var i = 0; i < playlistModel.count; i++) {
-                                        playlistModel.setProperty(i, "isSelected", (i >= startIdx && i <= endIdx));
-                                    }
-                                    playlistView.currentIndex = index;
+                                    root.selectRangeTo(index);
                                 } else {
+                                    root.selectionAnchor = -1;
                                     for (var k = 0; k < playlistModel.count; k++) {
                                         playlistModel.setProperty(k, "isSelected", false);
                                     }
@@ -912,6 +942,7 @@ Item {
                             }
                             if (mouse.button === Qt.RightButton) {
                                 if (!model.isSelected) {
+                                    root.selectionAnchor = -1;
                                     for (var k2 = 0; k2 < playlistModel.count; k2++) {
                                         playlistModel.setProperty(k2, "isSelected", false);
                                     }
