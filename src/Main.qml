@@ -425,13 +425,88 @@ ApplicationWindow {
             for (var i = 0; i < overlay.children.length; i++) {
                 var child = overlay.children[i]
                 if (!child || !child.visible || !child.enabled) continue
-                if (child.contentItem && child.contentItem.objectName === "posterToolTipContent") continue
+                if (child.contentItem &&
+                    (child.contentItem.objectName === "posterToolTipContent" ||
+                     child.contentItem.objectName === "passiveToolTipContent")) continue
                 if (child.contentItem === topToolbar.searchPopup.contentItem && !topToolbar.searchPopup.opened) continue
                 if (child.contentItem === matchMovieDialog.contentItem && !matchMovieDialog.opened) continue
                 if (child.width > 0 && child.height > 0) return true
             }
         }
         return false
+    }
+
+    TextEdit {
+        id: clipboardHelper
+        visible: false
+    }
+
+    signal clipboardCopied(string copiedText)
+
+    function showCopyToast() {
+        copyToastTimer.restart();
+    }
+
+    function copyToClipboard(str, showToast) {
+        if (!str || str === "") return false;
+        clipboardHelper.text = str;
+        clipboardHelper.selectAll();
+        clipboardHelper.copy();
+        clipboardHelper.text = "";
+        mainWindow.clipboardCopied(str);
+        if (showToast !== false) {
+            mainWindow.showCopyToast();
+        }
+        return true;
+    }
+
+    Timer {
+        id: copyToastTimer
+        interval: 1500
+        repeat: false
+    }
+
+    Rectangle {
+        id: copyToast
+        objectName: "copyToast"
+        parent: mainWindow.contentItem
+        z: 9999
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 32
+        visible: copyToastTimer.running
+        width: copyToastRow.implicitWidth + 28
+        height: 38
+        radius: 8
+        color: "#1a1a1a"
+        border.color: "#757575"
+        border.width: 1
+        Accessible.role: Accessible.StaticText
+        Accessible.name: copyToastTimer.running ? "Copied!" : ""
+
+        Row {
+            id: copyToastRow
+            anchors.centerIn: parent
+            spacing: 8
+
+            Image {
+                width: 16
+                height: 16
+                sourceSize.width: 16
+                sourceSize.height: 16
+                anchors.verticalCenter: parent.verticalCenter
+                fillMode: Image.PreserveAspectFit
+                source: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234CAF50' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='20 6 9 17 4 12'></polyline></svg>"
+            }
+
+            Text {
+                text: "Copied!"
+                color: "#4CAF50"
+                font.pixelSize: 14
+                font.bold: true
+                anchors.verticalCenter: parent.verticalCenter
+            }
+        }
     }
 
     function activePosterScrollTarget() {

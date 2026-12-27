@@ -957,7 +957,9 @@ Item {
                                 }
                                 isContextMenuOpen = true;
                                 var pt = mapToItem(null, mouse.x, mouse.y);
-                                playlistItemContextMenu.trackRatingKey = playlistModel.get(index).ratingKey || "";
+                                var clickedItem = playlistModel.get(index);
+                                playlistItemContextMenu.trackRatingKey = clickedItem ? (clickedItem.ratingKey || "") : "";
+                                playlistItemContextMenu.trackTitle = (clickedItem && clickedItem.title) ? clickedItem.title : "";
                                 playlistItemContextMenu.clickX = pt.x;
                                 playlistItemContextMenu.clickY = pt.y;
                                 root.fetchLatestPlaylist();
@@ -975,15 +977,17 @@ Item {
                         id: playlistItemContextMenu
                         objectName: "playlistItemContextMenu"
                         property string trackRatingKey: ""
+                        property string trackTitle: ""
                         property real clickX: 0
                         property real clickY: 0
                         onClosed: {
                             isContextMenuOpen = false;
                         }
                         background: Rectangle {
+                            implicitWidth: 220
                             color: "#222"
                             radius: 4
-                            border.color: "#444"
+                            border.color: "#757575"
                             border.width: 1
                         }
                         MenuItem {
@@ -995,7 +999,7 @@ Item {
                                 font.pixelSize: 16
                                 verticalAlignment: Text.AlignVCenter
                             }
-                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 var rk = playlistItemContextMenu.trackRatingKey;
                                 if (root.boundPlayerView && root.boundPlayerView.parent && root.boundPlayerView.parent.locateTrackInTree) {
@@ -1020,7 +1024,7 @@ Item {
                                 font.pixelSize: 16
                                 verticalAlignment: Text.AlignVCenter
                             }
-                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 root.openTrackDetails(playlistItemContextMenu.trackRatingKey, playlistItemContextMenu.clickX, playlistItemContextMenu.clickY);
                             }
@@ -1035,7 +1039,7 @@ Item {
                                 font.pixelSize: 16
                                 verticalAlignment: Text.AlignVCenter
                             }
-                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 var keysStr = root.getSelectedOrCurrentRatingKeys();
                                 root.appendQueueToPlaylist(root.latestPlaylistId, keysStr);
@@ -1050,7 +1054,7 @@ Item {
                                 font.pixelSize: 16
                                 verticalAlignment: Text.AlignVCenter
                             }
-                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 saveQueueDialog.targetKeys = root.getSelectedOrCurrentRatingKeys();
                                 saveQueueDialog.isSelectionMode = true;
@@ -1059,14 +1063,30 @@ Item {
                             }
                         }
                         MenuItem {
-                            text: "Delete"
+                            objectName: "queueCopyTitleMenuItem"
+                            text: "Copy Title"
                             contentItem: Text {
                                 text: parent.text
                                 color: "#E5A00D"
                                 font.pixelSize: 16
                                 verticalAlignment: Text.AlignVCenter
                             }
-                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
+                            onTriggered: {
+                                if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.copyToClipboard) {
+                                    mainWindow.copyToClipboard(playlistItemContextMenu.trackTitle);
+                                }
+                            }
+                        }
+                        MenuItem {
+                            text: "Delete"
+                            contentItem: Text {
+                                text: parent.text
+                                color: "#FF6B6B"
+                                font.pixelSize: 16
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 root.deleteSelectedItems();
                             }

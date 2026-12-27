@@ -47,9 +47,10 @@ Item {
                             root.getPlayerView().fetchLatestPlaylist();
                         }
                         background: Rectangle {
+                            implicitWidth: 220
                             color: "#222"
                             radius: 4
-                            border.color: "#444"
+                            border.color: "#757575"
                             border.width: 1
                         }
                         MenuItem {
@@ -60,7 +61,7 @@ Item {
                                 font.pixelSize: 16
                                 verticalAlignment: Text.AlignVCenter
                             }
-                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 root.getPlayerView().playlistModel.append({"title": trackContextMenu.trackTitle, "album": trackContextMenu.trackAlbum, "artist": trackContextMenu.trackArtist, "mediaUrl": trackContextMenu.trackMediaUrl, "duration": trackContextMenu.trackDuration, "isSelected": false});
                             }
@@ -75,7 +76,7 @@ Item {
                                 font.pixelSize: 16
                                 verticalAlignment: Text.AlignVCenter
                             }
-                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 root.getPlayerView().appendQueueToPlaylist(root.getPlayerView().latestPlaylistId, trackContextMenu.trackId);
                             }
@@ -89,7 +90,7 @@ Item {
                                 font.pixelSize: 16
                                 verticalAlignment: Text.AlignVCenter
                             }
-                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 root.getPlayerView().openSaveQueueDialogForItems(trackContextMenu.trackId);
                             }
@@ -103,9 +104,25 @@ Item {
                                 font.pixelSize: 16
                                 verticalAlignment: Text.AlignVCenter
                             }
-                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 root.getPlayerView().openTrackDetails(trackContextMenu.trackId, trackContextMenu.x, trackContextMenu.y);
+                            }
+                        }
+                        MenuItem {
+                            objectName: "trackCopyTitleMenuItem"
+                            text: "Copy Title"
+                            contentItem: Text {
+                                text: parent.text
+                                color: "#E5A00D"
+                                font.pixelSize: 16
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
+                            onTriggered: {
+                                if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.copyToClipboard) {
+                                    mainWindow.copyToClipboard(trackContextMenu.trackTitle);
+                                }
                             }
                         }
                     }
@@ -114,6 +131,7 @@ Item {
                         id: contextMenu
                         objectName: "contextMenu"
                         property string folderId: ""
+                        property string folderTitle: ""
                         onAboutToShow: {
                             if (root.getPlayerView().plexPlaylistsModel.count === 0) {
                                 root.loadPlexPlaylists();
@@ -121,9 +139,10 @@ Item {
                             root.getPlayerView().fetchLatestPlaylist();
                         }
                         background: Rectangle {
+                            implicitWidth: 220
                             color: "#222"
                             radius: 4
-                            border.color: "#444"
+                            border.color: "#757575"
                             border.width: 1
                         }
                         MenuItem {
@@ -134,7 +153,7 @@ Item {
                                 font.pixelSize: 16
                                 verticalAlignment: Text.AlignVCenter
                             }
-                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 root.recursivelyAddFolder(contextMenu.folderId, root.getPlayerView().playlistModel.count);
                             }
@@ -149,7 +168,7 @@ Item {
                                 font.pixelSize: 16
                                 verticalAlignment: Text.AlignVCenter
                             }
-                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 root.getPlayerView().appendQueueToPlaylist(root.getPlayerView().latestPlaylistId, contextMenu.folderId);
                             }
@@ -163,9 +182,25 @@ Item {
                                 font.pixelSize: 16
                                 verticalAlignment: Text.AlignVCenter
                             }
-                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 root.getPlayerView().openSaveQueueDialogForItems(contextMenu.folderId);
+                            }
+                        }
+                        MenuItem {
+                            objectName: "folderCopyTitleMenuItem"
+                            text: "Copy Title"
+                            contentItem: Text {
+                                text: parent.text
+                                color: "#E5A00D"
+                                font.pixelSize: 16
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
+                            onTriggered: {
+                                if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.copyToClipboard) {
+                                    mainWindow.copyToClipboard(contextMenu.folderTitle);
+                                }
                             }
                         }
                     }
@@ -174,10 +209,12 @@ Item {
                         id: plContextMenu
                         objectName: "plContextMenu"
                         property string playlistId: ""
+                        property string playlistTitle: ""
                         background: Rectangle {
+                            implicitWidth: 220
                             color: "#222"
                             radius: 4
-                            border.color: "#444"
+                            border.color: "#757575"
                             border.width: 1
                         }
                         MenuItem {
@@ -189,23 +226,9 @@ Item {
                                 font.pixelSize: 16
                                 verticalAlignment: Text.AlignVCenter
                             }
-                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 root.addPlexPlaylist(plContextMenu.playlistId, root.getPlayerView().playlistModel.count);
-                            }
-                        }
-                        MenuItem {
-                            objectName: "plContextMenuDelete"
-                            text: "Delete Playlist"
-                            contentItem: Text {
-                                text: parent.text
-                                color: "#E5A00D"
-                                font.pixelSize: 16
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
-                            onTriggered: {
-                                root.getPlayerView().deletePlexPlaylist(plContextMenu.playlistId);
                             }
                         }
                         MenuItem {
@@ -217,13 +240,43 @@ Item {
                                 font.pixelSize: 16
                                 verticalAlignment: Text.AlignVCenter
                             }
-                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 var url = root.appCtrl && root.appCtrl.currentServerUrl !== "" ? root.appCtrl.currentServerUrl : (root.appCtrl ? root.appCtrl.connectionManager.activeUrl : "");
                                 var token = root.appCtrl && root.appCtrl.currentServerToken ? root.appCtrl.currentServerToken : "dummy";
                                 if (typeof mainWindow !== "undefined") {
                                     mainWindow.openPlaylist(plContextMenu.playlistId, url, token);
                                 }
+                            }
+                        }
+                        MenuItem {
+                            objectName: "plContextMenuCopyTitle"
+                            text: "Copy Title"
+                            contentItem: Text {
+                                text: parent.text
+                                color: "#E5A00D"
+                                font.pixelSize: 16
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
+                            onTriggered: {
+                                if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.copyToClipboard) {
+                                    mainWindow.copyToClipboard(plContextMenu.playlistTitle);
+                                }
+                            }
+                        }
+                        MenuItem {
+                            objectName: "plContextMenuDelete"
+                            text: "Delete Playlist"
+                            contentItem: Text {
+                                text: parent.text
+                                color: "#FF6B6B"
+                                font.pixelSize: 16
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
+                            onTriggered: {
+                                root.getPlayerView().deletePlexPlaylist(plContextMenu.playlistId);
                             }
                         }
                     }
@@ -830,6 +883,7 @@ Item {
                                     root.getPlayerView().fetchLatestPlaylist();
                                     if (model.isFolder) {
                                         contextMenu.folderId = model.parentId;
+                                        contextMenu.folderTitle = model.title || "";
                                         contextMenu.popup();
                                     } else {
                                         trackContextMenu.trackId = model.nodeId || "";
@@ -965,6 +1019,7 @@ Item {
                                 console.log("Clicked plex playlist: " + model.title);
                                 if (mouse.button === Qt.RightButton) {
                                     plContextMenu.playlistId = model.ratingKey;
+                                    plContextMenu.playlistTitle = model.title || "";
                                     plContextMenu.popup();
                                 }
                             }

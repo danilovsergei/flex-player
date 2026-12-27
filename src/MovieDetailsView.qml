@@ -113,6 +113,7 @@ Item {
         RowLayout {
             Layout.fillWidth: true
             spacing: 20
+            z: 10
 
             Button {
                 id: backBtn
@@ -130,9 +131,12 @@ Item {
                 onClicked: root.backRequested()
             }
 
-            Text {
-                id: titleText
-                objectName: "detailsTitle"
+            CopyableHeading {
+                Layout.fillWidth: true
+                elided: true
+                titleObjectName: "detailsTitle"
+                editorObjectName: "detailsTitleEditor"
+                buttonObjectName: "detailsCopyTitleButton"
                 text: {
                     if (!detailsData) return "";
                     if (detailsData.type === "episode" && detailsData.grandparentTitle) {
@@ -140,13 +144,6 @@ Item {
                     }
                     return detailsData.title;
                 }
-                color: "white"
-                font.pixelSize: 42
-                font.bold: true
-                Layout.fillWidth: true
-                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                maximumLineCount: 2
-                elide: Text.ElideRight
             }
         }
 
@@ -390,7 +387,7 @@ Item {
                     font.italic: true
                 }
 
-                Text {
+                CopyableText {
                     id: detailsSummaryText
                     objectName: "detailsSummary"
                     readonly property bool showingUnmatchedNotice: (!detailsData || !detailsData.summary || detailsData.summary === "") && root.isMovieItem && root.isAlreadyUnmatched
@@ -400,10 +397,11 @@ Item {
                         return "";
                     }
                     visible: text !== ""
+                    copyEnabled: !showingUnmatchedNotice
                     color: showingUnmatchedNotice ? "#aaaaaa" : "white"
                     font.italic: showingUnmatchedNotice
                     font.pixelSize: 16
-                    wrapMode: Text.WordWrap
+                    wrapMode: TextEdit.WordWrap
                     Layout.fillWidth: true
                     Layout.maximumWidth: 800
                 }

@@ -36,7 +36,7 @@ Item {
     // Safe buffer for the ScrollView's vertical scrollbar width and internal Qt padding
     property real scrollbarBuffer: 60 
     
-    property real requiredDetailsWidth: posterRect.width + layoutMarginsTotal + scrollbarBuffer + Math.max(albumTitleText.implicitWidth, albumArtistText.implicitWidth)
+    property real requiredDetailsWidth: posterRect.width + layoutMarginsTotal + scrollbarBuffer + Math.max(albumHeading.implicitWidth, albumArtistText.implicitWidth)
     property real responsiveBreakpoint: Math.max(900, requiredDetailsWidth + playlistQueue.requiredPlaylistWidth)
 
     signal backRequested()
@@ -255,14 +255,16 @@ Item {
                         }
                     }
 
-                    Text {
-                        id: albumTitleText
-                        text: detailsData && detailsData.title ? detailsData.title : "Unknown Album"
-                        color: "white"
-                        font.pixelSize: 48
-                        font.bold: true
-                        wrapMode: Text.Wrap
+                    CopyableHeading {
+                        id: albumHeading
                         Layout.fillWidth: true
+                        fontPixelSize: 48
+                        titleObjectName: "albumDetailsTitle"
+                        buttonObjectName: "albumDetailsCopyTitleButton"
+                        text: detailsData && detailsData.title ? detailsData.title : "Unknown Album"
+                        copyText: detailsData && detailsData.title ? detailsData.title : ""
+                        copyEnabled: Boolean(detailsData && detailsData.title)
+                        tooltipText: "Copy album title"
                     }
 
                     ColumnLayout {
@@ -393,11 +395,12 @@ Item {
                         }
                     }
 
-                    Text {
+                    CopyableText {
+                        objectName: "albumDetailsSummary"
                         text: detailsData && detailsData.summary ? detailsData.summary : ""
                         color: "#CCCCCC"
                         font.pixelSize: 16
-                        wrapMode: Text.Wrap
+                        wrapMode: TextEdit.Wrap
                         Layout.fillWidth: true
                         visible: text !== ""
                         Layout.topMargin: 15

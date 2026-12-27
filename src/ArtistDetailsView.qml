@@ -195,13 +195,15 @@ Item {
                     Layout.alignment: Qt.AlignTop
                     spacing: 15
 
-                    Text {
-                        text: detailsData && detailsData.title ? detailsData.title : "Unknown Artist"
-                        color: "white"
-                        font.pixelSize: 48
-                        font.bold: true
-                        wrapMode: Text.Wrap
+                    CopyableHeading {
                         Layout.fillWidth: true
+                        fontPixelSize: 48
+                        titleObjectName: "artistDetailsTitle"
+                        buttonObjectName: "artistDetailsCopyTitleButton"
+                        text: detailsData && detailsData.title ? detailsData.title : "Unknown Artist"
+                        copyText: detailsData && detailsData.title ? detailsData.title : ""
+                        copyEnabled: Boolean(detailsData && detailsData.title)
+                        tooltipText: "Copy artist name"
                     }
 
                     ColumnLayout {
@@ -313,11 +315,12 @@ Item {
                         }
                     }
 
-                    Text {
+                    CopyableText {
+                        objectName: "artistDetailsSummary"
                         text: detailsData && detailsData.summary ? detailsData.summary : ""
                         color: "#CCCCCC"
                         font.pixelSize: 16
-                        wrapMode: Text.Wrap
+                        wrapMode: TextEdit.Wrap
                         Layout.fillWidth: true
                         visible: text !== ""
                     }

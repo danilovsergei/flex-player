@@ -185,13 +185,33 @@ Item {
 
     }
     
+    function resolvedCopyTitle() {
+        var mType = (typeof model !== "undefined" && model.type !== undefined) ? model.type : type;
+        var mTitle = (typeof model !== "undefined" && model.title !== undefined) ? model.title : title;
+        var mParentTitle = (typeof model !== "undefined" && model.parentTitle !== undefined) ? model.parentTitle : "";
+        var mGrandparentTitle = (typeof model !== "undefined" && model.grandparentTitle !== undefined) ? model.grandparentTitle : "";
+        if (mType === "episode" && mGrandparentTitle) {
+            var mParentIdx = (typeof model !== "undefined" && model.parentIndex !== undefined) ? model.parentIndex : "";
+            var mIdx = (typeof model !== "undefined" && model.index !== undefined) ? model.index : "";
+            if (mParentIdx !== null && mParentIdx !== "" && mIdx !== null && mIdx !== "") {
+                return mGrandparentTitle + " - S" + mParentIdx + " E" + mIdx + " - " + mTitle;
+            }
+            return mGrandparentTitle + " - " + mTitle;
+        }
+        if (mType === "season" && mParentTitle) {
+            return mParentTitle + " - " + mTitle;
+        }
+        return mTitle;
+    }
+
     Menu {
         id: contextMenu
         objectName: "contextMenu"
         background: Rectangle {
+            implicitWidth: 200
             color: "#222222"
             radius: 4
-            border.color: "#444444"
+            border.color: "#757575"
         }
 
 
@@ -210,7 +230,7 @@ Item {
                 verticalAlignment: Text.AlignVCenter
             }
             background: Rectangle {
-                color: detailsMenuItem.highlighted ? "#444444" : "transparent"
+                color: detailsMenuItem.highlighted ? "#333333" : "transparent"
                 radius: 4
             }
             onTriggered: {
@@ -239,7 +259,7 @@ Item {
                 verticalAlignment: Text.AlignVCenter
             }
             background: Rectangle {
-                color: editFilterMenuItem.highlighted ? "#444444" : "transparent"
+                color: editFilterMenuItem.highlighted ? "#333333" : "transparent"
                 radius: 4
             }
             onTriggered: {
@@ -254,6 +274,27 @@ Item {
         }
         
         MenuItem {
+            id: copyTitleMenuItem
+            objectName: "copyTitleMenuItem"
+            text: "Copy Title"
+            contentItem: Text {
+                text: copyTitleMenuItem.text
+                color: "#E5A00D"
+                font.pixelSize: 16
+                verticalAlignment: Text.AlignVCenter
+            }
+            background: Rectangle {
+                color: copyTitleMenuItem.highlighted ? "#333333" : "transparent"
+                radius: 4
+            }
+            onTriggered: {
+                if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.copyToClipboard) {
+                    mainWindow.copyToClipboard(root.resolvedCopyTitle());
+                }
+            }
+        }
+
+        MenuItem {
             id: deleteCollectionMenuItem
             text: "Delete Collection"
             objectName: "deleteCollectionMenuItem"
@@ -265,12 +306,12 @@ Item {
             }
             contentItem: Text {
                 text: deleteCollectionMenuItem.text
-                color: "#E53935"
+                color: "#FF6B6B"
                 font.pixelSize: 16
                 verticalAlignment: Text.AlignVCenter
             }
             background: Rectangle {
-                color: deleteCollectionMenuItem.highlighted ? "#444444" : "transparent"
+                color: deleteCollectionMenuItem.highlighted ? "#333333" : "transparent"
                 radius: 4
             }
             onTriggered: {

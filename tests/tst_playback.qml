@@ -4580,7 +4580,7 @@ TestCase {
                 var contextMenu = findChild(firstItem, "contextMenu")
         verify(contextMenu !== null, "contextMenu should exist")
         
-        var deleteOpt = contextMenu.itemAt(2)
+        var deleteOpt = findChild(contextMenu, "deleteCollectionMenuItem")
         verify(deleteOpt !== null, "Delete option should exist in menu")
         deleteOpt.triggered()
         wait(1500)

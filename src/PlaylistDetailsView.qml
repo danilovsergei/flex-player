@@ -148,8 +148,11 @@ Item {
         anchors.margins: 40
         spacing: 20
 
-        Text {
-            id: playlistTitleText
+        CopyableHeading {
+            Layout.fillWidth: true
+            fontPixelSize: 48
+            titleObjectName: "playlistDetailsTitle"
+            buttonObjectName: "playlistDetailsCopyTitleButton"
             function formatDuration(ms) {
                 if (!ms) return "";
                 var totalMinutes = Math.floor(ms / 60000);
@@ -162,11 +165,9 @@ Item {
                 }
             }
             text: detailsData ? (detailsData.title + (detailsData.leafCount ? " (" + detailsData.leafCount + ")" : "") + formatDuration(detailsData.duration)) : "Unknown Playlist"
-            color: "white"
-            font.pixelSize: 48
-            font.bold: true
-            wrapMode: Text.Wrap
-            Layout.fillWidth: true
+            copyText: detailsData && detailsData.title ? detailsData.title : ""
+            copyEnabled: Boolean(detailsData && detailsData.title)
+            tooltipText: "Copy playlist title"
         }
 
         RowLayout {

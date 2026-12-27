@@ -98,6 +98,7 @@ Item {
         RowLayout {
             Layout.fillWidth: true
             spacing: 20
+            z: 10
 
             Button {
                 id: backBtn
@@ -115,17 +116,13 @@ Item {
                 onClicked: root.backRequested()
             }
 
-            Text {
-                id: titleText
-                objectName: "seriesDetailsTitle"
-                text: detailsData ? detailsData.title : ""
-                color: "white"
-                font.pixelSize: 42
-                font.bold: true
+            CopyableHeading {
                 Layout.fillWidth: true
-                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                maximumLineCount: 2
-                elide: Text.ElideRight
+                elided: true
+                titleObjectName: "seriesDetailsTitle"
+                editorObjectName: "seriesDetailsTitleEditor"
+                buttonObjectName: "seriesDetailsCopyTitleButton"
+                text: detailsData ? detailsData.title : ""
             }
         }
 
@@ -187,11 +184,12 @@ Item {
                     font.italic: true
                 }
 
-                Text {
+                CopyableText {
+                    objectName: "seriesDetailsSummary"
                     text: detailsData && detailsData.summary ? detailsData.summary : ""
                     color: "white"
                     font.pixelSize: 16
-                    wrapMode: Text.WordWrap
+                    wrapMode: TextEdit.WordWrap
                     Layout.fillWidth: true
                     Layout.maximumWidth: 800
                 }
