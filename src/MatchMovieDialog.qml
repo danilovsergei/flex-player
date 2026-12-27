@@ -8,7 +8,7 @@ Popup {
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: 680
-    height: 580
+    height: Math.min(580, parent ? Math.max(240, parent.height - 140) : 580)
     modal: true
     focus: true
     padding: 0
@@ -17,6 +17,7 @@ Popup {
     property string serverUrl: ""
     property string serverToken: ""
     property string ratingKey: ""
+    property string initialThumb: ""
     property bool isSearching: false
     property string errorMessage: ""
     property var results: []
@@ -34,10 +35,11 @@ Popup {
         return serverUrl + s + sep + "X-Plex-Token=" + encodeURIComponent(serverToken);
     }
 
-    function openForMovie(sUrl, sToken, rk, initialTitle, initialYear) {
+    function openForMovie(sUrl, sToken, rk, initialTitle, initialYear, initThumb) {
         serverUrl = sUrl || "";
         serverToken = sToken || "";
         ratingKey = rk || "";
+        initialThumb = initThumb || "";
         titleInput.text = initialTitle || "";
         yearInput.text = initialYear || "";
         results = [];

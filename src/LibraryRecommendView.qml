@@ -300,6 +300,7 @@ Item {
                 objectName: "libraryBrowserView"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                movieDelegate: root.movieDelegate
             }
         }
     }

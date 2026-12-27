@@ -27,6 +27,8 @@ ColumnLayout {
     property Component movieDelegate
     property bool hasItems: delegateRecentList.count > 0
 
+    signal railLoaded(bool isLatest)
+
     spacing: 10
 
     PlexModel {
@@ -35,13 +37,16 @@ ColumnLayout {
         onModelReset: {
             console.log("LibraryRail [" + libraryTitle + "]: model reset, count: " + rowCount());
         }
+        onEndpointLoaded: function(isLatest) {
+            railRoot.railLoaded(isLatest);
+        }
     }
 
     function refresh() {
         console.log("LibraryRail refresh() called for " + libraryTitle + " id " + libraryId);
         if (!rootApp || !libraryId || libraryId === "" || libraryId === "undefined") {
             console.log("LibraryRail returning early because rootApp or libraryId is missing");
-            return;
+            return false;
         }
         
         var endpoint = "";
@@ -63,10 +68,12 @@ ColumnLayout {
         if (activeUrl !== "") {
             console.log("LibraryRail [" + libraryTitle + "] (Type: " + libraryType + "): Fetching from " + activeUrl + endpoint);
             delegateRecentModel.fetchEndpoint(activeUrl, serverToken !== "" ? serverToken : rootApp.appSettings.token, endpoint);
+            return true;
         } else {
             console.log("LibraryRail retryTimer.restart() for " + libraryTitle);
             retryTimer.restart();
         }
+        return false;
     }
 
     onRootAppChanged: refresh()

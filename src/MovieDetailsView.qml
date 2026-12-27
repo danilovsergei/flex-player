@@ -17,6 +17,9 @@ Item {
     property bool isUpdatingWatched: false
     property string unmatchError: ""
     function isUnmatchedGuid(guid) {
+        if (rootApp && typeof rootApp.isUnmatchedGuid === "function") {
+            return rootApp.isUnmatchedGuid(guid);
+        }
         return typeof guid === "string" && (
             guid.indexOf("local://") === 0 ||
             guid.indexOf("tv.plex.agents.none://") === 0 ||
@@ -27,7 +30,16 @@ Item {
     readonly property bool isMovieItem: detailsData !== null && detailsData !== undefined && Boolean(detailsData.ratingKey) && (!detailsData.type || detailsData.type === "movie")
     readonly property bool isAlreadyUnmatched: detailsData !== null && detailsData !== undefined && isUnmatchedGuid(detailsData.guid)
     readonly property bool isWatched: detailsData !== null && detailsData !== undefined && Number(detailsData.viewCount || 0) > 0
-    readonly property bool isMutating: isUnmatching || isMatching || isUpdatingWatched
+    readonly property string externalPendingKind: (rootApp && typeof rootApp.pendingMutationKind === "function" && detailsData && detailsData.ratingKey)
+        ? rootApp.pendingMutationKind(
+            (typeof rootApp.resolveDetailsServerUrl === "function") ? rootApp.resolveDetailsServerUrl() : "",
+            detailsData.ratingKey.toString()
+        )
+        : ""
+    readonly property bool effectiveUpdatingWatched: isUpdatingWatched || externalPendingKind === "watched"
+    readonly property bool effectiveUnmatching: isUnmatching || externalPendingKind === "unmatch"
+    readonly property bool effectiveMatching: isMatching || externalPendingKind === "match"
+    readonly property bool isMutating: effectiveUnmatching || effectiveMatching || effectiveUpdatingWatched
 
     property int mediaRefreshNonce: 0
     property int maxComboWidth: 250
@@ -530,7 +542,7 @@ Item {
                         variant: "secondary"
                         minWidth: 160
                         enabled: !root.isMutating && detailsData !== null && detailsData !== undefined && Boolean(detailsData.ratingKey)
-                        text: root.isUpdatingWatched ? "Updating..." : (root.isWatched ? "Mark Unwatched" : "Mark Watched")
+                        text: root.effectiveUpdatingWatched ? "Updating..." : (root.isWatched ? "Mark Unwatched" : "Mark Watched")
                         onClicked: {
                             if (!detailsData || !detailsData.ratingKey || root.isMutating) {
                                 return
@@ -548,7 +560,7 @@ Item {
                         minWidth: 120
                         visible: root.isMovieItem
                         enabled: !root.isMutating
-                        text: root.isUnmatching ? "Unmatching..." : (root.isMatching ? "Matching..." : (root.isAlreadyUnmatched ? "Match" : "Unmatch"))
+                        text: root.effectiveUnmatching ? "Unmatching..." : (root.effectiveMatching ? "Matching..." : (root.isAlreadyUnmatched ? "Match" : "Unmatch"))
                         onClicked: {
                             if (!detailsData || !detailsData.ratingKey || root.isMutating) {
                                 return

@@ -21,19 +21,39 @@ ScrollView {
     readonly property var scrollFlickable: root.contentItem
 
 
+    property var _pendingRails: []
+
     signal openSettingsRequested()
+    signal railRefreshCompleted()
+
+    function notifyRailLoaded(rail, isLatest) {
+        if (!isLatest || !rail) return;
+        var idx = root._pendingRails.indexOf(rail);
+        if (idx === -1) return;
+        var next = root._pendingRails.slice();
+        next.splice(idx, 1);
+        root._pendingRails = next;
+        if (next.length === 0) {
+            root.railRefreshCompleted();
+        }
+    }
 
     Connections {
         target: rootApp && rootApp.controller ? rootApp.controller : null
         function onHomeContentRefreshRequested() {
             console.log("HomeView: Reloading rails");
+            var pending = [];
             for (var i = 0; i < continueWatchingRepeater.count; i++) {
                 var cw = continueWatchingRepeater.itemAt(i);
-                if (cw && cw.refresh) cw.refresh();
+                if (cw && cw.refresh && cw.refresh()) pending.push(cw);
             }
             for (var j = 0; j < libraryRepeater.count; j++) {
                 var lib = libraryRepeater.itemAt(j);
-                if (lib && lib.refresh) lib.refresh();
+                if (lib && lib.refresh && lib.refresh()) pending.push(lib);
+            }
+            root._pendingRails = pending;
+            if (pending.length === 0) {
+                root.railRefreshCompleted();
             }
         }
         function onContinueWatchingRefreshRequested() {
@@ -101,6 +121,7 @@ ScrollView {
             objectName: "continueWatchingRepeater"
             model: rootApp && rootApp.controller ? rootApp.controller.activeServersList : []
             delegate: ContinueWatchingRail {
+                id: cwRail
                 serverName: modelData.serverName || ""
                 serverUrl: modelData.serverUrl
                 serverToken: (typeof modelData.serverToken !== 'undefined' && modelData.serverToken !== null) ? modelData.serverToken : ""
@@ -109,6 +130,9 @@ ScrollView {
                 Layout.fillWidth: true
                 Layout.preferredHeight: hasItems ? 400 : 0
                 visible: !emptyStateView.visible && hasItems
+                onRailLoaded: function(isLatest) {
+                    root.notifyRailLoaded(cwRail, isLatest);
+                }
             }
         }
 
@@ -118,6 +142,7 @@ ScrollView {
             objectName: "libraryRepeater"
             model: root.homeLibrariesList
             delegate: LibraryRail {
+                id: libRail
                 libraryTitle: modelData.title + (modelData.serverName ? " (" + modelData.serverName + ")" : "")
                 libraryId: modelData.id
                 libraryType: modelData.type
@@ -129,6 +154,9 @@ ScrollView {
                 Layout.fillWidth: true
                 Layout.preferredHeight: hasItems ? 400 : 0
                 visible: !emptyStateView.visible && hasItems
+                onRailLoaded: function(isLatest) {
+                    root.notifyRailLoaded(libRail, isLatest);
+                }
             }
         }
         

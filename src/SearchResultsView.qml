@@ -49,6 +49,8 @@ Item {
                     thumbUrl: item.thumbUrl,
                     serverName: item.serverName,
                     serverUrl: item.serverUrl,
+                    serverToken: item.serverToken || "",
+                    guid: item.guid || "",
                     leafCount: item.leafCount !== undefined ? item.leafCount : 0,
                     viewedLeafCount: item.viewedLeafCount !== undefined ? item.viewedLeafCount : 0,
                     isWatched: item.isWatched !== undefined ? item.isWatched : false

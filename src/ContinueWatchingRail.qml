@@ -21,6 +21,8 @@ ColumnLayout {
     property bool hasItems: delegateCwList.count > 0
     property bool _initialized: false
 
+    signal railLoaded(bool isLatest)
+
     spacing: 10
 
     PlexModel {
@@ -32,6 +34,9 @@ ColumnLayout {
                 delegateCwList.forceLayout();
             }
         }
+        onEndpointLoaded: function(isLatest) {
+            cwRoot.railLoaded(isLatest);
+        }
     }
 
     function refresh() {
@@ -41,9 +46,11 @@ ColumnLayout {
         var token = serverToken !== "" ? serverToken : (rootApp && rootApp.appSettings ? rootApp.appSettings.token : "");
         if (activeUrl !== "" && token !== "") {
             delegateCwModel.fetchEndpoint(activeUrl, token, "/library/onDeck");
+            return true;
         } else if (activeUrl === "") {
             retryTimer.restart();
         }
+        return false;
     }
 
     onRootAppChanged: if (_initialized) refresh()

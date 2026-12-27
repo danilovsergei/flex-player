@@ -44,6 +44,8 @@ QVariantMap PlexModel::get(int index) const {
         map["viewedLeafCount"] = m.viewedLeafCount;
         map["serverUrl"] = m.serverUrl;
         map["serverToken"] = m.serverToken;
+        map["guid"] = m.guid;
+        map["year"] = m.year;
     }
     return map;
 }
@@ -91,6 +93,7 @@ QVariant PlexModel::data(const QModelIndex &index, int role) const {
     else if (role == ContentRole) return movie.content;
     else if (role == YearRole) return QVariant::fromValue(movie.year);
     else if (role == FilePathRole) return movie.filePath;
+    else if (role == GuidRole) return movie.guid;
     return QVariant();
 }
 
@@ -117,6 +120,7 @@ QHash<int, QByteArray> PlexModel::roleNames() const {
     roles[ContentRole] = "content";
     roles[YearRole] = "year";
     roles[FilePathRole] = "filePath";
+    roles[GuidRole] = "guid";
     return roles;
 }
 
@@ -129,6 +133,8 @@ void PlexModel::fetchEndpoint(const QString &serverUrl, const QString &token, co
     request.setRawHeader("X-Plex-Token", m_token.toUtf8());
     request.setRawHeader("Accept", "application/json");
     QNetworkReply *reply = m_networkManager->get(request);
+    const int fetchSeq = ++m_fetchSeq;
+    reply->setProperty("fetchSeq", fetchSeq);
     connect(reply, &QNetworkReply::sslErrors, reply, [reply](const QList<QSslError>&) { reply->ignoreSslErrors(); });
     connect(reply, &QNetworkReply::finished, this, [this, reply]() { onReplyFinished(reply); });
 }
@@ -341,6 +347,14 @@ void PlexModel::clear() {
 }
 
 void PlexModel::onReplyFinished(QNetworkReply *reply) {
+    const int fetchSeq = reply->property("fetchSeq").toInt();
+    const bool isLatest = (fetchSeq == 0 || fetchSeq == m_fetchSeq);
+    if (!isLatest) {
+        emit endpointLoaded(false);
+        reply->deleteLater();
+        return;
+    }
+
     if (reply->error() != QNetworkReply::NoError) {
         QNetworkReply::NetworkError err = reply->error();
         bool isConnectivityError = (err == QNetworkReply::TimeoutError || 
@@ -355,6 +369,7 @@ void PlexModel::onReplyFinished(QNetworkReply *reply) {
             qDebug() << "[PlexModel] Request failed (likely 404/401/SSL):" << err << "String:" << reply->errorString();
         }
         
+        emit endpointLoaded(true);
         reply->deleteLater();
         return;
     }
@@ -369,6 +384,7 @@ void PlexModel::onReplyFinished(QNetworkReply *reply) {
     QJsonDocument jsonDoc = QJsonDocument::fromJson(rawData, &parseError);
     if (!jsonDoc.isObject()) {
         qDebug() << "[PlexModel] Error: Response is not a JSON object. Parse Error:" << parseError.errorString() << "at offset:" << parseError.offset;
+        emit endpointLoaded(true);
         reply->deleteLater();
         return;
     }
@@ -417,6 +433,7 @@ void PlexModel::onReplyFinished(QNetworkReply *reply) {
         m.isSmart = obj["smart"].toString() == "1" || obj["smart"].toBool() == true;
         m.content = obj["content"].toString();
         m.year = obj["year"].toInt();
+        m.guid = obj["guid"].toString();
         
         // Build absolute thumb URL if needed
         QString thumb = obj["thumb"].toString();
@@ -468,6 +485,7 @@ void PlexModel::onReplyFinished(QNetworkReply *reply) {
     }
     endResetModel();
     qDebug() << "[PlexModel] Model updated. New row count:" << m_movies.size();
+    emit endpointLoaded(true);
 
     reply->deleteLater();
 }

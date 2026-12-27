@@ -30,6 +30,7 @@ struct Movie {
     QString content;
     int year = 0;
     QString filePath;
+    QString guid;
 };
 
 class PlexModel : public QAbstractListModel {
@@ -61,7 +62,8 @@ public:
         ServerTokenRole,
         ContentRole,
         YearRole,
-        FilePathRole
+        FilePathRole,
+        GuidRole
     };
 
     explicit PlexModel(QObject *parent = nullptr);
@@ -101,6 +103,7 @@ public:
 
 signals:
     void moviesLoaded(const QString &firstMediaUrl, const QString &firstTitle);
+    void endpointLoaded(bool isLatest);
     void connectionChecked(bool success, const QString &errorMessage);
     void itemDetailsLoaded(const QString &jsonString);
     void itemUnmatched(const QString &serverUrl, const QString &token, const QString &ratingKey, bool success, const QString &errorMessage);
@@ -124,5 +127,6 @@ private:
     QString m_serverUrl;
     QString m_token;
     PlexConnectionManager *m_connectionManager = nullptr;
+    int m_fetchSeq = 0;
 };
 

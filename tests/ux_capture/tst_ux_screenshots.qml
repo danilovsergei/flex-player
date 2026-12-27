@@ -198,5 +198,50 @@ TestCase {
         app.currentTab = 3
         mouseMove(app.contentItem, 10, 10)
         captureMain("12_movie_details_watched.png")
+
+        // 13. Poster context menu (matched movie menu + unmatched watched tile + mutating busy overlay tile)
+        var samplePostersModel = Qt.createQmlObject(
+            'import QtQuick; ListModel {' +
+            ' ListElement { ratingKey: "u1"; type: "movie"; title: "By Any Means"; guid: "plex://movie/u1"; year: 2026; thumbUrl: ""; mediaUrl: ""; viewOffset: 0; duration: 60000; isWatched: false; smart: false; parentTitle: ""; grandparentTitle: ""; parentIndex: 0; index: 0; childCount: 0; leafCount: 0; viewedLeafCount: 0; serverUrl: "https://127.0.0.1:32400"; serverToken: "tok"; content: "" }' +
+            ' ListElement { ratingKey: "u2"; type: "movie"; title: "Raw.File.2025.1080p"; guid: "local://u2"; year: 2025; thumbUrl: ""; mediaUrl: ""; viewOffset: 0; duration: 60000; isWatched: true; smart: false; parentTitle: ""; grandparentTitle: ""; parentIndex: 0; index: 0; childCount: 0; leafCount: 0; viewedLeafCount: 0; serverUrl: "https://127.0.0.1:32400"; serverToken: "tok"; content: "" }' +
+            ' ListElement { ratingKey: "u3"; type: "movie"; title: "Updating Movie"; guid: "plex://movie/u3"; year: 2024; thumbUrl: ""; mediaUrl: ""; viewOffset: 0; duration: 60000; isWatched: false; smart: false; parentTitle: ""; grandparentTitle: ""; parentIndex: 0; index: 0; childCount: 0; leafCount: 0; viewedLeafCount: 0; serverUrl: "https://127.0.0.1:32400"; serverToken: "tok"; content: "" }' +
+            '}', app)
+        var collectionView = findChild(app, "collectionMoviesView")
+        var collectionGrid = findChild(collectionView, "collectionMoviesGrid")
+        verify(collectionView !== null && collectionGrid !== null)
+        var origCollectionModel = collectionView.collectionMoviesModel
+        collectionView.collectionMoviesModel = samplePostersModel
+        app.currentTab = 2
+        collectionGrid.forceLayout()
+        waitForRendering(collectionGrid)
+        app.setMutationPending("https://127.0.0.1:32400", "u3", "unmatch")
+        var firstPoster = collectionGrid.itemAtIndex(0)
+        verify(firstPoster !== null)
+        var firstMenu = findChild(firstPoster, "contextMenu")
+        verify(firstMenu !== null)
+        mouseClick(firstPoster, firstPoster.width / 2, firstPoster.height / 2, Qt.RightButton)
+        tryVerify(function() { return firstMenu.opened }, 5000)
+        captureMain("13_poster_context_menu.png")
+        firstMenu.close()
+        tryVerify(function() { return !firstMenu.opened }, 5000)
+        app.setMutationPending("https://127.0.0.1:32400", "u3", "")
+        collectionView.collectionMoviesModel = origCollectionModel
+        samplePostersModel.destroy()
+
+        // 14. Bottom toast stack (actionErrorToast + copyToast + refreshToast) without modal overlap
+        var refreshToast = findChild(app, "refreshToast")
+        if (refreshToast) refreshToast.show()
+        app.showActionErrorToast("Failed to unmatch: HTTP 500 Internal Server Error — Plex server did not respond in time")
+        app.showCopyToast()
+        captureMain("14_action_error_toast_stack.png")
+
+        // 15. Error toast docked top-center above open MatchMovieDialog with refreshToast suppressed
+        matchDialog.open()
+        tryVerify(function() { return matchDialog.opened }, 5000)
+        captureMain("15_error_toast_with_modal.png")
+        var dismissBtn = findChild(app, "actionErrorToastDismiss")
+        if (dismissBtn) mouseClick(dismissBtn, dismissBtn.width / 2, dismissBtn.height / 2)
+        matchDialog.close()
+        tryVerify(function() { return !matchDialog.opened }, 5000)
     }
 }

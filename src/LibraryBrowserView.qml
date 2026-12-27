@@ -17,6 +17,7 @@ ColumnLayout {
     
     property var appCtrl: typeof mainWindow !== "undefined" ? mainWindow.controller : (typeof rootApp !== "undefined" ? appCtrl : null)
     property var appSet: typeof mainWindow !== "undefined" ? mainWindow.appSettings : (typeof rootApp !== "undefined" ? appSet : null)
+    property Component movieDelegate: null
     property bool unwatchedFilterActive: false
     property bool advancedMatchAny: false
     property bool hdrFilterActive: false
@@ -625,17 +626,7 @@ ColumnLayout {
         
         model: appCtrl ? appCtrl.libraryAllModel : null
         
-        delegate: MoviePosterDelegate {
-            width: 200
-            height: 300
-            onPosterClicked: {
-                if (appCtrl.currentLibraryType === "movie") {
-                    typeof mainWindow !== 'undefined' ? mainWindow.openDetails(model.ratingKey) : rootApp.openDetails(model.ratingKey)
-                } else if (appCtrl.currentLibraryType === "show") {
-                    typeof mainWindow !== 'undefined' ? mainWindow.openShow(model.ratingKey) : rootApp.openShow(model.ratingKey)
-                }
-            }
-        }
+        delegate: root.movieDelegate
         
         ScrollBar.vertical: ScrollBar {
             active: hovered || browserGrid.moving

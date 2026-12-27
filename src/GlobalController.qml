@@ -149,6 +149,8 @@ Item {
                                                 thumbUrl: thumb,
                                                 serverName: name,
                                                 serverUrl: url,
+                                                serverToken: token,
+                                                guid: item.guid || "",
                                                 leafCount: leafCount,
                                                 viewedLeafCount: viewedLeafCount,
                                                 isWatched: isWatched

@@ -235,47 +235,81 @@ ApplicationWindow {
         }
     }
 
-    function isCurrentDetailsItem(serverUrl, ratingKey) {
-        return mainWindow.currentTab === 3 &&
-            mainWindow.resolveDetailsServerUrl() === serverUrl &&
+    function isLoadedDetailsItem(serverUrl, ratingKey) {
+        return posterMutationTracker.normalizeUrl(mainWindow.resolveDetailsServerUrl()) === posterMutationTracker.normalizeUrl(serverUrl) &&
             movieDetailsView.detailsData &&
             movieDetailsView.detailsData.ratingKey &&
             movieDetailsView.detailsData.ratingKey.toString() === ratingKey;
     }
 
+    function isCurrentDetailsItem(serverUrl, ratingKey) {
+        return mainWindow.currentTab === 3 && mainWindow.isLoadedDetailsItem(serverUrl, ratingKey);
+    }
+
+    function isUnmatchedGuid(guid) { return posterMutationTracker.isUnmatchedGuid(guid); }
+    function setMutationPending(serverUrl, ratingKey, kind) { posterMutationTracker.setMutationPending(serverUrl, ratingKey, kind); }
+    function pendingMutationKind(serverUrl, ratingKey) { return posterMutationTracker.pendingMutationKind(serverUrl, ratingKey); }
+    function isMutationPending(serverUrl, ratingKey) { return posterMutationTracker.isMutationPending(serverUrl, ratingKey); }
+
     function handleMetadataMutation(serverUrl, token, ratingKey, success, errorMessage, mode, preThumb) {
-        var isCurrentItem = mainWindow.isCurrentDetailsItem(serverUrl, ratingKey);
+        var isLoadedItem = mainWindow.isLoadedDetailsItem(serverUrl, ratingKey);
+        var isCurrentItem = mainWindow.currentTab === 3 && isLoadedItem;
         if (!success) {
-            if (isCurrentItem) {
+            posterMutationTracker.setMutationPending(serverUrl, ratingKey, "");
+            var errMsg = "Failed to " + mode + ": " + errorMessage;
+            if (isLoadedItem) {
                 if (mode === "match") {
                     movieDetailsView.isMatching = false;
                 } else {
                     movieDetailsView.isUnmatching = false;
                 }
-                movieDetailsView.unmatchError = "Failed to " + mode + ": " + errorMessage;
+            }
+            if (isCurrentItem) {
+                console.warn("[PosterMutation]", errMsg);
+                movieDetailsView.unmatchError = errMsg;
+            } else {
+                mainWindow.showActionErrorToast(errMsg);
             }
             return;
         }
+        posterMutationTracker.markMutationAwaitingRefresh(serverUrl, ratingKey);
         if (isCurrentItem) {
             clearPendingSseDetailsRefresh();
             controller.detailsModel.fetchItemDetails(serverUrl, token, ratingKey);
+        } else if (isLoadedItem) {
+            if (mode === "match") {
+                movieDetailsView.isMatching = false;
+            } else {
+                movieDetailsView.isUnmatching = false;
+            }
         }
-        unmatchThumbPollTimer.startPolling(serverUrl, token, ratingKey, mode, preThumb || "");
+        posterMutationTracker.startThumbPolling(serverUrl, token, ratingKey, mode, preThumb || "");
         mainWindow.refreshAllViewsAfterMutation();
     }
 
     function handleWatchedMutation(serverUrl, token, ratingKey, watched, success, errorMessage) {
-        var isCurrentItem = mainWindow.isCurrentDetailsItem(serverUrl, ratingKey);
+        var isLoadedItem = mainWindow.isLoadedDetailsItem(serverUrl, ratingKey);
+        var isCurrentItem = mainWindow.currentTab === 3 && isLoadedItem;
         if (!success) {
-            if (isCurrentItem) {
+            posterMutationTracker.setMutationPending(serverUrl, ratingKey, "");
+            var errMsg = "Failed to mark " + (watched ? "watched" : "unwatched") + ": " + errorMessage;
+            if (isLoadedItem) {
                 movieDetailsView.isUpdatingWatched = false;
-                movieDetailsView.unmatchError = "Failed to mark " + (watched ? "watched" : "unwatched") + ": " + errorMessage;
+            }
+            if (isCurrentItem) {
+                console.warn("[PosterMutation]", errMsg);
+                movieDetailsView.unmatchError = errMsg;
+            } else {
+                mainWindow.showActionErrorToast(errMsg);
             }
             return;
         }
+        posterMutationTracker.markMutationAwaitingRefresh(serverUrl, ratingKey);
         if (isCurrentItem) {
             clearPendingSseDetailsRefresh();
             controller.detailsModel.fetchItemDetails(serverUrl, token, ratingKey);
+        } else if (isLoadedItem) {
+            movieDetailsView.isUpdatingWatched = false;
         }
         mainWindow.refreshAllViewsAfterMutation();
     }
@@ -425,6 +459,7 @@ ApplicationWindow {
             for (var i = 0; i < overlay.children.length; i++) {
                 var child = overlay.children[i]
                 if (!child || !child.visible || !child.enabled) continue
+                if (child.objectName === "toastStack" || child.objectName === "refreshToast") continue
                 if (child.contentItem &&
                     (child.contentItem.objectName === "posterToolTipContent" ||
                      child.contentItem.objectName === "passiveToolTipContent")) continue
@@ -444,7 +479,7 @@ ApplicationWindow {
     signal clipboardCopied(string copiedText)
 
     function showCopyToast() {
-        copyToastTimer.restart();
+        toastOverlay.showCopyToast();
     }
 
     function copyToClipboard(str, showToast) {
@@ -460,53 +495,18 @@ ApplicationWindow {
         return true;
     }
 
-    Timer {
-        id: copyToastTimer
-        interval: 1500
-        repeat: false
+    property alias actionErrorToastMessage: toastOverlay.actionErrorToastMessage
+
+    function showActionErrorToast(msg) {
+        toastOverlay.showActionErrorToast(msg);
     }
 
-    Rectangle {
-        id: copyToast
-        objectName: "copyToast"
-        parent: mainWindow.contentItem
-        z: 9999
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 32
-        visible: copyToastTimer.running
-        width: copyToastRow.implicitWidth + 28
-        height: 38
-        radius: 8
-        color: "#1a1a1a"
-        border.color: "#757575"
-        border.width: 1
-        Accessible.role: Accessible.StaticText
-        Accessible.name: copyToastTimer.running ? "Copied!" : ""
-
-        Row {
-            id: copyToastRow
-            anchors.centerIn: parent
-            spacing: 8
-
-            Image {
-                width: 16
-                height: 16
-                sourceSize.width: 16
-                sourceSize.height: 16
-                anchors.verticalCenter: parent.verticalCenter
-                fillMode: Image.PreserveAspectFit
-                source: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234CAF50' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='20 6 9 17 4 12'></polyline></svg>"
-            }
-
-            Text {
-                text: "Copied!"
-                color: "#4CAF50"
-                font.pixelSize: 14
-                font.bold: true
-                anchors.verticalCenter: parent.verticalCenter
-            }
-        }
+    ToastOverlay {
+        id: toastOverlay
+        overlayParent: mainWindow.Overlay.overlay
+        windowWidth: mainWindow.width
+        anchorTop: matchMovieDialog.opened
+        refreshToastClearance: refreshToast.yOffset + refreshToast.height + 8
     }
 
     function activePosterScrollTarget() {
@@ -664,6 +664,15 @@ ApplicationWindow {
             onOpenPlaylist: function(ratingKey, itemServerUrl, itemServerToken) {
                 mainWindow.openPlaylist(ratingKey, itemServerUrl, itemServerToken);
             }
+            onSetWatchedRequested: function(ratingKey, watched, itemServerUrl, itemServerToken) {
+                posterMutationTracker.requestWatched(ratingKey, watched, itemServerUrl, itemServerToken);
+            }
+            onUnmatchRequested: function(ratingKey, itemServerUrl, itemServerToken) {
+                posterMutationTracker.requestUnmatch(ratingKey, itemServerUrl, itemServerToken);
+            }
+            onMatchDialogRequested: function(ratingKey, title, year, itemServerUrl, itemServerToken, thumbUrl) {
+                posterMutationTracker.requestMatch(ratingKey, title, year, itemServerUrl, itemServerToken, thumbUrl);
+            }
             onDeleteCollectionRequested: function(ratingKey, itemServerUrl) {
                 console.log("Deleting collection: " + ratingKey);
                 var url = (itemServerUrl && itemServerUrl !== "") ? itemServerUrl : (controller.currentServerUrl !== "" ? controller.currentServerUrl : controller.connectionManager.activeUrl);
@@ -696,120 +705,23 @@ ApplicationWindow {
 
     }
 
-    Timer {
-        id: unmatchThumbPollTimer
-        objectName: "unmatchThumbPollTimer"
-        property string pendingServerUrl: ""
-        property string pendingToken: ""
-        property string pendingRatingKey: ""
-        property string pendingMode: "unmatch"
-        property string baselineThumb: ""
-        property bool sawPostMatchBaseline: false
-        property int attempts: 0
-        property int maxAttempts: 20
-        property int pollIntervalMs: 1500
-        property bool pollInFlight: false
-        property int pollGeneration: 0
-        interval: pollIntervalMs
-        repeat: true
-
-        function hasRichMetadata(meta) {
-            if (!meta) return false;
-            return Boolean(
-                (meta.summary && meta.summary !== "") ||
-                (Array.isArray(meta.Genre) && meta.Genre.length > 0) ||
-                (Array.isArray(meta.Role) && meta.Role.length > 0)
-            );
+    PosterMutationTracker {
+        id: posterMutationTracker
+        objectName: "posterMutationTracker"
+        appController: controller
+        appSettings: mainWindow.appSettings
+        currentTab: mainWindow.currentTab
+        libraryTab: libraryView.libraryTab
+        onOpenMatchDialogRequested: function(serverUrl, token, ratingKey, title, year, initialThumb) {
+            matchMovieDialog.openForMovie(serverUrl, token, ratingKey, title, year, initialThumb);
         }
-
-        function observeMetadata(meta) {
-            if (!meta) return false;
-            var hasThumb = Boolean(meta.thumb && meta.thumb !== "");
-            if (pendingMode === "match") {
-                if (movieDetailsView.isUnmatchedGuid(meta.guid)) return false;
-                if (!hasThumb) {
-                    sawPostMatchBaseline = true;
-                    return false;
-                }
-                if (hasRichMetadata(meta)) return true;
-                if (!sawPostMatchBaseline) {
-                    sawPostMatchBaseline = true;
-                    if (baselineThumb === "") return true;
-                    // Plex synchronously bumps /thumb/<ts> on PUT /match before agents write the real poster/summary.
-                    baselineThumb = meta.thumb;
-                    return false;
-                }
-                return meta.thumb !== baselineThumb;
+        onPollResolved: function(sUrl, rk, responseText) {
+            if (mainWindow.isCurrentDetailsItem(sUrl, rk)) {
+                movieDetailsView.mediaRefreshNonce++;
+                if (movieDetailsView.rawJson === responseText) movieDetailsView.resetUnmatchState();
+                movieDetailsView.rawJson = responseText;
             }
-            return hasThumb;
-        }
-
-        function startPolling(serverUrl, token, ratingKey, mode, prevThumb) {
-            pollGeneration++;
-            pendingServerUrl = serverUrl;
-            pendingToken = token;
-            pendingRatingKey = ratingKey;
-            pendingMode = mode || "unmatch";
-            baselineThumb = prevThumb || "";
-            sawPostMatchBaseline = false;
-            attempts = 0;
-            pollInFlight = false;
-            restart();
-        }
-
-        function stopPolling() {
-            pollGeneration++;
-            stop();
-            pendingServerUrl = "";
-            pendingToken = "";
-            pendingRatingKey = "";
-            pendingMode = "unmatch";
-            baselineThumb = "";
-            sawPostMatchBaseline = false;
-            attempts = 0;
-            pollInFlight = false;
-        }
-
-        onTriggered: {
-            if (pendingRatingKey === "" || pendingServerUrl === "") {
-                stopPolling();
-                return;
-            }
-            if (pollInFlight) return;
-            attempts++;
-            if (attempts > maxAttempts) {
-                stopPolling();
-                return;
-            }
-            var sUrl = pendingServerUrl;
-            var sTok = pendingToken;
-            var rk = pendingRatingKey;
-            var gen = pollGeneration;
-            pollInFlight = true;
-            controller.connectionManager.fetchJson(sUrl + "/library/metadata/" + encodeURIComponent(rk), sTok, function(responseText) {
-                if (unmatchThumbPollTimer.pollGeneration !== gen) {
-                    return;
-                }
-                unmatchThumbPollTimer.pollInFlight = false;
-                if (!responseText) {
-                    return;
-                }
-                try {
-                    var parsed = JSON.parse(responseText);
-                    var meta = parsed.MediaContainer && parsed.MediaContainer.Metadata ? parsed.MediaContainer.Metadata[0] : null;
-                    if (unmatchThumbPollTimer.observeMetadata(meta)) {
-                        unmatchThumbPollTimer.stopPolling();
-                        if (mainWindow.isCurrentDetailsItem(sUrl, rk)) {
-                            movieDetailsView.mediaRefreshNonce++;
-                            if (movieDetailsView.rawJson === responseText) movieDetailsView.resetUnmatchState();
-                            movieDetailsView.rawJson = responseText;
-                        }
-                        mainWindow.refreshAllViewsAfterMutation();
-                    }
-                } catch(e) {
-                    console.warn("unmatchThumbPollTimer parse error:", e);
-                }
-            });
+            mainWindow.refreshAllViewsAfterMutation();
         }
     }
 
@@ -875,6 +787,9 @@ ApplicationWindow {
                     enabledLibraries: appSettings.enabledLibraries
                     movieDelegate: movieDelegate
                     onOpenSettingsRequested: controller.openSettings(1)
+                    onRailRefreshCompleted: {
+                        if (mainWindow.currentTab === 0) posterMutationTracker.clearAwaitingRefreshMutations();
+                    }
                 }
 
 
@@ -911,13 +826,13 @@ ApplicationWindow {
                         playerView.playMedia(mediaUrl, viewOffset, ratingKey, duration, audioId, subId, streams)
                     }
                     onUnmatchRequested: function(ratingKey) {
-                        controller.detailsModel.unmatchItem(mainWindow.resolveDetailsServerUrl(), mainWindow.resolveDetailsServerToken(), ratingKey);
+                        posterMutationTracker.requestUnmatch(ratingKey, mainWindow.resolveDetailsServerUrl(), mainWindow.resolveDetailsServerToken());
                     }
                     onMatchDialogRequested: function(ratingKey, title, year) {
                         matchMovieDialog.openForMovie(mainWindow.resolveDetailsServerUrl(), mainWindow.resolveDetailsServerToken(), ratingKey, title, year);
                     }
                     onSetWatchedRequested: function(ratingKey, watched) {
-                        controller.detailsModel.setWatchedState(mainWindow.resolveDetailsServerUrl(), mainWindow.resolveDetailsServerToken(), ratingKey, watched);
+                        posterMutationTracker.requestWatched(ratingKey, watched, mainWindow.resolveDetailsServerUrl(), mainWindow.resolveDetailsServerToken());
                     }
                 }
                 
@@ -990,12 +905,11 @@ ApplicationWindow {
                         var type = meta.type;
                         console.warn("onItemDetailsLoaded: got type " + type);
 
-                        if (meta && meta.ratingKey &&
-                            meta.ratingKey.toString() === unmatchThumbPollTimer.pendingRatingKey &&
-                            mainWindow.resolveDetailsServerUrl() === unmatchThumbPollTimer.pendingServerUrl &&
-                            unmatchThumbPollTimer.observeMetadata(meta)) {
-                            unmatchThumbPollTimer.stopPolling();
-                            movieDetailsView.mediaRefreshNonce++;
+                        if (meta && meta.ratingKey) {
+                            posterMutationTracker.clearAwaitingRefreshForKey(mainWindow.resolveDetailsServerUrl(), meta.ratingKey);
+                            if (posterMutationTracker.observeDetailsMetadata(mainWindow.resolveDetailsServerUrl(), meta)) {
+                                movieDetailsView.mediaRefreshNonce++;
+                            }
                         }
                         
                         if (mainWindow.currentTab === 0 || mainWindow.currentTab === 1 || mainWindow.currentTab === 2 || mainWindow.currentTab === 7) {
@@ -1037,7 +951,7 @@ ApplicationWindow {
                 }
 
                 function onItemMatched(serverUrl, token, ratingKey, success, errorMessage) {
-                    var key = serverUrl + "|" + ratingKey;
+                    var key = posterMutationTracker.mutationKey(serverUrl, ratingKey);
                     var preThumb = mainWindow._pendingMatchPreThumbs.hasOwnProperty(key)
                         ? mainWindow._pendingMatchPreThumbs[key]
                         : "";
@@ -1088,10 +1002,11 @@ ApplicationWindow {
             var sTok = matchMovieDialog.serverToken;
             var rk = matchMovieDialog.ratingKey;
             var isCurrent = mainWindow.isCurrentDetailsItem(sUrl, rk);
-            var preThumb = (isCurrent && movieDetailsView.detailsData.thumb)
+            var preThumb = (isCurrent && movieDetailsView.detailsData && movieDetailsView.detailsData.thumb && movieDetailsView.detailsData.thumb !== "")
                 ? movieDetailsView.detailsData.thumb.toString()
-                : "";
-            mainWindow._pendingMatchPreThumbs[sUrl + "|" + rk] = preThumb;
+                : (matchMovieDialog.initialThumb || "");
+            mainWindow._pendingMatchPreThumbs[posterMutationTracker.mutationKey(sUrl, rk)] = preThumb;
+            posterMutationTracker.setMutationPending(sUrl, rk, "match");
             if (isCurrent) {
                 movieDetailsView.isMatching = true;
                 movieDetailsView.unmatchError = "";
@@ -1113,15 +1028,17 @@ ApplicationWindow {
     Rectangle {
         id: refreshToast
         objectName: "refreshToast"
+        parent: mainWindow.Overlay.overlay ? mainWindow.Overlay.overlay : mainWindow.contentItem
+        visible: !matchMovieDialog.opened
         width: toastText.width + 40
         height: 40
         color: "#333333"
         radius: 20
-        anchors.bottom: parent.bottom
+        anchors.bottom: parent ? parent.bottom : undefined
         anchors.bottomMargin: yOffset
-        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
         property real yOffset: -50 // hidden by default
-        z: 9999
+        z: 10000
 
         Behavior on yOffset {
             NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
