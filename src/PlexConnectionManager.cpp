@@ -373,35 +373,80 @@ PlexServerNode* PlexConnectionManager::getServer(const QString &name) const {
     return m_servers.value(name, nullptr);
 }
 
-void PlexConnectionManager::fetchJson(const QString &url, const QString &token, QJSValue callback) {
-    QUrl qurl(url);
+namespace {
+void invokeJsonCallback(QJSValue &cb, const QString &body, int statusCode, const QString &errorString) {
+    if (!cb.isCallable()) {
+        return;
+    }
+    QJSValueList args;
+    args << body << statusCode << errorString;
+    const QJSValue res = cb.call(args);
+    if (res.isError()) {
+        qWarning() << "[PlexConnectionManager] requestJson callback error:" << res.toString();
+    }
+}
+}
+
+void PlexConnectionManager::requestJson(const QString &method, const QString &url, const QString &token, QJSValue callback) {
+    const QString verb = method.trimmed().toUpper();
+    const bool validVerb = (verb == QLatin1String("GET")
+        || verb == QLatin1String("PUT")
+        || verb == QLatin1String("POST")
+        || verb == QLatin1String("DELETE"));
+    const QUrl qurl(url);
+    const QString scheme = qurl.scheme().toLower();
+    const bool validUrl = qurl.isValid() && !qurl.host().isEmpty()
+        && (scheme == QLatin1String("http") || scheme == QLatin1String("https"));
+
+    if (!validVerb || !validUrl) {
+        const QString err = !validVerb
+            ? QStringLiteral("Unsupported HTTP method: %1").arg(method)
+            : QStringLiteral("Invalid request URL: %1").arg(qurl.toString(QUrl::RemoveQuery | QUrl::RemoveUserInfo));
+        QMetaObject::invokeMethod(this, [cb = callback, err]() mutable {
+            invokeJsonCallback(cb, QString(), 0, err);
+        }, Qt::QueuedConnection);
+        return;
+    }
+
     QNetworkRequest request(qurl);
-    request.setRawHeader("X-Plex-Token", token.toUtf8());
     request.setRawHeader("Accept", "application/json");
+    if (!token.isEmpty()) {
+        request.setRawHeader("X-Plex-Token", token.toUtf8());
+    }
+    if (verb == QLatin1String("POST")) {
+        request.setRawHeader("Content-Type", "application/x-www-form-urlencoded");
+    }
     request.setTransferTimeout(15000);
 
-    QNetworkReply *reply = m_manager.get(request);
+    QNetworkReply *reply = nullptr;
+    if (verb == QLatin1String("GET")) {
+        reply = m_manager.get(request);
+    } else if (verb == QLatin1String("PUT")) {
+        reply = m_manager.put(request, QByteArray());
+    } else if (verb == QLatin1String("POST")) {
+        reply = m_manager.post(request, QByteArray());
+    } else {
+        reply = m_manager.deleteResource(request);
+    }
+
     connect(reply, &QNetworkReply::sslErrors, reply, [reply](const QList<QSslError>&) { reply->ignoreSslErrors(); });
 
     QJSValue cb = callback;
-    connect(reply, &QNetworkReply::finished, this, [reply, cb]() mutable {
-        if (reply->error() == QNetworkReply::NoError) {
-            QString responseText = QString::fromUtf8(reply->readAll());
-            if (cb.isCallable()) {
-                QJSValueList args;
-                args << responseText;
-                cb.call(args);
-            }
-        } else {
-            qDebug() << "[PlexConnectionManager] fetchJson error:" << reply->errorString();
-            if (cb.isCallable()) {
-                QJSValueList args;
-                args << "";
-                cb.call(args);
-            }
+    connect(reply, &QNetworkReply::finished, this, [reply, cb, verb]() mutable {
+        const int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const bool ok = (reply->error() == QNetworkReply::NoError);
+        const QString responseText = ok ? QString::fromUtf8(reply->readAll()) : QString();
+        const QString errorString = ok ? QString() : reply->errorString();
+        if (!ok) {
+            qDebug() << "[PlexConnectionManager] requestJson error:" << verb << statusCode << errorString;
         }
+        invokeJsonCallback(cb, responseText, statusCode, errorString);
         reply->deleteLater();
     });
+}
+
+void PlexConnectionManager::fetchJson(const QString &url, const QString &token, QJSValue callback) {
+    requestJson(QStringLiteral("GET"), url, token, callback);
 }
 
 void PlexConnectionManager::startExhaustiveProbe(const QVariantList &connections) {

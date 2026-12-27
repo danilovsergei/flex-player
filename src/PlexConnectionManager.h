@@ -109,6 +109,7 @@ public:
     Q_INVOKABLE void setIsTestMode(bool test);
     Q_INVOKABLE void setMockResponse(const QString &url, bool success);
 
+    Q_INVOKABLE void requestJson(const QString &method, const QString &url, const QString &token, QJSValue callback);
     Q_INVOKABLE void fetchJson(const QString &url, const QString &token, QJSValue callback);
 
     Q_INVOKABLE void syncServers(const QString &serverListJson, const QString &globalToken);

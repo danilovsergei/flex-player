@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import QtQuick.Effects
 import "Theme.js" as Theme
 import "PlexUrlHelper.js" as PlexUrlHelper
+import "PlexDetailsHelper.js" as PlexDetailsHelper
 
 Item {
     id: root
@@ -25,6 +26,7 @@ Item {
     property alias saveQueueDialog: saveQueueDialog
     property var boundPlayerView: null
     
+    property int _trackDetailsGen: 0
     property var _pendingPlaylistMutationIds: ({})
 
     Connections {
@@ -55,7 +57,6 @@ Item {
         }
     }
     property alias playlistDropArea: playlistDropArea
-    property var activeRequests: []
 
     TextMetrics {
         id: titleMetrics
@@ -183,73 +184,53 @@ Item {
     }
 
     function fetchLatestPlaylist() {
-        if (!appCtrl) return;
-        var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
-        var token = appCtrl.currentServerToken || "dummy_token";
-        if (!url) return;
-
-        var req = new XMLHttpRequest();
-        req.open("GET", url + "/playlists?playlistType=audio&sort=updatedAt:desc&limit=1");
-        req.setRequestHeader("X-Plex-Token", token);
-        req.setRequestHeader("Accept", "application/json");
-        req.onreadystatechange = function() {
-            if (req.readyState === XMLHttpRequest.DONE) {
-                if (req.status === 200) {
-                    try {
-                        var json = JSON.parse(req.responseText);
-                        var items = (json.MediaContainer && json.MediaContainer.Metadata) ? json.MediaContainer.Metadata : [];
-                        if (items.length > 0) {
-                            root.latestPlaylistId = items[0].ratingKey;
-                            root.latestPlaylistTitle = items[0].title;
-                        } else {
-                            root.latestPlaylistId = "";
-                            root.latestPlaylistTitle = "";
-                        }
-                    } catch (e) {
-                        console.warn("fetchLatestPlaylist catch error:", e);
+        var ep = PlexDetailsHelper.resolveLibraryEndpoint(appCtrl, appSettings);
+        if (!ep || !appCtrl || !appCtrl.connectionManager) return;
+        appCtrl.connectionManager.requestJson("GET", ep.url + "/playlists?playlistType=audio&sort=updatedAt:desc&limit=1", ep.token, function(responseText, statusCode, errorString) {
+            if (statusCode === 200 && errorString === "" && responseText !== "") {
+                try {
+                    var json = JSON.parse(responseText);
+                    var items = (json.MediaContainer && json.MediaContainer.Metadata) ? json.MediaContainer.Metadata : [];
+                    if (items.length > 0) {
+                        root.latestPlaylistId = items[0].ratingKey;
+                        root.latestPlaylistTitle = items[0].title;
+                    } else {
+                        root.latestPlaylistId = "";
+                        root.latestPlaylistTitle = "";
                     }
+                } catch (e) {
+                    console.warn("fetchLatestPlaylist catch error:", e);
                 }
             }
-        };
-        req.send();
+        });
     }
 
     function loadPlexPlaylists() {
-        if (!appCtrl) return;
-        var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
-        var token = appCtrl.currentServerToken || "dummy_token";
-        if (!url) return;
-
-        var req = new XMLHttpRequest();
-        req.open("GET", url + "/playlists");
-        req.setRequestHeader("X-Plex-Token", token);
-        req.setRequestHeader("Accept", "application/json");
-        req.onreadystatechange = function() {
-            if (req.readyState === XMLHttpRequest.DONE) {
-                if (req.status === 200) {
-                    try {
-                        var json = JSON.parse(req.responseText);
-                        var items = (json.MediaContainer && json.MediaContainer.Metadata) ? json.MediaContainer.Metadata : [];
-                        plexPlaylistsModel.clear();
-                        for (var i = 0; i < items.length; i++) {
-                            var item = items[i];
-                            if (item.playlistType === "audio") {
-                                plexPlaylistsModel.append({
-                                    "title": item.title,
-                                    "ratingKey": item.ratingKey,
-                                    "smart": item.smart || false,
-                                    "duration": item.duration || 0,
-                                    "leafCount": item.leafCount || 0
-                                });
-                            }
+        var ep = PlexDetailsHelper.resolveLibraryEndpoint(appCtrl, appSettings);
+        if (!ep || !appCtrl || !appCtrl.connectionManager) return;
+        appCtrl.connectionManager.requestJson("GET", ep.url + "/playlists", ep.token, function(responseText, statusCode, errorString) {
+            if (statusCode === 200 && errorString === "" && responseText !== "") {
+                try {
+                    var json = JSON.parse(responseText);
+                    var items = (json.MediaContainer && json.MediaContainer.Metadata) ? json.MediaContainer.Metadata : [];
+                    plexPlaylistsModel.clear();
+                    for (var i = 0; i < items.length; i++) {
+                        var item = items[i];
+                        if (item.playlistType === "audio") {
+                            plexPlaylistsModel.append({
+                                "title": item.title,
+                                "ratingKey": item.ratingKey,
+                                "smart": item.smart || false,
+                                "duration": item.duration || 0,
+                                "leafCount": item.leafCount || 0
+                            });
                         }
-                    } catch (e) {
-                        console.error("Error parsing playlists", e);
                     }
+                } catch (e) {
+                    console.error("Error parsing playlists", e);
                 }
             }
-        };
-        req.send();
+        });
     }
 
     property bool _isLoadingPlaylist: false
@@ -1181,21 +1162,16 @@ Item {
     }
 
     function addPlexPlaylist(playlistId, insertIndex) {
-        var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
-        var token = appCtrl.currentServerToken || "dummy";
-        if (!url) return;
-        
+        var ep = PlexDetailsHelper.resolveLibraryEndpoint(appCtrl, appSettings);
+        if (!ep || !appCtrl || !appCtrl.connectionManager) return;
+        var url = ep.url;
+        var token = ep.token;
         var state = { currentIndex: insertIndex !== undefined ? insertIndex : playlistModel.count };
-        var req = new XMLHttpRequest();
-        var arr = root.activeRequests; arr.push(req); root.activeRequests = arr;
-        var endpoint = "/playlists/" + playlistId + "/items";
-        req.open("GET", url + endpoint);
-        req.setRequestHeader("X-Plex-Token", token);
-        req.setRequestHeader("Accept", "application/json");
-        req.onreadystatechange = function() {
-            if (req.readyState === XMLHttpRequest.DONE && req.status === 200) {
+        var endpoint = "/playlists/" + encodeURIComponent(playlistId) + "/items";
+        appCtrl.connectionManager.requestJson("GET", url + endpoint, token, function(responseText, statusCode, errorString) {
+            if (statusCode === 200 && errorString === "" && responseText !== "") {
                 try {
-                    var json = JSON.parse(req.responseText);
+                    var json = JSON.parse(responseText);
                     var items = (json.MediaContainer && json.MediaContainer.Metadata) ? json.MediaContainer.Metadata : [];
                     for (var i = 0; i < items.length; i++) {
                         var item = items[i];
@@ -1218,32 +1194,30 @@ Item {
                 } catch (e) {
                     console.error("Error parsing playlist items", e);
                 }
-                var arr2 = root.activeRequests;
-                var idx = arr2.indexOf(req);
-                if (idx !== -1) { arr2.splice(idx, 1); root.activeRequests = arr2; }
             }
-        };
-        req.send();
+        });
     }
 
     function recursivelyAddFolder(folderId, insertIndex) {
+        var ep = PlexDetailsHelper.resolveLibraryEndpoint(appCtrl, appSettings);
+        if (!ep || !appCtrl || !appCtrl.connectionManager) return;
         var libId = appCtrl.currentLibraryId;
-        var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
-        var token = appCtrl.currentServerToken;
-        
+        var url = ep.url;
+        var token = ep.token;
         var state = { currentIndex: insertIndex !== undefined ? insertIndex : playlistModel.count };
         
         function fetchDir(pId) {
-            var endpoint = "/library/sections/" + libId + "/folder";
-            if (pId !== "") endpoint += "?parent=" + pId;
-            var req = new XMLHttpRequest();
-            var arr = root.activeRequests; arr.push(req); root.activeRequests = arr;
-            req.open("GET", url + endpoint);
-            req.setRequestHeader("X-Plex-Token", token);
-            req.setRequestHeader("Accept", "application/json");
-            req.onreadystatechange = function() {
-                if (req.readyState === XMLHttpRequest.DONE && req.status === 200) {
-                    var json = JSON.parse(req.responseText);
+            var endpoint = "/library/sections/" + encodeURIComponent(libId) + "/folder";
+            if (pId !== "") endpoint += "?parent=" + encodeURIComponent(pId);
+            appCtrl.connectionManager.requestJson("GET", url + endpoint, token, function(responseText, statusCode, errorString) {
+                if (statusCode === 200 && errorString === "" && responseText !== "") {
+                    var json = null;
+                    try {
+                        json = JSON.parse(responseText);
+                    } catch (e) {
+                        console.error("Error parsing folder items", e);
+                        return;
+                    }
                     var items = [];
                     if (json.MediaContainer && json.MediaContainer.Metadata) items = json.MediaContainer.Metadata;
                     else if (json.MediaContainer && json.MediaContainer.Directory) items = json.MediaContainer.Directory;
@@ -1276,11 +1250,7 @@ Item {
                         }
                     }
                 }
-                var arr2 = root.activeRequests;
-                var idx = arr2.indexOf(req);
-                if (idx !== -1) { arr2.splice(idx, 1); root.activeRequests = arr2; }
-            }
-            req.send();
+            });
         }
         
         fetchDir(folderId);
@@ -1314,14 +1284,7 @@ Item {
 
     function resolvePlaylistEndpoint() {
         if (!appCtrl || !appCtrl.detailsModel) return null;
-        var primaryUrl = appCtrl.connectionManager ? appCtrl.connectionManager.activeUrl : "";
-        var primaryToken = (typeof appSettings !== "undefined" && appSettings) ? appSettings.token : "";
-        return PlexUrlHelper.resolveServerEndpoint(
-            appCtrl.currentServerUrl,
-            appCtrl.currentServerToken,
-            primaryUrl,
-            primaryToken
-        );
+        return PlexDetailsHelper.resolveLibraryEndpoint(appCtrl, appSettings);
     }
 
     function trackPlaylistMutation(requestId) {
@@ -1354,6 +1317,7 @@ Item {
     }
 
     function openTrackDetails(rk, cx, cy) {
+        var gen = ++root._trackDetailsGen;
         detailsDialog.trackPath = "Loading...";
         detailsDialog.trackSize = "Loading...";
         detailsDialog.trackBitrate = "Loading...";
@@ -1362,55 +1326,55 @@ Item {
         detailsDialog.open();
         
         if (rk !== "") {
-            var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
-            var token = appCtrl.currentServerToken;
-            var req = new XMLHttpRequest();
-            
-            var endpoint = rk.indexOf("/library/metadata/") === 0 ? rk : ("/library/metadata/" + rk);
-            req.open("GET", url + endpoint);
-            req.setRequestHeader("X-Plex-Token", token);
-            req.setRequestHeader("Accept", "application/json");
-            req.onreadystatechange = function() {
-                if (req.readyState === XMLHttpRequest.DONE) {
-                    if (req.status === 200) {
-                        try {
-                            var json = JSON.parse(req.responseText);
-                            if (json.MediaContainer && json.MediaContainer.Metadata && json.MediaContainer.Metadata.length > 0) {
-                                var meta = json.MediaContainer.Metadata[0];
-                                var physicalPath = "Unknown";
-                                var sizeBytes = 0;
-                                var bitrate = 0;
-                                if (meta.Media && meta.Media.length > 0) {
-                                    bitrate = meta.Media[0].bitrate || 0;
-                                    if (meta.Media[0].Part && meta.Media[0].Part.length > 0) {
-                                        var part = meta.Media[0].Part[0];
-                                        physicalPath = part.file || "Unknown";
-                                        sizeBytes = part.size || 0;
-                                    }
+            var ep = PlexDetailsHelper.resolveLibraryEndpoint(appCtrl, appSettings);
+            if (!ep || !appCtrl || !appCtrl.connectionManager) {
+                detailsDialog.trackPath = "Failed to fetch details: no server endpoint available.";
+                detailsDialog.trackSize = "Error";
+                detailsDialog.trackBitrate = "Error";
+                return;
+            }
+            var endpoint = rk.indexOf("/library/metadata/") === 0 ? rk : ("/library/metadata/" + encodeURIComponent(rk));
+            appCtrl.connectionManager.requestJson("GET", ep.url + endpoint, ep.token, function(responseText, statusCode, errorString) {
+                if (root._trackDetailsGen !== gen) return;
+                if (statusCode === 200 && errorString === "" && responseText !== "") {
+                    try {
+                        var json = JSON.parse(responseText);
+                        if (json.MediaContainer && json.MediaContainer.Metadata && json.MediaContainer.Metadata.length > 0) {
+                            var meta = json.MediaContainer.Metadata[0];
+                            var physicalPath = "Unknown";
+                            var sizeBytes = 0;
+                            var bitrate = 0;
+                            if (meta.Media && meta.Media.length > 0) {
+                                bitrate = meta.Media[0].bitrate || 0;
+                                if (meta.Media[0].Part && meta.Media[0].Part.length > 0) {
+                                    var part = meta.Media[0].Part[0];
+                                    physicalPath = part.file || "Unknown";
+                                    sizeBytes = part.size || 0;
                                 }
-                                var sMB = sizeBytes > 0 ? (sizeBytes / (1024 * 1024)).toFixed(2) + " MB" : "Unknown";
-                                
-                                detailsDialog.trackPath = physicalPath;
-                                detailsDialog.trackSize = sMB;
-                                detailsDialog.trackBitrate = bitrate > 0 ? bitrate + " kbps" : "Unknown";
-                            } else {
-                                detailsDialog.trackPath = "Failed to parse details.";
-                                detailsDialog.trackSize = "Failed";
-                                detailsDialog.trackBitrate = "Failed";
                             }
-                        } catch (e) {
-                            detailsDialog.trackPath = "Failed to parse details response.";
-                            detailsDialog.trackSize = "Error";
-                            detailsDialog.trackBitrate = "Error";
+                            var sMB = sizeBytes > 0 ? (sizeBytes / (1024 * 1024)).toFixed(2) + " MB" : "Unknown";
+                            
+                            detailsDialog.trackPath = physicalPath;
+                            detailsDialog.trackSize = sMB;
+                            detailsDialog.trackBitrate = bitrate > 0 ? bitrate + " kbps" : "Unknown";
+                        } else {
+                            detailsDialog.trackPath = "Failed to parse details.";
+                            detailsDialog.trackSize = "Failed";
+                            detailsDialog.trackBitrate = "Failed";
                         }
-                    } else {
-                        detailsDialog.trackPath = "Failed to fetch details (HTTP " + req.status + ").";
+                    } catch (e) {
+                        detailsDialog.trackPath = "Failed to parse details response.";
                         detailsDialog.trackSize = "Error";
                         detailsDialog.trackBitrate = "Error";
                     }
+                } else {
+                    detailsDialog.trackPath = statusCode > 0
+                        ? ("Failed to fetch details (HTTP " + statusCode + ").")
+                        : ("Failed to fetch details: " + errorString);
+                    detailsDialog.trackSize = "Error";
+                    detailsDialog.trackBitrate = "Error";
                 }
-            }
-            req.send();
+            });
         } else {
             detailsDialog.trackPath = "No rating key available.";
             detailsDialog.trackSize = "Unknown";

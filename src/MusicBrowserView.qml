@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import flex.plex 1.0
 import "Theme.js" as Theme
 import "AppTabs.js" as AppTabs
+import "PlexDetailsHelper.js" as PlexDetailsHelper
 
 Item {
     id: root
@@ -178,7 +179,6 @@ Item {
     property var appCtrl: typeof mainWindow !== "undefined" ? mainWindow.controller : null
     property var appSettings: typeof mainWindow !== "undefined" ? mainWindow.appSettings : null
     
-    property var activeRequests: []
     property color plexOrange: Theme.accent
     property int libraryTab: 0
 
@@ -222,31 +222,18 @@ Item {
     function recursivelyAddFolder(id, idx) { playlistQueue.recursivelyAddFolder(id, idx); }
 
     function fetchAsync(endpoint, callback) {
-        var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
-        var token = appCtrl.currentServerToken;
-        var req = new XMLHttpRequest();
-        var arr = root.activeRequests;
-        arr.push(req);
-        root.activeRequests = arr;
-        
-        req.open("GET", url + endpoint); // Async
-        req.setRequestHeader("X-Plex-Token", token);
-        req.setRequestHeader("Accept", "application/json");
-        req.onreadystatechange = function() {
-            if (req.readyState === XMLHttpRequest.DONE) {
-                var res = null;
-                if (req.status === 200) {
-                    try { res = JSON.parse(req.responseText); } catch (e) { console.warn("MusicBrowserView fetchAsync JSON parse error:", endpoint, e); }
-                }
-                
-                var arr2 = root.activeRequests;
-                var idx = arr2.indexOf(req);
-                if (idx !== -1) { arr2.splice(idx, 1); root.activeRequests = arr2; }
-                
-                callback(res);
+        var ep = PlexDetailsHelper.resolveLibraryEndpoint(appCtrl, appSettings);
+        if (!ep || !appCtrl || !appCtrl.connectionManager) {
+            callback(null);
+            return;
+        }
+        appCtrl.connectionManager.requestJson("GET", ep.url + endpoint, ep.token, function(responseText, statusCode, errorString) {
+            var res = null;
+            if (statusCode === 200 && errorString === "" && responseText !== "") {
+                try { res = JSON.parse(responseText); } catch (e) { console.warn("MusicBrowserView fetchAsync JSON parse error:", endpoint, e); }
             }
-        };
-        req.send();
+            callback(res);
+        });
     }
 
     function locateTrackInTree(ratingKey) {
@@ -434,97 +421,89 @@ Item {
     }
 
     function loadFolder(libId, parentId, depth, insertIndex, parentModelId) {
-        var endpoint = "/library/sections/" + libId + "/folder";
+        var endpoint = "/library/sections/" + encodeURIComponent(libId) + "/folder";
         if (parentId !== "") {
-            endpoint += "?parent=" + parentId;
+            endpoint += "?parent=" + encodeURIComponent(parentId);
         }
-        var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
-        var fullUrl = url + endpoint;
-        var token = appCtrl.currentServerToken;
-        
-        
-        var req = new XMLHttpRequest();
-        var arr = root.activeRequests;
-        arr.push(req);
-        root.activeRequests = arr;
-        req.open("GET", fullUrl);
-        req.setRequestHeader("X-Plex-Token", token);
-        req.setRequestHeader("Accept", "application/json");
-        req.onreadystatechange = function() {
-            if (req.readyState === XMLHttpRequest.DONE) {
-                if (req.status === 200) {
-                    var json = JSON.parse(req.responseText);
-                    var items = [];
-                    if (json.MediaContainer && json.MediaContainer.Metadata) {
-                        items = json.MediaContainer.Metadata;
-                    } else if (json.MediaContainer && json.MediaContainer.Directory) {
-                        items = json.MediaContainer.Directory;
+        var ep = PlexDetailsHelper.resolveLibraryEndpoint(appCtrl, appSettings);
+        if (!ep || !appCtrl || !appCtrl.connectionManager) return;
+        var url = ep.url;
+        var token = ep.token;
+
+        appCtrl.connectionManager.requestJson("GET", url + endpoint, token, function(responseText, statusCode, errorString) {
+            if (statusCode === 200 && errorString === "" && responseText !== "") {
+                var json = null;
+                try {
+                    json = JSON.parse(responseText);
+                } catch (e) {
+                    console.warn("MusicBrowserView loadFolder JSON parse error:", endpoint, e);
+                    return;
+                }
+                var items = [];
+                if (json.MediaContainer && json.MediaContainer.Metadata) {
+                    items = json.MediaContainer.Metadata;
+                } else if (json.MediaContainer && json.MediaContainer.Directory) {
+                    items = json.MediaContainer.Directory;
+                }
+                
+                var offset = 0;
+                for (var i = 0; i < items.length; i++) {
+                    var item = items[i];
+                    var isDir = (item.type === undefined || item.type === "folder" || item.type === "artist" || item.type === "album");
+                    
+                    var itemKey = item.ratingKey ? String(item.ratingKey) : (item.id ? String(item.id) : (item.key ? String(item.key) : ""));
+                    var pId = "";
+                    if (isDir && itemKey) {
+                        var pMatch = itemKey.match(/parent=(\d+)/);
+                        if (pMatch) pId = pMatch[1];
+                        else pId = itemKey;
                     }
                     
-                    var offset = 0;
-                    for (var i = 0; i < items.length; i++) {
-                        var item = items[i];
-                        var isDir = (item.type === undefined || item.type === "folder" || item.type === "artist" || item.type === "album");
-                        
-                        var itemKey = item.ratingKey ? String(item.ratingKey) : (item.id ? String(item.id) : (item.key ? String(item.key) : ""));
-                        var pId = "";
-                        if (isDir && itemKey) {
-                            var pMatch = itemKey.match(/parent=(\d+)/);
-                            if (pMatch) pId = pMatch[1];
-                            else pId = itemKey;
-                        }
-                        
-                        var trackUrl = "";
-                        if (item.type === "track" && item.Media && item.Media.length > 0 && item.Media[0].Part && item.Media[0].Part.length > 0) {
-                            var partKey = item.Media[0].Part[0].key || item.Media[0].Part[0].file;
-                            trackUrl = url + partKey + "?X-Plex-Token=" + token;
-                        }
-                        
-                        var parsedAlbum = "";
-                        var parsedArtist = "";
-                        var parsedTitle = "";
-                        if (item.type === "track") {
-                            var trackMeta = playlistQueue.parseTrackMetadata(item);
-                            parsedTitle = trackMeta.title;
-                            parsedAlbum = trackMeta.album;
-                            parsedArtist = trackMeta.artist;
-                        } else {
-                            parsedAlbum = item.parentTitle || "";
-                            parsedArtist = item.grandparentTitle || item.originalTitle || "";
-                            parsedTitle = item.title || "";
-                        }
+                    var trackUrl = "";
+                    if (item.type === "track" && item.Media && item.Media.length > 0 && item.Media[0].Part && item.Media[0].Part.length > 0) {
+                        var partKey = item.Media[0].Part[0].key || item.Media[0].Part[0].file;
+                        trackUrl = url + partKey + "?X-Plex-Token=" + token;
+                    }
+                    
+                    var parsedAlbum = "";
+                    var parsedArtist = "";
+                    var parsedTitle = "";
+                    if (item.type === "track") {
+                        var trackMeta = playlistQueue.parseTrackMetadata(item);
+                        parsedTitle = trackMeta.title;
+                        parsedAlbum = trackMeta.album;
+                        parsedArtist = trackMeta.artist;
+                    } else {
+                        parsedAlbum = item.parentTitle || "";
+                        parsedArtist = item.grandparentTitle || item.originalTitle || "";
+                        parsedTitle = item.title || "";
+                    }
 
-                        var node = {
-                            "nodeId": (isDir && pId) ? pId : itemKey,
-                            "title": parsedTitle,
-                            "album": parsedAlbum,
-                            "artist": parsedArtist,
-                            "type": item.type || "folder",
-                            "isFolder": isDir,
-                            "parentId": pId,
-                            "depth": depth,
-                            "expanded": false,
-                            "mediaUrl": trackUrl,
-                            "duration": item.duration || 0,
-                            "parentTreeId": parentModelId || "",
-                            "ratingKey": (isDir && pId) ? pId : (itemKey || "")
-                        };
-                        
-                        if (insertIndex === -1) {
-                            treeModel.append(node);
-                        } else {
-                            treeModel.insert(insertIndex + offset, node);
-                            offset++;
-                        }
+                    var node = {
+                        "nodeId": (isDir && pId) ? pId : itemKey,
+                        "title": parsedTitle,
+                        "album": parsedAlbum,
+                        "artist": parsedArtist,
+                        "type": item.type || "folder",
+                        "isFolder": isDir,
+                        "parentId": pId,
+                        "depth": depth,
+                        "expanded": false,
+                        "mediaUrl": trackUrl,
+                        "duration": item.duration || 0,
+                        "parentTreeId": parentModelId || "",
+                        "ratingKey": (isDir && pId) ? pId : (itemKey || "")
+                    };
+                    
+                    if (insertIndex === -1) {
+                        treeModel.append(node);
+                    } else {
+                        treeModel.insert(insertIndex + offset, node);
+                        offset++;
                     }
                 }
-                // Cleanup req from activeRequests
-                var arr2 = root.activeRequests;
-                var idx = arr2.indexOf(req);
-                if (idx !== -1) { arr2.splice(idx, 1); root.activeRequests = arr2; }
             }
-        }
-        req.send();
+        });
     }
     
     function collapseNode(index) {

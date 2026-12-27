@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Effects
 import "Theme.js" as Theme
+import "PlexDetailsHelper.js" as PlexDetailsHelper
 
 Item {
     implicitWidth: 1280
@@ -47,68 +48,46 @@ Item {
     }
 
     function saveRating(ratingValue) {
-        if (!detailsData || !rootApp) return;
-        var req = new XMLHttpRequest();
-        var sUrl = rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerUrl !== "" ? rootApp.controller.detailsModel.currentServerUrl : rootApp.serverUrl;
-        var sToken = rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerToken !== "" ? rootApp.controller.detailsModel.currentServerToken : rootApp.token;
-        var url = sUrl + "/:/rate?key=" + detailsData.ratingKey + "&identifier=com.plexapp.plugins.library&rating=" + ratingValue;
-        req.open("PUT", url, true);
-        req.setRequestHeader("Accept", "application/json");
-        req.setRequestHeader("X-Plex-Token", sToken);
-        req.onreadystatechange = function() {
-            if (req.readyState === XMLHttpRequest.DONE) {
-                if (req.status !== 200) {
-                    console.error("Failed to save rating: " + req.status);
-                }
-            }
+        if (!detailsData || !detailsData.ratingKey || !rootApp) return;
+        PlexDetailsHelper.rateItem(rootApp, detailsData.ratingKey, ratingValue, "ArtistDetailsView");
+    }
+
+    function fetchArtistMetadata(suffix, label, onLoaded) {
+        if (!detailsData || !detailsData.ratingKey || !rootApp) return;
+        var requestedKey = detailsData.ratingKey;
+        var ep = PlexDetailsHelper.resolveDetailsEndpoint(rootApp);
+        if (!ep || !rootApp.controller || !rootApp.controller.connectionManager) {
+            onLoaded([]);
+            return;
         }
-        req.send();
+        var url = ep.url + "/library/metadata/" + encodeURIComponent(requestedKey) + suffix;
+        rootApp.controller.connectionManager.requestJson("GET", url, ep.token, function(responseText, statusCode, errorString) {
+            if (!detailsData || detailsData.ratingKey !== requestedKey) return;
+            if (statusCode === 200 && errorString === "" && responseText !== "") {
+                try {
+                    var parsed = JSON.parse(responseText);
+                    onLoaded((parsed.MediaContainer && parsed.MediaContainer.Metadata) ? parsed.MediaContainer.Metadata : []);
+                } catch (e) {
+                    console.error("Failed to parse " + label + ":", e);
+                    onLoaded([]);
+                }
+            } else {
+                console.warn("ArtistDetailsView failed to fetch " + label + ": HTTP " + statusCode + " " + errorString);
+                onLoaded([]);
+            }
+        });
     }
 
     function fetchSimilarArtists() {
-        var req = new XMLHttpRequest();
-        var url = (rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerUrl !== "" ? rootApp.controller.detailsModel.currentServerUrl : (rootApp ? rootApp.serverUrl : "")) + "/library/metadata/" + detailsData.ratingKey + "/similar?X-Plex-Token=" + rootApp.token;
-        req.open("GET", url, true);
-        req.setRequestHeader("Accept", "application/json");
-        req.onreadystatechange = function() {
-            if (req.readyState === XMLHttpRequest.DONE) {
-                if (req.status === 200) {
-                    var parsed = JSON.parse(req.responseText);
-                    if (parsed.MediaContainer && parsed.MediaContainer.Metadata) {
-                        similarArtistsData = parsed.MediaContainer.Metadata;
-                    } else {
-                        similarArtistsData = [];
-                    }
-                } else {
-                    console.log("Failed to fetch similar artists: " + req.status);
-                    similarArtistsData = [];
-                }
-            }
-        }
-        req.send();
+        fetchArtistMetadata("/similar", "similar artists", function(items) {
+            similarArtistsData = items;
+        });
     }
 
     function fetchAlbums() {
-        var req = new XMLHttpRequest();
-        var url = (rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerUrl !== "" ? rootApp.controller.detailsModel.currentServerUrl : (rootApp ? rootApp.serverUrl : "")) + "/library/metadata/" + detailsData.ratingKey + "/children?X-Plex-Token=" + rootApp.token;
-        req.open("GET", url, true);
-        req.setRequestHeader("Accept", "application/json");
-        req.onreadystatechange = function() {
-            if (req.readyState === XMLHttpRequest.DONE) {
-                if (req.status === 200) {
-                    var parsed = JSON.parse(req.responseText);
-                    if (parsed.MediaContainer && parsed.MediaContainer.Metadata) {
-                        albumsData = parsed.MediaContainer.Metadata;
-                    } else {
-                        albumsData = [];
-                    }
-                } else {
-                    console.log("Failed to fetch albums: " + req.status);
-                    albumsData = [];
-                }
-            }
-        }
-        req.send();
+        fetchArtistMetadata("/children", "albums", function(items) {
+            albumsData = items;
+        });
     }
 
     Rectangle {

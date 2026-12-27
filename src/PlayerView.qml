@@ -6,6 +6,7 @@ import QtQuick.Effects
 import flex.mpv 1.0
 import flex.plex 1.0
 import "Theme.js" as Theme
+import "PlexDetailsHelper.js" as PlexDetailsHelper
 
 Item {
     id: playerView
@@ -119,18 +120,15 @@ Item {
 
 
         if (playerView.mediaStreams.length === 0 && currentRatingKey !== "") {
-            var req = new XMLHttpRequest();
-            var sUrl = playerView.rootApp ? (playerView.rootApp && playerView.rootApp.controller && playerView.rootApp.controller.detailsModel && playerView.rootApp.controller.detailsModel.currentServerUrl !== "" ? playerView.rootApp.controller.detailsModel.currentServerUrl : (playerView.rootApp ? playerView.rootApp.serverUrl : "")) : "";
-            var tok = playerView.rootApp ? (playerView.rootApp.controller.detailsModel.currentServerToken !== "" ? playerView.rootApp.controller.detailsModel.currentServerToken : playerView.rootApp.token) : "";
-            var metadataUrl = sUrl + "/library/metadata/" + currentRatingKey;
-            req.open("GET", metadataUrl, true);
-            req.setRequestHeader("Accept", "application/json");
-            req.setRequestHeader("X-Plex-Token", tok);
-            req.onreadystatechange = function() {
-                if (req.readyState === XMLHttpRequest.DONE) {
-                    if (req.status === 200) {
+            var requestedKey = currentRatingKey;
+            var ep = PlexDetailsHelper.resolveDetailsEndpoint(playerView.rootApp);
+            if (ep && playerView.rootApp.controller && playerView.rootApp.controller.connectionManager) {
+                var metadataUrl = ep.url + "/library/metadata/" + encodeURIComponent(requestedKey);
+                playerView.rootApp.controller.connectionManager.requestJson("GET", metadataUrl, ep.token, function(responseText, statusCode, errorString) {
+                    if (playerView.currentRatingKey !== requestedKey) return;
+                    if (statusCode === 200 && errorString === "" && responseText !== "") {
                         try {
-                            var data = JSON.parse(req.responseText);
+                            var data = JSON.parse(responseText);
                             if (data && data.MediaContainer && data.MediaContainer.Metadata && data.MediaContainer.Metadata.length > 0) {
                                 var meta = data.MediaContainer.Metadata[0];
                                 if (meta.Media && meta.Media.length > 0 && meta.Media[0].Part && meta.Media[0].Part.length > 0) {
@@ -138,12 +136,11 @@ Item {
                                 }
                             }
                         } catch (e) {
-                            console.log("Failed to parse metadata for streams:", e);
+                            console.warn("Failed to parse metadata for streams:", e);
                         }
                     }
-                }
+                });
             }
-            req.send();
         }
 
         revealTimer.stop();

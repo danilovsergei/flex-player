@@ -4,12 +4,63 @@
 function resolveDetailsEndpoint(rootApp) {
     if (!rootApp) return null;
     var dm = (rootApp.controller && rootApp.controller.detailsModel) ? rootApp.controller.detailsModel : null;
+    var activeUrl = (rootApp.controller && rootApp.controller.connectionManager && rootApp.controller.connectionManager.activeUrl) ? rootApp.controller.connectionManager.activeUrl : "";
+    var primaryUrl = activeUrl !== "" ? activeUrl : (rootApp.serverUrl || "");
     return PlexUrlHelper.resolveServerEndpoint(
         dm ? dm.currentServerUrl : "",
         dm ? dm.currentServerToken : "",
-        rootApp.serverUrl,
+        primaryUrl,
         rootApp.token
     );
+}
+
+function resolveLibraryEndpoint(appCtrl, appSettings) {
+    if (!appCtrl) return null;
+    var activeUrl = (appCtrl.connectionManager && appCtrl.connectionManager.activeUrl) ? appCtrl.connectionManager.activeUrl : "";
+    var primaryUrl = activeUrl !== "" ? activeUrl : (appSettings ? appSettings.serverUrl : "");
+    var primaryToken = appSettings ? appSettings.token : "";
+    return PlexUrlHelper.resolveServerEndpoint(
+        appCtrl.currentServerUrl,
+        appCtrl.currentServerToken,
+        primaryUrl,
+        primaryToken
+    );
+}
+
+function rateItem(rootApp, ratingKey, ratingValue, label) {
+    if (!ratingKey) return;
+    var ep = resolveDetailsEndpoint(rootApp);
+    if (!ep || !rootApp.controller || !rootApp.controller.connectionManager) return;
+    var url = ep.url + "/:/rate?key=" + encodeURIComponent(ratingKey) + "&identifier=com.plexapp.plugins.library&rating=" + encodeURIComponent(ratingValue);
+    rootApp.controller.connectionManager.requestJson("PUT", url, ep.token, function(responseText, statusCode, errorString) {
+        if (statusCode !== 200 || errorString !== "") {
+            console.error(label + " failed to save rating: HTTP " + statusCode + " " + errorString);
+        }
+    });
+}
+
+function populateTrackQueue(tracks, playlistQueue, serverUrl, serverToken, fallbackAlbum, fallbackArtist) {
+    playlistQueue.playlistModel.clear();
+    if (!Array.isArray(tracks)) return;
+    for (var i = 0; i < tracks.length; i++) {
+        var track = tracks[i];
+        var trackUrl = "";
+        if (track.Media && track.Media.length > 0 && track.Media[0].Part && track.Media[0].Part.length > 0) {
+            var part = track.Media[0].Part[0];
+            var partKey = part.key || part.file || "";
+            if (partKey) trackUrl = serverUrl + partKey + "?X-Plex-Token=" + serverToken;
+        }
+        var meta = playlistQueue.parseTrackMetadata(track, fallbackAlbum, fallbackArtist);
+        playlistQueue.playlistModel.append({
+            "title": meta.title,
+            "album": meta.album,
+            "artist": meta.artist,
+            "mediaUrl": trackUrl,
+            "duration": track.duration || 0,
+            "isSelected": false,
+            "ratingKey": track.ratingKey || track.key || ""
+        });
+    }
 }
 
 function fetchMetadataList(rootApp, path, label, onSuccess) {
