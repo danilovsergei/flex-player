@@ -6,6 +6,7 @@ Item {
     // When true, UI elements sensitive to mouse hover (like the Three-Dots button)
     // are forced to be visible. This is essential for headless testing where
     // mouse movements are not always reliably processed by the compositor.
+    property var rootApp: null
     property bool isTestMode: false
     property bool mIsWatched: (typeof model !== "undefined" && model !== null && model.isWatched !== undefined) ? model.isWatched : ((typeof isWatched !== "undefined") ? isWatched : false)
     property int mLeafCount: (typeof model !== "undefined" && model !== null && model.leafCount !== undefined) ? model.leafCount : ((typeof leafCount !== "undefined") ? leafCount : 0)
@@ -20,11 +21,11 @@ Item {
     readonly property string mThumbUrl: (typeof model !== "undefined" && model !== null && model.thumbUrl !== undefined && model.thumbUrl !== null) ? model.thumbUrl.toString() : ((typeof thumbUrl !== "undefined" && thumbUrl !== null) ? thumbUrl.toString() : "")
     readonly property bool mIsWatchable: root.mRatingKey !== "" && (root.mType === "movie" || root.mType === "episode" || root.mType === "show" || root.mType === "season")
     readonly property bool mIsMovie: root.mRatingKey !== "" && root.mType === "movie"
-    readonly property bool mIsUnmatched: (typeof mainWindow !== "undefined" && mainWindow && typeof mainWindow.isUnmatchedGuid === "function")
-        ? mainWindow.isUnmatchedGuid(root.mGuid)
+    readonly property bool mIsUnmatched: (root.rootApp && typeof root.rootApp.isUnmatchedGuid === "function")
+        ? root.rootApp.isUnmatchedGuid(root.mGuid)
         : (root.mGuid.indexOf("local://") === 0 || root.mGuid.indexOf("tv.plex.agents.none://") === 0 || root.mGuid.indexOf("com.plexapp.agents.none://") === 0)
-    readonly property string mPendingKind: (typeof mainWindow !== "undefined" && mainWindow && typeof mainWindow.pendingMutationKind === "function")
-        ? mainWindow.pendingMutationKind(root.mServerUrl, root.mRatingKey)
+    readonly property string mPendingKind: (root.rootApp && typeof root.rootApp.pendingMutationKind === "function")
+        ? root.rootApp.pendingMutationKind(root.mServerUrl, root.mRatingKey)
         : ""
     readonly property bool mIsMutating: root.mPendingKind !== ""
 
@@ -349,8 +350,8 @@ Item {
             objectName: "copyTitleMenuItem"
             text: "Copy Title"
             onTriggered: {
-                if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.copyToClipboard) {
-                    mainWindow.copyToClipboard(root.resolvedCopyTitle());
+                if (root.rootApp && root.rootApp.copyToClipboard) {
+                    root.rootApp.copyToClipboard(root.resolvedCopyTitle());
                 }
             }
         }

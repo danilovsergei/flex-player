@@ -5,12 +5,15 @@ import QtQuick.Effects
 import "Theme.js" as Theme
 import "PlexUrlHelper.js" as PlexUrlHelper
 import "PlexDetailsHelper.js" as PlexDetailsHelper
+import "PlaylistQueueHelper.js" as PlaylistQueueHelper
 
 Item {
     id: root
     objectName: "playlistQueueView"
+    property var rootApp: null
     property var appCtrl: null
     property var appSettings: null
+    readonly property var resolvedPlayerView: boundPlayerView ? boundPlayerView : (rootApp ? rootApp.playerView : null)
 
     FlexWheelHandler {
         objectName: "playlistQueueWheelHandler"
@@ -48,8 +51,8 @@ Item {
                 if (errorMessage && errorMessage.indexOf("was cleared") !== -1) {
                     root.loadPlexPlaylists();
                 }
-                if (typeof mainWindow !== "undefined" && mainWindow && typeof mainWindow.showActionErrorToast === "function") {
-                    mainWindow.showActionErrorToast("Playlist update failed: " + errorMessage);
+                if (root.rootApp && typeof root.rootApp.showActionErrorToast === "function") {
+                    root.rootApp.showActionErrorToast("Playlist update failed: " + errorMessage);
                 } else {
                     console.warn("[PlaylistQueueView] Playlist mutation failed:", errorMessage);
                 }
@@ -269,9 +272,7 @@ Item {
         if (name === "Delete") {
             root.deleteSelectedItems();
         } else if (name === "PlayPause") {
-            var pw = null;
-            if (typeof mainWindow !== "undefined" && mainWindow.playerView) pw = mainWindow.playerView;
-            else if (typeof app !== "undefined" && app.playerView) pw = app.playerView;
+            var pw = root.getPlayerView();
             if (pw) {
                 var modelItem = playlistModel.get(playlistView.currentIndex);
                 if (modelItem) {
@@ -381,20 +382,8 @@ Item {
     
     
     function getPlayerView() {
-        if (typeof mainWindow !== "undefined" && mainWindow.playerView) return mainWindow.playerView;
+        if (root.resolvedPlayerView) return root.resolvedPlayerView;
         if (typeof app !== "undefined" && app.playerView) return app.playerView;
-        
-        // Dynamic fallback for headless testing where playerView isn't bound on mainWindow root
-        var mw = typeof mainWindow !== "undefined" ? mainWindow : null;
-        if (mw && mw.contentItem && mw.contentItem.children) {
-            for (var i = 0; i < mw.contentItem.children.length; i++) {
-                if (mw.contentItem.children[i] && mw.contentItem.children[i].objectName === "playerView") return mw.contentItem.children[i];
-            }
-        } else if (mw && mw.children) {
-            for (var j = 0; j < mw.children.length; j++) {
-                if (mw.children[j] && mw.children[j].objectName === "playerView") return mw.children[j];
-            }
-        }
         return null;
     }
 
@@ -476,178 +465,16 @@ Item {
                 }
             }
             
-            RowLayout {
+            MusicTransportBar {
                 Layout.fillWidth: true
                 Layout.margins: 10
-                spacing: 15
-                Button {
-                    id: playPauseButton
-                    objectName: "musicPlayPauseButton"
-                    readonly property bool showPlayIcon: {
-                        if (typeof mainWindow === "undefined" || !mainWindow.playerView || !mainWindow.playerView.mpvObject) return true;
-                        return mainWindow.playerView.mpvObject.paused || mainWindow.playerView.mpvObject.idleActive;
-                    }
-                    Layout.preferredWidth: 40
-                    Layout.preferredHeight: 40
-                    padding: 0
-                    Accessible.name: playPauseButton.showPlayIcon ? "Play" : "Pause"
-                    background: Rectangle { color: "transparent" }
-                    contentItem: Item {
-                        Image {
-                            id: musicPlayPauseIcon
-                            objectName: "musicPlayPauseIcon"
-                            anchors.centerIn: parent
-                            width: 32
-                            height: 32
-                            sourceSize.width: 32
-                            sourceSize.height: 32
-                            source: playPauseButton.showPlayIcon ? "../assets/play.svg" : "../assets/pause.svg"
-                            fillMode: Image.PreserveAspectFit
-                            layer.enabled: true
-                            visible: false
-                        }
-                        MultiEffect {
-                            id: musicPlayPauseIconEffect
-                            objectName: "musicPlayPauseIconEffect"
-                            anchors.fill: musicPlayPauseIcon
-                            source: musicPlayPauseIcon
-                            colorization: playPauseButton.hovered ? 1.0 : 0.0
-                            colorizationColor: typeof mainWindow !== "undefined" ? mainWindow.plexOrange : Theme.accent
-                        }
-                    }
-                    onClicked: {
-                        if (typeof mainWindow !== "undefined" && mainWindow.playerView && mainWindow.playerView.mpvObject) {
-                            var mpv = mainWindow.playerView.mpvObject;
-                            if (mpv.idleActive) {
-                                if (playlistModel.count > 0) {
-                                    var idx = (playlistView.currentIndex >= 0 && playlistView.currentIndex < playlistModel.count) ? playlistView.currentIndex : 0;
-                                    root.playTrackAtIndex(idx);
-                                }
-                            } else {
-                                mpv.paused = !mpv.paused;
-                            }
-                        }
-                    }
-                }
-                Text {
-                    text: (typeof mainWindow !== "undefined" && mainWindow.playerView && mainWindow.playerView.mpvObject) ? mainWindow.formatTime(mainWindow.playerView.mpvObject.position) : "00:00"
-                    color: "white"
-                    font.pixelSize: 14
-                    font.bold: true
-                }
-                Slider {
-                    id: progressBar
-                    objectName: "musicProgressBar"
-                    Layout.fillWidth: true
-                    from: 0
-                    to: (typeof mainWindow !== "undefined" && mainWindow.playerView && mainWindow.playerView.mpvObject && mainWindow.playerView.mpvObject.duration > 0) ? mainWindow.playerView.mpvObject.duration : 1
-                    value: (typeof mainWindow !== "undefined" && mainWindow.playerView && mainWindow.playerView.mpvObject) ? mainWindow.playerView.mpvObject.position : 0
-                    onMoved: {
-                        if (typeof mainWindow !== "undefined" && mainWindow.playerView && mainWindow.playerView.mpvObject) {
-                            mainWindow.playerView.mpvObject.position = value;
-                        }
-                    }
-                    
-                    background: Rectangle {
-                        x: progressBar.leftPadding
-                        y: progressBar.topPadding + progressBar.availableHeight / 2 - height / 2
-                        implicitWidth: 200
-                        implicitHeight: 6
-                        width: progressBar.availableWidth
-                        height: implicitHeight
-                        radius: 3
-                        color: Theme.bgSelected
-                        Rectangle {
-                            width: progressBar.visualPosition * parent.width
-                            height: parent.height
-                            color: typeof mainWindow !== "undefined" ? mainWindow.plexOrange : "orange"
-                            radius: 3
-                        }
-                    }
-                    handle: Rectangle {
-                        x: progressBar.leftPadding + progressBar.visualPosition * (progressBar.availableWidth - width)
-                        y: progressBar.topPadding + progressBar.availableHeight / 2 - height / 2
-                        implicitWidth: 16
-                        implicitHeight: 16
-                        radius: 8
-                        color: progressBar.pressed ? "white" : (typeof mainWindow !== "undefined" ? mainWindow.plexOrange : "orange")
-                    }
-                }
-                Text {
-                    text: (typeof mainWindow !== "undefined" && mainWindow.playerView && mainWindow.playerView.mpvObject) ? mainWindow.formatTime(mainWindow.playerView.mpvObject.duration) : "00:00"
-                    color: "white"
-                    font.pixelSize: 14
-                    font.bold: true
-                }
-                Button {
-                    id: repeatButton
-                    objectName: "repeatButton"
-                    property int repeatMode: root.appSettings ? root.appSettings.musicRepeatMode : 0
-                    Layout.preferredWidth: 40
-                    Layout.preferredHeight: 40
-                    background: Rectangle { color: "transparent" }
-                    
-                    contentItem: Item {
-                        anchors.fill: parent
-                        Image {
-                            id: repeatIconImg
-                            objectName: "repeatIconImg"
-                            anchors.centerIn: parent
-                            width: 26
-                            height: 26
-                            sourceSize.width: 26
-                            sourceSize.height: 26
-                            source: {
-                                if (repeatButton.repeatMode === 0) return "../assets/repeat.svg";
-                                if (repeatButton.repeatMode === 1) return "../assets/repeat_on.svg";
-                                return "../assets/repeat_one.svg";
-                            }
-                            fillMode: Image.PreserveAspectFit
-                        }
-                    }
-                    
-                    onClicked: {
-                        if (root.appSettings) {
-                            root.appSettings.musicRepeatMode = (root.appSettings.musicRepeatMode + 1) % 3;
-                        }
-                    }
-                }
-                Slider {
-                    id: volumeSlider
-                    objectName: "musicVolumeSlider"
-                    Layout.preferredWidth: 100
-                    from: 0
-                    to: 100
-                    value: (typeof mainWindow !== "undefined" && mainWindow.playerView && mainWindow.playerView.mpvObject) ? mainWindow.playerView.mpvObject.volume : 100
-                    onValueChanged: {
-                        if (typeof mainWindow !== "undefined" && mainWindow.playerView && mainWindow.playerView.mpvObject && mainWindow.playerView.mpvObject.volume !== value) {
-                            mainWindow.playerView.mpvObject.volume = value;
-                        }
-                    }
-                    
-                    background: Rectangle {
-                        x: volumeSlider.leftPadding
-                        y: volumeSlider.topPadding + volumeSlider.availableHeight / 2 - height / 2
-                        implicitWidth: 100
-                        implicitHeight: 4
-                        width: volumeSlider.availableWidth
-                        height: implicitHeight
-                        radius: 2
-                        color: Theme.bgSelected
-                        Rectangle {
-                            width: volumeSlider.visualPosition * parent.width
-                            height: parent.height
-                            color: typeof mainWindow !== "undefined" ? mainWindow.plexOrange : "orange"
-                            radius: 2
-                        }
-                    }
-                    handle: Rectangle {
-                        x: volumeSlider.leftPadding + volumeSlider.visualPosition * (volumeSlider.availableWidth - width)
-                        y: volumeSlider.topPadding + volumeSlider.availableHeight / 2 - height / 2
-                        implicitWidth: 12
-                        implicitHeight: 12
-                        radius: 6
-                        color: volumeSlider.pressed ? "white" : (typeof mainWindow !== "undefined" ? mainWindow.plexOrange : "orange")
+                rootApp: root.rootApp
+                appSettings: root.appSettings
+                mpvObject: (root.resolvedPlayerView && root.resolvedPlayerView.mpvObject) ? root.resolvedPlayerView.mpvObject : null
+                onPlayIdleRequested: {
+                    if (playlistModel.count > 0) {
+                        var idx = (playlistView.currentIndex >= 0 && playlistView.currentIndex < playlistModel.count) ? playlistView.currentIndex : 0;
+                        root.playTrackAtIndex(idx);
                     }
                 }
             }
@@ -702,138 +529,12 @@ Item {
                 onActivated: root.triggerShortcut("Down")
             }
             
-            RowLayout {
+            PlaylistColumnHeader {
                 Layout.fillWidth: true
                 Layout.margins: 10
                 Layout.topMargin: 0
                 Layout.bottomMargin: 0
-                
-                Item {
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: playlistContainer.width * playlistContainer.colTitleWidth
-                    height: 30
-                    Text { text: "TITLE"; color: "#666"; font.pixelSize: 12; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
-                    Rectangle {
-                        width: 12; height: parent.height; anchors.right: parent.right; anchors.rightMargin: -6; color: "transparent"
-                        Rectangle { width: 1; height: 16; anchors.centerIn: parent; color: Theme.borderSubtle }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.SplitHCursor
-                            property real startX: 0
-                            property real startLeft: 0
-                            property real startRight: 0
-                            onPressed: function(mouse) { 
-                                playlistContainer.userHasResizedColumns = true;
-                                startX = mapToItem(null, mouse.x, mouse.y).x; 
-                                startLeft = playlistContainer.colTitleWidth; 
-                                startRight = playlistContainer.colAlbumWidth; 
-                            }
-                            onPositionChanged: function(mouse) {
-                                if (pressed) {
-                                    var pt = mapToItem(null, mouse.x, mouse.y);
-                                    var delta = (pt.x - startX) / playlistContainer.width;
-                                    var newLeft = startLeft + delta;
-                                    var newRight = startRight - delta;
-                                    if (newLeft >= 0.1 && newRight >= 0.1) {
-                                        playlistContainer.colTitleWidth = newLeft;
-                                        playlistContainer.colAlbumWidth = newRight;
-                                    } else if (newLeft < 0.1) {
-                                        playlistContainer.colTitleWidth = 0.1;
-                                        playlistContainer.colAlbumWidth = startLeft + startRight - 0.1;
-                                    } else if (newRight < 0.1) {
-                                        playlistContainer.colAlbumWidth = 0.1;
-                                        playlistContainer.colTitleWidth = startLeft + startRight - 0.1;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                Item {
-                    Layout.preferredWidth: playlistContainer.width * playlistContainer.colAlbumWidth
-                    height: 30
-                    Text { text: "ALBUM"; color: "#666"; font.pixelSize: 12; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
-                    Rectangle {
-                        width: 12; height: parent.height; anchors.right: parent.right; anchors.rightMargin: -6; color: "transparent"
-                        Rectangle { width: 1; height: 16; anchors.centerIn: parent; color: Theme.borderSubtle }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.SplitHCursor
-                            property real startX: 0
-                            property real startLeft: 0
-                            property real startRight: 0
-                            onPressed: function(mouse) { 
-                                playlistContainer.userHasResizedColumns = true;
-                                startX = mapToItem(null, mouse.x, mouse.y).x; 
-                                startLeft = playlistContainer.colAlbumWidth; 
-                                startRight = playlistContainer.colArtistWidth; 
-                            }
-                            onPositionChanged: function(mouse) {
-                                if (pressed) {
-                                    var pt = mapToItem(null, mouse.x, mouse.y);
-                                    var delta = (pt.x - startX) / playlistContainer.width;
-                                    var newLeft = startLeft + delta;
-                                    var newRight = startRight - delta;
-                                    if (newLeft >= 0.1 && newRight >= 0.1) {
-                                        playlistContainer.colAlbumWidth = newLeft;
-                                        playlistContainer.colArtistWidth = newRight;
-                                    } else if (newLeft < 0.1) {
-                                        playlistContainer.colAlbumWidth = 0.1;
-                                        playlistContainer.colArtistWidth = startLeft + startRight - 0.1;
-                                    } else if (newRight < 0.1) {
-                                        playlistContainer.colArtistWidth = 0.1;
-                                        playlistContainer.colAlbumWidth = startLeft + startRight - 0.1;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                Item {
-                    Layout.preferredWidth: playlistContainer.width * playlistContainer.colArtistWidth
-                    height: 30
-                    Text { text: "ARTIST"; color: "#666"; font.pixelSize: 12; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
-                    Rectangle {
-                        width: 12; height: parent.height; anchors.right: parent.right; anchors.rightMargin: -6; color: "transparent"
-                        Rectangle { width: 1; height: 16; anchors.centerIn: parent; color: Theme.borderSubtle }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.SplitHCursor
-                            property real startX: 0
-                            property real startLeft: 0
-                            property real startRight: 0
-                            onPressed: function(mouse) { 
-                                playlistContainer.userHasResizedColumns = true;
-                                startX = mapToItem(null, mouse.x, mouse.y).x; 
-                                startLeft = playlistContainer.colArtistWidth; 
-                                startRight = playlistContainer.colTimeWidth; 
-                            }
-                            onPositionChanged: function(mouse) {
-                                if (pressed) {
-                                    var pt = mapToItem(null, mouse.x, mouse.y);
-                                    var delta = (pt.x - startX) / playlistContainer.width;
-                                    var newLeft = startLeft + delta;
-                                    var newRight = startRight - delta;
-                                    if (newLeft >= 0.1 && newRight >= 0.08) {
-                                        playlistContainer.colArtistWidth = newLeft;
-                                        playlistContainer.colTimeWidth = newRight;
-                                    } else if (newLeft < 0.1) {
-                                        playlistContainer.colArtistWidth = 0.1;
-                                        playlistContainer.colTimeWidth = startLeft + startRight - 0.1;
-                                    } else if (newRight < 0.08) {
-                                        playlistContainer.colTimeWidth = 0.08;
-                                        playlistContainer.colArtistWidth = startLeft + startRight - 0.08;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                Item {
-                    Layout.preferredWidth: playlistContainer.width * playlistContainer.colTimeWidth
-                    height: 30
-                    Text { text: "TIME"; color: "#666"; font.pixelSize: 12; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
-                }
+                container: playlistContainer
             }
             
             Rectangle {
@@ -881,7 +582,7 @@ Item {
                     property bool isContextMenuOpen: false
                     
                     property bool isPlayingTrack: {
-                        var pw = (typeof mainWindow !== "undefined" && mainWindow.playerView) ? mainWindow.playerView : ((typeof app !== "undefined" && app.playerView) ? app.playerView : null);
+                        var pw = root.resolvedPlayerView ? root.resolvedPlayerView : ((typeof app !== "undefined" && app.playerView) ? app.playerView : null);
                         if (!pw && root.appCtrl && root.appCtrl.parent) pw = root.appCtrl.parent.playerView;
                         return pw ? (pw.currentMediaUrl === model.mediaUrl && index === root.currentlyPlayingIndex) : false;
                     }
@@ -896,7 +597,7 @@ Item {
                             width: parent.width - 20
                             height: 2
                             anchors.centerIn: parent
-                            color: typeof mainWindow !== "undefined" ? mainWindow.plexOrange : Theme.accent
+                            color: root.rootApp ? root.rootApp.plexOrange : Theme.accent
                         }
                     }
                     
@@ -921,7 +622,7 @@ Item {
                         
                         Text {
                             text: (isPlayingTrack ? "🔊 " : "🎵 ") + model.title
-                            color: isPlayingTrack ? (typeof mainWindow !== "undefined" ? mainWindow.plexOrange : Theme.accent) : "white"
+                            color: isPlayingTrack ? (root.rootApp ? root.rootApp.plexOrange : Theme.accent) : "white"
                             font.bold: isPlayingTrack
                             Layout.fillWidth: true
                             Layout.preferredWidth: playlistContainer.width * playlistContainer.colTitleWidth
@@ -946,7 +647,7 @@ Item {
                         }
                         
                         Text {
-                            text: (typeof mainWindow !== "undefined" && model.duration) ? mainWindow.formatTime(model.duration / 1000) : "00:00"
+                            text: (root.rootApp && model.duration) ? root.rootApp.formatTime(model.duration / 1000) : "00:00"
                             color: Theme.textSecondary
                             Layout.preferredWidth: playlistContainer.width * playlistContainer.colTimeWidth
                             font.pixelSize: 14
@@ -1061,8 +762,8 @@ Item {
                             objectName: "queueCopyTitleMenuItem"
                             text: "Copy Title"
                             onTriggered: {
-                                if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.copyToClipboard) {
-                                    mainWindow.copyToClipboard(playlistItemContextMenu.trackTitle);
+                                if (root.rootApp && root.rootApp.copyToClipboard) {
+                                    root.rootApp.copyToClipboard(playlistItemContextMenu.trackTitle);
                                 }
                             }
                         }
@@ -1124,41 +825,7 @@ Item {
     }
 
     function parseTrackMetadata(item, fallbackAlbum, fallbackArtist) {
-        var title = (item && item.title !== undefined && item.title !== null) ? String(item.title).trim() : "";
-        var album = (item && item.parentTitle !== undefined && item.parentTitle !== null) ? String(item.parentTitle).trim() : "";
-        var artist = (item && item.grandparentTitle !== undefined && item.grandparentTitle !== null) ? String(item.grandparentTitle).trim() : "";
-        if (!artist && item && item.originalTitle !== undefined && item.originalTitle !== null) artist = String(item.originalTitle).trim();
-
-        if (!album && fallbackAlbum !== undefined && fallbackAlbum !== null) album = String(fallbackAlbum).trim();
-        if (!artist && fallbackArtist !== undefined && fallbackArtist !== null) artist = String(fallbackArtist).trim();
-
-        if (!title || !album || !artist) {
-            var filePath = "";
-            if (item && item.Media && item.Media.length > 0 && item.Media[0].Part && item.Media[0].Part.length > 0) {
-                filePath = String(item.Media[0].Part[0].file || "").trim();
-            }
-            if (filePath !== "") {
-                var parts = filePath.split(/[\\/]/).filter(function(p) { return p !== ""; });
-                if (!title && parts.length > 0) {
-                    var fileName = parts[parts.length - 1];
-                    var lastDot = fileName.lastIndexOf(".");
-                    title = (lastDot > 0) ? fileName.slice(0, lastDot) : fileName;
-                }
-                if (parts.length >= 3) {
-                    if (!album) {
-                        album = parts[parts.length - 2].replace(/^\d{4}\s*-\s*/, "").replace(/^\d{4}\s+/, "").replace(/!$/, "").trim();
-                    }
-                    if (!artist) {
-                        var aStr = parts[parts.length - 3].trim();
-                        if (aStr === aStr.toUpperCase() && aStr.length > 1) {
-                            aStr = aStr.charAt(0) + aStr.slice(1).toLowerCase();
-                        }
-                        artist = aStr;
-                    }
-                }
-            }
-        }
-        return { "title": title, "album": album, "artist": artist };
+        return PlaylistQueueHelper.parseTrackMetadata(item, fallbackAlbum, fallbackArtist);
     }
 
     function addPlexPlaylist(playlistId, insertIndex) {

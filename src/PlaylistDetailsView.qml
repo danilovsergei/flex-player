@@ -180,6 +180,7 @@ Item {
         PlaylistQueueView {
             id: playlistQueue
             objectName: "playlistQueueView"
+            rootApp: root.rootApp
             Layout.fillWidth: true
             Layout.fillHeight: true
             isAlbumMode: true

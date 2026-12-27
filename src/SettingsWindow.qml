@@ -7,10 +7,8 @@ import "PlexUrlHelper.js" as PlexUrlHelper
 
 Rectangle {
     id: settingsWindow
-    readonly property var _hostRootApp: (typeof rootApp !== "undefined" && rootApp)
-        ? rootApp
-        : ((typeof mainWindow !== "undefined" && mainWindow) ? mainWindow : null)
-    property bool isTestEnvironment: !!(_hostRootApp && _hostRootApp.isTestMode)
+    property var rootApp: null
+    property bool isTestEnvironment: !!(settingsWindow.rootApp && settingsWindow.rootApp.isTestMode)
     objectName: "settingsWindow"
     anchors.fill: parent
     color: Theme.bgSurface
@@ -21,6 +19,8 @@ Rectangle {
     property string connectionError: ""
     property bool authTokenExpired: false
     property string authErrorMessage: ""
+    property alias tokenField: loginTab.tokenField
+    property alias discoverStatusText: loginTab.discoverStatusText
     property bool _connectionErrorRaw: false
     property bool _fetchIsUnsavedPreview: false
     property bool _refreshPendingStartup: false
@@ -304,8 +304,8 @@ Rectangle {
             }
             var enabledServers = updatedList.filter(function(s) { return s.enabled });
             var shouldRunStartup = wasExpired || serverTokensChanged || libsChanged || forceStartup
-            if (!settingsWindow.isTestEnvironment && shouldRunStartup && typeof mainWindow !== "undefined" && mainWindow && typeof mainWindow.startupLogic === "function") {
-                mainWindow.startupLogic()
+            if (!settingsWindow.isTestEnvironment && shouldRunStartup && settingsWindow.rootApp && typeof settingsWindow.rootApp.startupLogic === "function") {
+                settingsWindow.rootApp.startupLogic()
                 if (settingsWindow.visible && enabledServers.length > 0 && typeof connectionManager !== "undefined" && connectionManager) {
                     var activeNode = connectionManager.getServer(enabledServers[0].name)
                     if (activeNode) {
@@ -430,193 +430,51 @@ Rectangle {
                 currentIndex: settingsSidebarColumn.settingsTab
 
                 // TAB 0: Login
-                ColumnLayout {
-                    spacing: 25
-                    
-                    Text {
-                        text: "Login Configuration"
-                        color: "white"
-                        font.pixelSize: 32
-                        font.bold: true
-                        Layout.bottomMargin: 10
+                SettingsLoginTab {
+                    id: loginTab
+                    appSettings: settingsWindow._hostAppSettings
+                    connectionManager: settingsWindow._hostConnectionManager
+                    plexAuth: plexAuth
+                    localServersList: settingsWindow.localServersList
+                    authTokenExpired: settingsWindow.authTokenExpired
+                    connectionState: settingsWindow.connectionState
+                    connectionError: settingsWindow.connectionError
+                    connectionErrorRaw: settingsWindow._connectionErrorRaw
+                    onTokenEdited: settingsWindow.connectionState = 0
+                    onRefreshServersRequested: function(token, isUnsavedPreview) {
+                        settingsWindow.requestServers(token, isUnsavedPreview, false)
                     }
-
-                    ColumnLayout {
-                        spacing: 8
-                        Text { text: "Plex API Token"; color: "#9A9A9A"; font.pixelSize: 14 }
-                        RowLayout {
-                            spacing: 15
-                            TextField {
-                                id: tokenField
-                                objectName: "tokenField"
-                                Layout.preferredWidth: 450
-                                placeholderText: "Paste your Plex token here"
-                                placeholderTextColor: "#9A9A9A"
-                                text: appSettings.token
-                                color: "white"
-                                font.pixelSize: 16
-                                background: Rectangle {
-                                    color: "#2e2e2e"
-                                    radius: 8
-                                    border.width: 1
-                                    border.color: tokenField.activeFocus ? Theme.accent : (settingsWindow.authTokenExpired ? Theme.danger : "#666666")
-                                }
-                                leftPadding: 15
-                                rightPadding: 15
-                                topPadding: 10
-                                bottomPadding: 10
-                                onTextEdited: settingsWindow.connectionState = 0
-                            }
-                            FlexButton {
-                                objectName: "getFromPlexButton"
-                                variant: "primary"
-                                text: "Login with Plex"
-                                minWidth: 160
-                                implicitHeight: 44
-                                onClicked: plexAuth.requestPin()
-                            }
-                        }
+                    onServerListUpdated: function(updatedList) {
+                        settingsWindow.localServersList = updatedList
                     }
-
-                    ColumnLayout {
-                        spacing: 15
-                        Layout.topMargin: 10
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Text { text: "Servers"; color: "white"; font.pixelSize: 22; font.bold: true; Layout.fillWidth: true }
-                            Button {
-                                text: "🔄 Refresh"
-                                visible: tokenField.text !== ""
-                                hoverEnabled: true
-                                HoverHandler { cursorShape: Qt.PointingHandCursor }
-                                onClicked: settingsWindow.requestServers(tokenField.text, tokenField.text !== appSettings.token, false)
-                                background: Rectangle { color: "transparent" }
-                                contentItem: Text {
-                                    text: parent.text
-                                    color: parent.hovered ? Theme.accentHover : Theme.accent
-                                    font.pixelSize: 14
-                                    font.bold: true
-                                }
-                            }
-                        }
-                        
-                        ListView {
-                            id: serverCheckList
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: Math.min(localServersList.length * 50 + 10, 300)
-                            model: localServersList
-                            clip: true
-                            delegate: RowLayout {
-                                width: serverCheckList.width
-                                height: 45
-                                spacing: 15
-                                FlexCheckBox {
-                                    checked: modelData.enabled
-                                    onClicked: {
-                                        var list = JSON.parse(appSettings.serverList || "[]")
-                                        for (var i = 0; i < list.length; i++) {
-                                            if (list[i].name === modelData.name) {
-                                                list[i].enabled = checked
-                                            }
-                                        }
-                                        appSettings.serverList = JSON.stringify(list)
-                                        localServersList = list
-                                    }
-                                }
-                                property var serverNode: typeof connectionManager !== "undefined" ? connectionManager.getServer(modelData.name) : null
-                                property bool isOffline: serverNode ? !serverNode.isOnline : false
-                                Text { text: "🖥️ " + modelData.name + (isOffline ? " ❌" : ""); color: isOffline ? Theme.textMuted : "white"; font.pixelSize: 18; Layout.fillWidth: true }
-                                FlexButton {
-                                    variant: "secondary"
-                                    text: "Test"
-                                    minWidth: 80
-                                    implicitHeight: 32
-                                    font.pixelSize: 13
-                                    buttonRadius: 6
-                                    onClicked: testAndSetBestConnection(modelData)
-                                }
-                            }
-                        }
-
-
+                    onTestServerRequested: function(serverData) {
+                        settingsWindow.testAndSetBestConnection(serverData)
                     }
-
-                    Text {
-                        id: discoverStatusText
-                        objectName: "discoverStatusText"
-                        text: ""
-                        color: Theme.accent
-                        font.pixelSize: 14
-                        visible: text !== ""
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 10
-                        visible: settingsWindow.connectionState !== 0
-                        Rectangle {
-                            width: 12
-                            height: 12
-                            radius: 6
-                            color: settingsWindow.connectionState === 1 ? Theme.accent : (settingsWindow.connectionState === 2 ? Theme.success : Theme.danger)
+                    onCloseRequested: closeSettings()
+                    onSaveRequested: function(token) {
+                        var tokenChanged = (token !== appSettings.token)
+                        if (tokenChanged) {
+                            settingsWindow.authTokenExpired = false
+                            settingsWindow.authErrorMessage = ""
+                            settingsWindow._connectionErrorRaw = false
+                            settingsWindow.connectionState = 0
+                            settingsWindow.connectionError = ""
                         }
-                        Text {
-                            Layout.fillWidth: true
-                            wrapMode: Text.WordWrap
-                            text: settingsWindow.connectionState === 1
-                                ? "Connecting..."
-                                : (settingsWindow.connectionState === 2
-                                    ? "Connection Successful!"
-                                    : (settingsWindow._connectionErrorRaw
-                                        ? settingsWindow.connectionError
-                                        : "Connection Failed: " + settingsWindow.connectionError))
-                            color: "white"
-                            font.pixelSize: 14
-                        }
-                    }
-
-                    TextField { id: serverUrlField; objectName: "serverUrlField"; visible: false; text: appSettings.serverUrl }
-
-                    RowLayout {
-                        Layout.topMargin: 20
-                        spacing: 15
-                        FlexButton {
-                            variant: "secondary"
-                            text: "Cancel"
-                            minWidth: 120
-                            onClicked: closeSettings()
-                        }
-                        FlexButton {
-                            id: saveSettingsButton
-                            objectName: "saveSettingsButton"
-                            variant: "primary"
-                            text: "Save & Apply"
-                            minWidth: 160
-                            onClicked: {
-                                var tokenChanged = (tokenField.text !== appSettings.token)
+                        appSettings.token = token
+                        closeSettings()
+                        if (!isTestEnvironment) {
+                            if (tokenChanged && token !== "") {
+                                settingsWindow.requestServers(token, false, true)
+                            } else {
                                 if (tokenChanged) {
-                                    settingsWindow.authTokenExpired = false
-                                    settingsWindow.authErrorMessage = ""
-                                    settingsWindow._connectionErrorRaw = false
-                                    settingsWindow.connectionState = 0
-                                    settingsWindow.connectionError = ""
+                                    settingsWindow.requestServers("", false, false)
                                 }
-                                appSettings.token = tokenField.text
-                                closeSettings()
-                                if (!isTestEnvironment) {
-                                    if (tokenChanged && tokenField.text !== "") {
-                                        settingsWindow.requestServers(tokenField.text, false, true)
-                                    } else {
-                                        if (tokenChanged) {
-                                            settingsWindow.requestServers("", false, false)
-                                        }
-                                        mainWindow.startupLogic()
-                                    }
+                                if (settingsWindow.rootApp && typeof settingsWindow.rootApp.startupLogic === "function") {
+                                    settingsWindow.rootApp.startupLogic()
                                 }
                             }
                         }
                     }
-                    Item { Layout.fillHeight: true }
                 }
 
                 // TAB 1: Libraries
@@ -626,11 +484,13 @@ Rectangle {
                     connectionManager: settingsWindow._hostConnectionManager
                     allLibrariesModel: settingsWindow.allLibrariesModel
                     localServersList: settingsWindow.localServersList
-                    rootApp: settingsWindow._hostRootApp
+                    rootApp: settingsWindow.rootApp
                     onCloseRequested: closeSettings()
                     onApplyLibrariesRequested: {
                         closeSettings()
-                        if (!isTestEnvironment) mainWindow.startupLogic()
+                        if (!isTestEnvironment && settingsWindow.rootApp && typeof settingsWindow.rootApp.startupLogic === "function") {
+                            settingsWindow.rootApp.startupLogic()
+                        }
                     }
                 }
 
@@ -645,269 +505,19 @@ Rectangle {
                 }
 
                 // TAB 3: Playback
-                ColumnLayout {
-                    spacing: 20
-                    Text { text: "Playback Configuration"; color: "white"; font.pixelSize: 32; font.bold: true; Layout.bottomMargin: 10 }
-                    
-                    FlexCheckBox {
-                        id: hdrEnableCheckbox
-                        objectName: "hdrEnableCheckbox"
-                        text: "Automatically Toggle system HDR on HDR movie playback"
-                        checked: appSettings ? appSettings.autoToggleHdr : false
-                        enabled: collectionsModel && (!collectionsModel.isFlatpak || collectionsModel.hasFlatpakSpawnPermission)
-                        onCheckedChanged: { appSettings.autoToggleHdr = checked }
-                    }
-                    ColumnLayout {
-                        visible: collectionsModel.isFlatpak && !collectionsModel.hasFlatpakSpawnPermission
-                        spacing: 5
-                        Layout.fillWidth: true
-                        Text { 
-                            text: "Flatpak permission required to enable automatic HDR. Run this command and **restart the application**:"
-                            color: "#FF5252"
-                            font.pixelSize: 13
-                            font.bold: true 
-                        }
-                        TextField {
-                            text: "flatpak override --user --talk-name=org.freedesktop.Flatpak io.github.danilovsergei.flex-player"
-                            readOnly: true
-                            selectByMouse: true
-                            Layout.fillWidth: true
-                            font.family: "Monospace"
-                            font.pixelSize: 12
-                            background: Rectangle { 
-                                color: "#000000"
-                                radius: 4
-                                border.color: "#FF5252"
-                                border.width: 1 
-                            }
-                            color: "#00FF00"
-                            topPadding: 8
-                            bottomPadding: 8
-                            leftPadding: 10
+                SettingsPlaybackTab {
+                    appSettings: settingsWindow._hostAppSettings
+                    collectionsModel: settingsWindow.collectionsModel
+                    onRunHdrCommandRequested: function(command) {
+                        if (settingsWindow.rootApp && typeof settingsWindow.rootApp.runHdrCommand === "function") {
+                            settingsWindow.rootApp.runHdrCommand(command)
                         }
                     }
-                    FlexCheckBox {
-                        id: singleClickPlaylistCheckbox
-                        objectName: "singleClickPlaylistCheckbox"
-                        text: "Single Click to add tracks to playlist"
-                        checked: appSettings ? appSettings.singleClickToPlaylist : false
-                        onCheckedChanged: { appSettings.singleClickToPlaylist = checked }
-                    }
-                    Text { text: "HDR Enable Command"; color: "#9A9A9A"; font.pixelSize: 14; Layout.topMargin: 10 }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Layout.maximumWidth: 780
-                        spacing: 10
-                        TextField {
-                            id: hdrEnableCommand
-                            objectName: "hdrEnableCommand"
-                            text: appSettings.hdrEnableCommand || "kscreen-doctor output.DP-1.hdr.enable"
-                            color: "white"
-                            font.pixelSize: 16
-                            Layout.fillWidth: true
-                            leftPadding: 12
-                            rightPadding: 12
-                            topPadding: 8
-                            bottomPadding: 8
-                            background: Rectangle {
-                                color: "#2e2e2e"
-                                radius: 6
-                                border.width: 1
-                                border.color: hdrEnableCommand.activeFocus ? Theme.accent : "#666666"
-                            }
-                            onTextChanged: { appSettings.hdrEnableCommand = text }
-                        }
-                        FlexButton {
-                            objectName: "testHdrEnableButton"
-                            variant: "secondary"
-                            text: "Test"
-                            minWidth: 80
-                            implicitHeight: 36
-                            font.pixelSize: 14
-                            buttonRadius: 6
-                            onClicked: mainWindow.runHdrCommand(hdrEnableCommand.text)
-                        }
-                    }
-                    Text { text: "HDR Disable Command"; color: "#9A9A9A"; font.pixelSize: 14; Layout.topMargin: 10 }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Layout.maximumWidth: 780
-                        spacing: 10
-                        TextField {
-                            id: hdrDisableCommand
-                            objectName: "hdrDisableCommand"
-                            text: appSettings.hdrDisableCommand || "kscreen-doctor output.DP-1.hdr.disable"
-                            color: "white"
-                            font.pixelSize: 16
-                            Layout.fillWidth: true
-                            leftPadding: 12
-                            rightPadding: 12
-                            topPadding: 8
-                            bottomPadding: 8
-                            background: Rectangle {
-                                color: "#2e2e2e"
-                                radius: 6
-                                border.width: 1
-                                border.color: hdrDisableCommand.activeFocus ? Theme.accent : "#666666"
-                            }
-                            onTextChanged: { appSettings.hdrDisableCommand = text }
-                        }
-                        FlexButton {
-                            objectName: "testHdrDisableButton"
-                            variant: "secondary"
-                            text: "Test"
-                            minWidth: 80
-                            implicitHeight: 36
-                            font.pixelSize: 14
-                            buttonRadius: 6
-                            onClicked: mainWindow.runHdrCommand(hdrDisableCommand.text)
-                        }
-                    }
-                    Item { Layout.fillHeight: true }
                 }
+
                 // TAB 4: Appearance
-                ColumnLayout {
-                    spacing: 20
-                    Text { text: "Appearance"; color: "white"; font.pixelSize: 32; font.bold: true; Layout.bottomMargin: 10 }
-                    
-                    Text { text: "Music Library:"; color: Theme.accent; font.pixelSize: 20; font.bold: true }
-                    
-                    FlexCheckBox {
-                        id: minimizeSidebarCheckbox
-                        objectName: "minimizeSidebarCheckbox"
-                        text: "Minimize sidebar when switching to \"Music\" library"
-                        checked: appSettings ? appSettings.minimizeSidebarOnMusic : false
-                        onCheckedChanged: { appSettings.minimizeSidebarOnMusic = checked }
-                    }
-
-                    Text { text: "Album Details:"; color: Theme.accent; font.pixelSize: 20; font.bold: true; Layout.topMargin: 20 }
-                    
-                    RowLayout {
-                        spacing: 15
-                        Text {
-                            text: "Keep album playlist always in:"
-                            color: "white"
-                            font.pixelSize: 16
-                        }
-                        FlexComboBox {
-                            id: albumLayoutModeDropdown
-                            objectName: "albumLayoutModeDropdown"
-                            Layout.fillWidth: false
-                            Layout.preferredWidth: 200
-                            Layout.preferredHeight: 40
-                            model: {
-                                var v = [];
-                                v.push("Auto (Responsive)");
-                                v.push("Vertical");
-                                v.push("Horizontal");
-                                return v;
-                            }
-                            currentIndex: appSettings ? appSettings.albumLayoutMode : 0
-                            onActivated: function(index) {
-                                if (appSettings) {
-                                    appSettings.albumLayoutMode = index;
-                                }
-                            }
-                            font.pixelSize: 16
-                            implicitWidth: 200
-                        }
-                    }
-
-                    Text { text: "Scrolling:"; color: Theme.accent; font.pixelSize: 20; font.bold: true; Layout.topMargin: 20 }
-
-                    RowLayout {
-                        spacing: 15
-                        Text {
-                            text: "Scroll speed:"
-                            color: "white"
-                            font.pixelSize: 16
-                        }
-                        Slider {
-                            id: posterScrollSpeedSlider
-                            objectName: "posterScrollSpeedSlider"
-                            from: appSettings ? appSettings.minPosterScrollSpeed : 300
-                            to: appSettings ? appSettings.maxPosterScrollSpeed : 4000
-                            stepSize: 100
-                            snapMode: Slider.SnapAlways
-                            function clampSpeed(raw) {
-                                var def = appSettings ? appSettings.defaultPosterScrollSpeed : 1200
-                                var v = (raw && raw > 0) ? Math.round(raw) : def
-                                return Math.max(from, Math.min(to, v))
-                            }
-                            value: clampSpeed(appSettings ? appSettings.posterScrollSpeed : 1200)
-                            Layout.preferredWidth: 260
-                            implicitHeight: 36
-                            hoverEnabled: true
-                            Accessible.name: "Scroll speed"
-                            Accessible.description: "Controls mouse wheel and keyboard hold scroll speed, " + posterScrollSpeedSlider.from + " to " + posterScrollSpeedSlider.to + " pixels per second"
-                            HoverHandler {
-                                cursorShape: posterScrollSpeedSlider.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            }
-                            Connections {
-                                target: appSettings
-                                function onPosterScrollSpeedChanged() {
-                                    var clamped = posterScrollSpeedSlider.clampSpeed(appSettings.posterScrollSpeed)
-                                    if (Math.round(posterScrollSpeedSlider.value) !== clamped) {
-                                        posterScrollSpeedSlider.value = clamped
-                                    }
-                                }
-                            }
-                            onMoved: {
-                                if (appSettings) {
-                                    appSettings.posterScrollSpeed = Math.round(value)
-                                }
-                            }
-                            background: Rectangle {
-                                x: posterScrollSpeedSlider.leftPadding
-                                y: posterScrollSpeedSlider.topPadding + posterScrollSpeedSlider.availableHeight / 2 - height / 2
-                                implicitWidth: 260
-                                implicitHeight: 6
-                                width: posterScrollSpeedSlider.availableWidth
-                                height: implicitHeight
-                                radius: 3
-                                color: "#2e2e2e"
-                                border.width: 1
-                                border.color: posterScrollSpeedSlider.enabled ? "#6B6B6B" : "#4A4A4A"
-                                Rectangle {
-                                    width: posterScrollSpeedSlider.visualPosition * parent.width
-                                    height: parent.height
-                                    radius: 3
-                                    color: posterScrollSpeedSlider.enabled ? Theme.accent : "#7A6230"
-                                }
-                            }
-                            handle: Rectangle {
-                                x: posterScrollSpeedSlider.leftPadding + posterScrollSpeedSlider.visualPosition * (posterScrollSpeedSlider.availableWidth - width)
-                                y: posterScrollSpeedSlider.topPadding + posterScrollSpeedSlider.availableHeight / 2 - height / 2
-                                implicitWidth: 18
-                                implicitHeight: 18
-                                radius: 9
-                                color: !posterScrollSpeedSlider.enabled ? "#7A6230" : (posterScrollSpeedSlider.pressed ? "white" : Theme.accent)
-                                border.width: posterScrollSpeedSlider.visualFocus ? 2 : (posterScrollSpeedSlider.hovered ? 1.5 : 0)
-                                border.color: posterScrollSpeedSlider.visualFocus ? "white" : "#F5D07A"
-                            }
-                        }
-                        Text {
-                            id: posterScrollSpeedValueText
-                            objectName: "posterScrollSpeedValueText"
-                            text: Math.round(posterScrollSpeedSlider.value) + " px/s"
-                            color: Theme.accent
-                            font.pixelSize: 16
-                            font.bold: true
-                            Layout.preferredWidth: 95
-                        }
-                    }
-
-                    Text {
-                        objectName: "posterScrollSpeedHintText"
-                        text: "Controls mouse wheel speed (" + Math.round(posterScrollSpeedSlider.value * (appSettings ? appSettings.wheelNotchSeconds : 0.2)) + " px/notch) and touchpad scroll scaling across library, details, and music views, plus Up/Down key hold speed on poster views (default: " + (appSettings ? appSettings.defaultPosterScrollSpeed : 1200) + " px/s)."
-                        color: "#9A9A9A"
-                        font.pixelSize: 13
-                        wrapMode: Text.Wrap
-                        Layout.fillWidth: true
-                        Layout.maximumWidth: 780
-                    }
-
-                    Item { Layout.fillHeight: true }
+                SettingsAppearanceTab {
+                    appSettings: settingsWindow._hostAppSettings
                 }
             }
         }

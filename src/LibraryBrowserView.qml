@@ -5,6 +5,7 @@ import flex.plex 1.0
 import "PlexUrlHelper.js" as PlexUrlHelper
 import "Theme.js" as Theme
 import "AppTabs.js" as AppTabs
+import "LibraryFilterHelper.js" as LibraryFilterHelper
 
 ColumnLayout {
     id: root
@@ -18,8 +19,9 @@ ColumnLayout {
 
 
     
-    property var appCtrl: typeof mainWindow !== "undefined" ? mainWindow.controller : (typeof rootApp !== "undefined" ? appCtrl : null)
-    property var appSet: typeof mainWindow !== "undefined" ? mainWindow.appSettings : (typeof rootApp !== "undefined" ? appSet : null)
+    property var rootApp: null
+    property var appCtrl: root.rootApp ? root.rootApp.controller : null
+    property var appSet: root.rootApp ? root.rootApp.appSettings : null
     property Component movieDelegate: null
     property bool unwatchedFilterActive: false
     property bool advancedMatchAny: false
@@ -94,9 +96,9 @@ ColumnLayout {
     }
 
     Connections {
-        target: mainWindow
+        target: root.rootApp
         function onGlobalRefreshTriggered() {
-            if (mainWindow.currentTab === AppTabs.Library) {
+            if (root.rootApp && root.rootApp.currentTab === AppTabs.Library) {
                 applyFilters();
             }
         }
@@ -704,56 +706,11 @@ ColumnLayout {
         editionTitleFilterValue = ""; editionTitleFilterAdded = false;
         labelFilterValue = ""; labelFilterAdded = false;
         
-        advancedMatchAny = false;
-        
-        var queryStr = "";
-        var qMark = contentUri.indexOf("?");
-        if (qMark !== -1) {
-            queryStr = contentUri.substring(qMark + 1);
+        var parsed = LibraryFilterHelper.parseSmartCollectionUri(contentUri);
+        advancedMatchAny = parsed.matchAny;
+        for (var i = 0; i < parsed.filters.length; i++) {
+            advancedFiltersModel.append(parsed.filters[i]);
         }
-        
-        if (queryStr !== "") {
-            var params = queryStr.split("&");
-            for (var i = 0; i < params.length; i++) {
-                var param = params[i];
-                var match = param.match(/^([^=!<>&]+)([=!<>&]+)(.*)$/);
-                if (match) {
-                    var k = decodeURIComponent(match[1]);
-                    var op = match[2];
-                    var v = decodeURIComponent(match[3]);
-                    
-                    if (k === "or" && v === "1") advancedMatchAny = true;
-                    else if (k === "unwatched") advancedFiltersModel.append({"fieldKey": "unwatched", "operatorModifier": op + v, "label": "Unwatched", "filterValue": ""});
-                    else if (k === "hdr") advancedFiltersModel.append({"fieldKey": "hdr", "operatorModifier": op + v, "label": "HDR", "filterValue": ""});
-                    else if (k === "dovi") advancedFiltersModel.append({"fieldKey": "dovi", "operatorModifier": op + v, "label": "DOVI", "filterValue": ""});
-                    else if (k === "atmos") advancedFiltersModel.append({"fieldKey": "atmos", "operatorModifier": op + v, "label": "Atmos", "filterValue": ""});
-                    else if (k === "inProgress") advancedFiltersModel.append({"fieldKey": "inProgress", "operatorModifier": op + v, "label": "In Progress", "filterValue": ""});
-                    else if (k === "unmatched") advancedFiltersModel.append({"fieldKey": "unmatched", "operatorModifier": op + v, "label": "Unmatched", "filterValue": ""});
-                    else if (k === "duplicate") advancedFiltersModel.append({"fieldKey": "duplicate", "operatorModifier": op + v, "label": "Duplicates", "filterValue": ""});
-                    else if (k === "genre") advancedFiltersModel.append({"fieldKey": "genre", "operatorModifier": op, "label": "Genre", "filterValue": v}); 
-                    else if (k === "year") advancedFiltersModel.append({"fieldKey": "year", "operatorModifier": op, "label": "Year", "filterValue": v}); 
-                    else if (k === "decade") advancedFiltersModel.append({"fieldKey": "decade", "operatorModifier": op, "label": "Decade", "filterValue": v}); 
-                    else if (k === "contentRating") advancedFiltersModel.append({"fieldKey": "contentRating", "operatorModifier": op, "label": "Content Rating", "filterValue": v}); 
-                    else if (k === "collection") advancedFiltersModel.append({"fieldKey": "collection", "operatorModifier": op, "label": "Collection", "filterValue": v}); 
-                    else if (k === "director") advancedFiltersModel.append({"fieldKey": "director", "operatorModifier": op, "label": "Director", "filterValue": v}); 
-                    else if (k === "actor") advancedFiltersModel.append({"fieldKey": "actor", "operatorModifier": op, "label": "Actor", "filterValue": v}); 
-                    else if (k === "writer") advancedFiltersModel.append({"fieldKey": "writer", "operatorModifier": op, "label": "Writer", "filterValue": v}); 
-                    else if (k === "producer") advancedFiltersModel.append({"fieldKey": "producer", "operatorModifier": op, "label": "Producer", "filterValue": v}); 
-                    else if (k === "country") advancedFiltersModel.append({"fieldKey": "country", "operatorModifier": op, "label": "Country", "filterValue": v}); 
-                    else if (k === "studio") advancedFiltersModel.append({"fieldKey": "studio", "operatorModifier": op, "label": "Studio", "filterValue": v}); 
-                    else if (k === "resolution") advancedFiltersModel.append({"fieldKey": "resolution", "operatorModifier": op, "label": "Resolution", "filterValue": v}); 
-                    else if (k === "videoCodec") advancedFiltersModel.append({"fieldKey": "videoCodec", "operatorModifier": op, "label": "Video Codec", "filterValue": v}); 
-                    else if (k === "audioCodec") advancedFiltersModel.append({"fieldKey": "audioCodec", "operatorModifier": op, "label": "Audio Codec", "filterValue": v}); 
-                    else if (k === "subtitleCodec") advancedFiltersModel.append({"fieldKey": "subtitleCodec", "operatorModifier": op, "label": "Subtitle Codec", "filterValue": v}); 
-                    else if (k === "audioLayout") advancedFiltersModel.append({"fieldKey": "audioLayout", "operatorModifier": op, "label": "Audio Layout", "filterValue": v}); 
-                    else if (k === "audioLanguage") advancedFiltersModel.append({"fieldKey": "audioLanguage", "operatorModifier": op, "label": "Audio Language", "filterValue": v}); 
-                    else if (k === "subtitleLanguage") advancedFiltersModel.append({"fieldKey": "subtitleLanguage", "operatorModifier": op, "label": "Subtitle Language", "filterValue": v}); 
-                    else if (k === "editionTitle") advancedFiltersModel.append({"fieldKey": "editionTitle", "operatorModifier": op, "label": "Edition Title", "filterValue": v}); 
-                    else if (k === "label") advancedFiltersModel.append({"fieldKey": "label", "operatorModifier": op, "label": "Label", "filterValue": v}); 
-                }
-            }
-        }
-        
 
         applyFilters();
     }
@@ -776,21 +733,8 @@ ColumnLayout {
         if (root.unmatchedFilterActive) params.push("unmatched=1")
         if (root.duplicatesFilterActive) params.push("duplicate=1")
         
-        var _safeDecode = function(rawVal) {
-            var decoded = rawVal;
-            try {
-                var prev = "";
-                while (decoded !== prev) {
-                    prev = decoded;
-                    decoded = decodeURIComponent(decoded);
-                }
-            } catch(e) {
-                console.warn("LibraryBrowserView decode error:", rawVal, e);
-            }
-            return decoded;
-        }
         var _safeEncode = function(key, rawVal) {
-            return key + "=" + encodeURIComponent(_safeDecode(rawVal));
+            return key + "=" + encodeURIComponent(LibraryFilterHelper.safeDecode(rawVal));
         }
         
         if (root.genreFilterValue !== "") params.push(_safeEncode("genre", root.genreFilterValue))
@@ -817,7 +761,7 @@ ColumnLayout {
         for (var i = 0; i < advancedFilterRepeater.count; i++) {
             var chip = advancedFilterRepeater.itemAt(i)
             if (chip && (chip.currentVal !== "" || chip.isBoolean)) {
-                var cv = _safeDecode(chip.currentVal);
+                var cv = LibraryFilterHelper.safeDecode(chip.currentVal);
                 var valPart = chip.isBoolean ? "" : encodeURIComponent(cv)
                 var p = encodeURIComponent(chip.currentField) + chip.currentOp + valPart
                 params.push(p)
@@ -841,96 +785,13 @@ ColumnLayout {
         getFilteredIdsFn: root.getFilteredIds
     }
 
-    Popup {
+    SaveSmartCollectionDialog {
         id: saveSmartCollectionDialog
-        objectName: "saveSmartCollectionDialog"
         anchors.centerIn: parent
-        width: 400
-        height: 200
-        modal: true
-        focus: true
-        padding: 0
-        background: Rectangle {
-            color: Theme.bgBase
-            border.color: Theme.border
-            radius: 8
-        }
-        
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: 20
-            spacing: 15
-            
-            Text {
-                text: "Save as Smart Collection"
-                color: "white"
-                font.pixelSize: 18
-                font.bold: true
-            }
-            
-            Rectangle {
-                Layout.fillWidth: true
-                height: 40
-                color: Theme.bgElevated
-                radius: 4
-                border.color: Theme.border
-                
-                TextInput {
-                    id: smartCollectionNameInput
-                    objectName: "smartCollectionNameInput"
-                    anchors.fill: parent
-                    anchors.margins: 10
-                    color: "white"
-                    verticalAlignment: TextInput.AlignVCenter
-                    font.pixelSize: 14
-                    clip: true
-                    
-                    Text {
-                        text: "Smart Collection Name..."
-                        color: Theme.textMuted
-                        font.pixelSize: 14
-                        visible: parent.text === ""
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-                }
-            }
-            
-            FlexButton {
-                id: saveSmartBtn
-                objectName: "saveSmartBtn"
-                variant: "primary"
-                Layout.fillWidth: true
-                Layout.preferredHeight: 40
-                font.pixelSize: 14
-                buttonRadius: 6
-                visible: smartCollectionNameInput.text !== ""
-                text: "Save"
-                onClicked: {
-                    if (!root.appCtrl) return;
-                    var cmUrl = root.appCtrl.connectionManager ? root.appCtrl.connectionManager.activeUrl : "";
-                    var primaryUrl = cmUrl !== "" ? cmUrl : (root.appSet ? root.appSet.serverUrl : "");
-                    var primaryToken = root.appSet ? root.appSet.token : "";
-                    var ep = PlexUrlHelper.resolveServerEndpoint(root.appCtrl.currentServerUrl, root.appCtrl.currentServerToken, primaryUrl, primaryToken);
-                    if (!ep) return;
-
-                    var params = root.buildFilterParams();
-                    params.push("sort=addedAt:desc"); // Match standard smart collection sorting
-                    if (root.advancedMatchAny) {
-                        params.push("or=1")
-                    }
-
-                    var typeStr = root.appCtrl.currentLibraryType === "show" ? "2" : "1";
-                    var queryString = params.join("&");
-
-                    root.appCtrl.libraryAllModel.createSmartCollection(ep.url, ep.token, smartCollectionNameInput.text, typeStr, root.appCtrl.currentLibraryId, queryString)
-                    saveSmartCollectionDialog.close()
-                }
-            }
-        }
-        
-        onOpened: {
-            smartCollectionNameInput.text = "";
-        }
+        appCtrl: root.appCtrl
+        appSet: root.appSet
+        advancedMatchAny: root.advancedMatchAny
+        buildFilterParamsFn: root.buildFilterParams
     }
 
     function applyFilters() {

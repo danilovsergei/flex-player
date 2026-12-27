@@ -380,6 +380,7 @@ Item {
         
         PlaylistQueueView {
             id: playlistQueue
+            rootApp: root.rootApp
             
             isAlbumMode: true
             SplitView.fillWidth: mainSplitView.orientation === Qt.Horizontal

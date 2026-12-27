@@ -11,12 +11,13 @@ Item {
     property var connectionManager: null
 
     onServerNameChanged: updateNode()
+    onConnectionManagerChanged: updateNode()
     
     function updateNode() {
         if (serverName !== "" && connectionManager) {
             serverNode = connectionManager.getServer(serverName)
-        } else if (serverName !== "" && typeof mainWindow !== "undefined" && mainWindow.controller && mainWindow.controller.connectionManager) {
-            serverNode = mainWindow.controller.connectionManager.getServer(serverName)
+        } else {
+            serverNode = null
         }
     }
     

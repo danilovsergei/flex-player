@@ -11,6 +11,8 @@ Item {
     objectName: "musicBrowserView"
     focus: true
 
+    property var rootApp: null
+
     FlexWheelHandler {
         objectName: "musicTreeWheelHandler"
         parent: treeListView
@@ -25,13 +27,13 @@ Item {
 
     FlexWheelHandler {
         objectName: "musicRecommendedWheelHandler"
-        parent: musicRecommendedTab.contentItem
+        parent: musicRecommendedTab.flickable
         appSettings: root.appSettings
     }
 
     ServerOfflineOverlay {
-        connectionManager: typeof mainWindow !== "undefined" && mainWindow.controller ? mainWindow.controller.connectionManager : null
-        serverName: typeof mainWindow !== "undefined" && mainWindow.controller ? mainWindow.controller.currentServerName : ""
+        connectionManager: root.appCtrl ? root.appCtrl.connectionManager : null
+        serverName: root.appCtrl ? root.appCtrl.currentServerName : ""
     }
 
     FlexMenu {
@@ -82,8 +84,8 @@ Item {
             objectName: "trackCopyTitleMenuItem"
             text: "Copy Title"
             onTriggered: {
-                if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.copyToClipboard) {
-                    mainWindow.copyToClipboard(trackContextMenu.trackTitle);
+                if (root.rootApp && root.rootApp.copyToClipboard) {
+                    root.rootApp.copyToClipboard(trackContextMenu.trackTitle);
                 }
             }
         }
@@ -126,8 +128,8 @@ Item {
             objectName: "folderCopyTitleMenuItem"
             text: "Copy Title"
             onTriggered: {
-                if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.copyToClipboard) {
-                    mainWindow.copyToClipboard(contextMenu.folderTitle);
+                if (root.rootApp && root.rootApp.copyToClipboard) {
+                    root.rootApp.copyToClipboard(contextMenu.folderTitle);
                 }
             }
         }
@@ -152,8 +154,8 @@ Item {
             onTriggered: {
                 var url = root.appCtrl && root.appCtrl.currentServerUrl !== "" ? root.appCtrl.currentServerUrl : (root.appCtrl ? root.appCtrl.connectionManager.activeUrl : "");
                 var token = root.appCtrl && root.appCtrl.currentServerToken ? root.appCtrl.currentServerToken : "dummy";
-                if (typeof mainWindow !== "undefined") {
-                    mainWindow.openPlaylist(plContextMenu.playlistId, url, token);
+                if (root.rootApp) {
+                    root.rootApp.openPlaylist(plContextMenu.playlistId, url, token);
                 }
             }
         }
@@ -161,8 +163,8 @@ Item {
             objectName: "plContextMenuCopyTitle"
             text: "Copy Title"
             onTriggered: {
-                if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.copyToClipboard) {
-                    mainWindow.copyToClipboard(plContextMenu.playlistTitle);
+                if (root.rootApp && root.rootApp.copyToClipboard) {
+                    root.rootApp.copyToClipboard(plContextMenu.playlistTitle);
                 }
             }
         }
@@ -176,8 +178,8 @@ Item {
         }
     }
 
-    property var appCtrl: typeof mainWindow !== "undefined" ? mainWindow.controller : null
-    property var appSettings: typeof mainWindow !== "undefined" ? mainWindow.appSettings : null
+    property var appCtrl: root.rootApp ? root.rootApp.controller : null
+    property var appSettings: root.rootApp ? root.rootApp.appSettings : null
     
     property color plexOrange: Theme.accent
     property int libraryTab: 0
@@ -192,13 +194,8 @@ Item {
     function playTrackAtIndex(idx) { playlistQueue.playTrackAtIndex(idx); }
 
     function refreshRecommendedRails() {
-        if (typeof recommendedContentLayout !== "undefined" && recommendedContentLayout) {
-            for (var i = 0; i < recommendedContentLayout.children.length; i++) {
-                var child = recommendedContentLayout.children[i];
-                if (typeof child.refresh === "function") {
-                    child.refresh();
-                }
-            }
+        if (musicRecommendedTab && typeof musicRecommendedTab.refreshRails === "function") {
+            musicRecommendedTab.refreshRails();
         }
     }
 
@@ -374,8 +371,8 @@ Item {
                 treeListView.currentIndex = foundIdx;
                 treeListView.positionViewAtIndex(foundIdx, ListView.Center);
                 treeListView.forceActiveFocus();
-                if (typeof mainWindow !== "undefined") {
-                    mainWindow.currentTab = AppTabs.Music; // Ensure tab is active
+                if (root.rootApp) {
+                    root.rootApp.currentTab = AppTabs.Music; // Ensure tab is active
                 }
             } else {
                 if (!node.expanded) {
@@ -536,7 +533,7 @@ Item {
                 
                 Text {
                     id: libraryTitleText
-                    text: typeof mainWindow !== "undefined" && mainWindow.controller ? mainWindow.controller.currentLibraryTitle : "Music"
+                    text: root.appCtrl ? root.appCtrl.currentLibraryTitle : "Music"
                     color: "white"
                     font.pixelSize: 24
                     font.bold: true
@@ -726,9 +723,7 @@ Item {
                                     var playUrl = (root.appCtrl && typeof root.appCtrl.resolveFreshMediaUrl === "function") ? root.appCtrl.resolveFreshMediaUrl(model.mediaUrl) : model.mediaUrl;
                                     playlistQueue.playlistModel.append({"title": model.title, "album": model.album !== undefined ? model.album : "", "artist": model.artist !== undefined ? model.artist : "", "mediaUrl": playUrl, "duration": model.duration, "isSelected": false});
                                     
-                                    var pw = null;
-                                    if (typeof mainWindow !== "undefined" && mainWindow.playerView) pw = mainWindow.playerView;
-                                    else if (typeof app !== "undefined" && app.playerView) pw = app.playerView;
+                                    var pw = (root.rootApp && root.rootApp.playerView) ? root.rootApp.playerView : ((typeof app !== "undefined" && app.playerView) ? app.playerView : null);
                                     
                                     if (pw) {
                                         var streams = [{"id": 0, "streamType": 2, "codec": "mp3", "displayTitle": "Audio"}];
@@ -766,9 +761,7 @@ Item {
                                             var playUrl = (root.appCtrl && typeof root.appCtrl.resolveFreshMediaUrl === "function") ? root.appCtrl.resolveFreshMediaUrl(model.mediaUrl) : model.mediaUrl;
                                             playlistQueue.playlistModel.append({"title": model.title, "album": model.album !== undefined ? model.album : "", "artist": model.artist !== undefined ? model.artist : "", "mediaUrl": playUrl, "duration": model.duration, "isSelected": false});
                                             
-                                            var pw = null;
-                                            if (typeof mainWindow !== "undefined" && mainWindow.playerView) pw = mainWindow.playerView;
-                                            else if (typeof app !== "undefined" && app.playerView) pw = app.playerView;
+                                            var pw = (root.rootApp && root.rootApp.playerView) ? root.rootApp.playerView : ((typeof app !== "undefined" && app.playerView) ? app.playerView : null);
                                             
                                             if (pw) {
                                                 var streams = [{"id": 0, "streamType": 2, "codec": "mp3", "displayTitle": "Audio"}];
@@ -908,80 +901,18 @@ Item {
         PlaylistQueueView {
             id: playlistQueue
             SplitView.fillWidth: true
+            rootApp: root.rootApp
             appCtrl: root.appCtrl
             appSettings: root.appSettings
         }
     }
     
-    ScrollView {
+    MusicRecommendedTab {
         id: musicRecommendedTab
         Layout.fillWidth: true
         Layout.fillHeight: true
-        contentWidth: availableWidth
-        contentHeight: recommendedContentLayout.implicitHeight
-        clip: true
-        
-        ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-
-        ColumnLayout {
-            id: recommendedContentLayout
-            objectName: "recommendedContentLayout"
-            width: musicRecommendedTab.availableWidth
-            spacing: 30
-            
-            Item { Layout.preferredHeight: 10 }
-            
-            LibraryRail {
-                libraryTitle: root.appCtrl && root.appCtrl.currentLibraryTitle ? root.appCtrl.currentLibraryTitle : "Music"
-                libraryId: root.appCtrl && root.appCtrl.currentLibraryId ? root.appCtrl.currentLibraryId : ""
-                libraryType: "artist"
-                serverName: root.appCtrl && root.appCtrl.currentServerName ? root.appCtrl.currentServerName : ""
-                serverUrl: root.appCtrl && root.appCtrl.currentServerUrl ? root.appCtrl.currentServerUrl : ""
-                serverToken: root.appCtrl && root.appCtrl.currentServerToken ? root.appCtrl.currentServerToken : ""
-                rootApp: typeof mainWindow !== "undefined" ? mainWindow : null
-                movieDelegate: typeof mainWindow !== "undefined" ? mainWindow.globalMovieDelegate : null
-                customTitle: "Recently Played Artists"
-                customEndpoint: libraryId !== "" ? "/library/sections/" + libraryId + "/all?type=8&sort=lastViewedAt:desc" : ""
-                Layout.fillWidth: true
-                Layout.preferredHeight: hasItems ? 400 : 0
-                visible: hasItems
-            }
-
-            LibraryRail {
-                libraryTitle: root.appCtrl && root.appCtrl.currentLibraryTitle ? root.appCtrl.currentLibraryTitle : "Music"
-                libraryId: root.appCtrl && root.appCtrl.currentLibraryId ? root.appCtrl.currentLibraryId : ""
-                libraryType: "artist"
-                serverName: root.appCtrl && root.appCtrl.currentServerName ? root.appCtrl.currentServerName : ""
-                serverUrl: root.appCtrl && root.appCtrl.currentServerUrl ? root.appCtrl.currentServerUrl : ""
-                serverToken: root.appCtrl && root.appCtrl.currentServerToken ? root.appCtrl.currentServerToken : ""
-                rootApp: typeof mainWindow !== "undefined" ? mainWindow : null
-                movieDelegate: typeof mainWindow !== "undefined" ? mainWindow.globalMovieDelegate : null
-                customTitle: "Recently Added in " + libraryTitle
-                customEndpoint: libraryId !== "" ? "/library/sections/" + libraryId + "/all?type=9&sort=addedAt:desc" : ""
-                Layout.fillWidth: true
-                Layout.preferredHeight: hasItems ? 400 : 0
-                visible: hasItems
-            }
-
-            LibraryRail {
-                objectName: "recentlyPlayedPlaylistsRail"
-                libraryTitle: root.appCtrl && root.appCtrl.currentLibraryTitle ? root.appCtrl.currentLibraryTitle : "Music"
-                libraryId: root.appCtrl && root.appCtrl.currentLibraryId ? root.appCtrl.currentLibraryId : ""
-                libraryType: "artist"
-                serverName: root.appCtrl && root.appCtrl.currentServerName ? root.appCtrl.currentServerName : ""
-                serverUrl: root.appCtrl && root.appCtrl.currentServerUrl ? root.appCtrl.currentServerUrl : ""
-                serverToken: root.appCtrl && root.appCtrl.currentServerToken ? root.appCtrl.currentServerToken : ""
-                rootApp: typeof mainWindow !== "undefined" ? mainWindow : null
-                movieDelegate: typeof mainWindow !== "undefined" ? mainWindow.globalMovieDelegate : null
-                customTitle: "Recently Played Playlists"
-                customEndpoint: "/playlists?playlistType=audio&sort=lastViewedAt:desc"
-                Layout.fillWidth: true
-                Layout.preferredHeight: hasItems ? 400 : 0
-                visible: hasItems
-            }
-            
-            Item { Layout.fillHeight: true }
-        }
+        rootApp: root.rootApp
+        appCtrl: root.appCtrl
     }
     } // StackLayout
     } // ColumnLayout

@@ -9,9 +9,11 @@ Item {
     implicitHeight: 720
     id: root
 
+    property var rootApp: null
+
     ServerOfflineOverlay {
-        connectionManager: typeof mainWindow !== "undefined" && mainWindow.controller ? mainWindow.controller.connectionManager : null
-        serverName: typeof mainWindow !== "undefined" && mainWindow.controller ? mainWindow.controller.currentServerName : ""
+        connectionManager: root.rootApp && root.rootApp.controller ? root.rootApp.controller.connectionManager : null
+        serverName: root.rootApp && root.rootApp.controller ? root.rootApp.controller.currentServerName : ""
     }
 
     objectName: "collectionMoviesView"

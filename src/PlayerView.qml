@@ -225,7 +225,7 @@ Item {
     Timer {
         id: hideControlsTimer
         objectName: "hideControlsTimer"
-        interval: (rootApp && (typeof rootApp !== "undefined" && rootApp && rootApp.isTestMode)) ? 2000 : 5000
+        interval: !!(rootApp && rootApp.isTestMode) ? 2000 : 5000
         running: playerView.isFullScreenMode && playerView.visible && !mpvObject.paused && !playerView.hasPlaybackError
         onTriggered: {
             playerView.fullScreenControlsVisible = false
@@ -492,7 +492,9 @@ Item {
         onDoubleClicked: {
             if (playerView.hasPlaybackError) return;
             singleClickTimer.stop()
-            if (mainWindow) mainWindow.toggleFullScreen()
+            if (playerView.rootApp && typeof playerView.rootApp.toggleFullScreen === "function") {
+                playerView.rootApp.toggleFullScreen()
+            }
         }
     }
 
@@ -505,7 +507,7 @@ Item {
         anchors.top: parent.top
         height: 60
         color: "#B3000000"
-        visible: playerView.hasPlaybackError || mpvObject.paused || (rootApp && (typeof rootApp !== "undefined" && rootApp && rootApp.isTestMode) ? playerView.fullScreenControlsVisible : (playerView.isFullScreenMode ? playerView.fullScreenControlsVisible : playerHover.hovered))
+        visible: playerView.hasPlaybackError || mpvObject.paused || (!!(rootApp && rootApp.isTestMode) ? playerView.fullScreenControlsVisible : (playerView.isFullScreenMode ? playerView.fullScreenControlsVisible : playerHover.hovered))
 
         MouseArea {
             objectName: "topControlShield"
@@ -536,371 +538,15 @@ Item {
     }
 
 
-    Rectangle {
-        objectName: "bottomControls"
+    PlayerControlBar {
+        id: bottomControlsBar
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        height: 80
-        color: "#B3000000"
-        visible: !playerView.hasPlaybackError && (mpvObject.paused || (rootApp && (typeof rootApp !== "undefined" && rootApp && rootApp.isTestMode) ? playerView.fullScreenControlsVisible : (playerView.isFullScreenMode ? playerView.fullScreenControlsVisible : playerHover.hovered)))
-
-        MouseArea {
-            objectName: "bottomControlShield"
-            anchors.fill: parent
-            hoverEnabled: true
-        }
-
-        RowLayout {
-            anchors.fill: parent
-            anchors.margins: 20
-            spacing: 20
-
-
-            Button {
-                id: playPauseButton
-                objectName: "playPauseButton"
-                readonly property bool showPlayIcon: mpvObject.paused || mpvObject.idleActive
-                Layout.preferredWidth: 40
-                Layout.preferredHeight: 40
-                Layout.alignment: Qt.AlignVCenter
-                padding: 0
-                Accessible.name: playPauseButton.showPlayIcon ? "Play" : "Pause"
-                
-                ToolTip.visible: hovered
-                ToolTip.text: playPauseButton.showPlayIcon ? "Play" : "Pause"
-                
-                contentItem: Item {
-                    Image {
-                        id: playerPlayPauseIcon
-                        objectName: "playerPlayPauseIcon"
-                        anchors.centerIn: parent
-                        anchors.verticalCenterOffset: 2
-                        width: 35
-                        height: 35
-                        sourceSize.width: 35
-                        sourceSize.height: 35
-                        source: playPauseButton.showPlayIcon ? "../assets/play.svg" : "../assets/pause.svg"
-                        fillMode: Image.PreserveAspectFit
-                        layer.enabled: true
-                        visible: false
-                    }
-                    MultiEffect {
-                        id: playerPlayPauseIconEffect
-                        objectName: "playerPlayPauseIconEffect"
-                        anchors.fill: playerPlayPauseIcon
-                        source: playerPlayPauseIcon
-                        colorization: playPauseButton.hovered ? 1.0 : 0.0
-                        colorizationColor: playerView.rootApp ? playerView.rootApp.plexOrange : Theme.accent
-                    }
-                }
-                background: Rectangle {
-                    color: "transparent"
-                }
-                onClicked: {
-                    mpvObject.paused = !mpvObject.paused
-                }
-            }
-
-
-            Button {
-                id: playerAudioButton
-                objectName: "playerAudioButton"
-                Layout.preferredWidth: 40
-                Layout.preferredHeight: 40
-                Layout.alignment: Qt.AlignVCenter
-                padding: 0
-                text: "🔊\uFE0E"
-                font.pixelSize: 24
-                
-                ToolTip.visible: hovered
-                ToolTip.text: "Audio Track: " + playerView.getCurrentAudioName()
-                
-                contentItem: Text {
-                    text: playerAudioButton.text
-                    font: playerAudioButton.font
-                    color: playerAudioButton.hovered || playerAudioMenu.opened ? (playerView.rootApp ? playerView.rootApp.plexOrange : "orange") : "white"
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    opacity: 1.0
-                }
-                background: Rectangle {
-                    color: "transparent"
-                }
-                onClicked: {
-                    playerAudioMenu.popup(0, -playerAudioMenu.height)
-                }
-
-                FlexMenu {
-                    id: playerAudioMenu
-                    objectName: "playerAudioMenu"
-                    menuMinWidth: 0
-                    
-                    Repeater {
-                        model: {
-                            if (!playerView.mediaStreams) return [];
-                            var a = [];
-                            for (var i=0; i<playerView.mediaStreams.length; i++) {
-                                if (playerView.mediaStreams[i].streamType === 2) a.push(playerView.mediaStreams[i]);
-                            }
-                            return a;
-                        }
-                        FlexMenuItem {
-                            text: (playerView.currentAudioId === (index + 1).toString() ? "✓ " : "") + (modelData.extendedDisplayTitle || modelData.displayTitle || modelData.title || modelData.language)
-                            textColor: (playerView.currentAudioId === (index + 1).toString()) ? Theme.success : Theme.textPrimary
-                            font.bold: playerView.currentAudioId === (index + 1).toString()
-                            highlightColor: Theme.bgSelected
-                            onClicked: {
-                                playerView.currentAudioId = (index + 1).toString()
-                                mpvObject.setProperty("aid", playerView.currentAudioId)
-                            }
-                        }
-                    }
-                }
-            }
-
-
-            Button {
-                id: playerSubtitleButton
-                objectName: "playerSubtitleButton"
-                Layout.preferredWidth: 40
-                Layout.preferredHeight: 40
-                Layout.alignment: Qt.AlignVCenter
-                padding: 0
-                Accessible.name: "Subtitles"
-                
-                ToolTip.visible: hovered
-                ToolTip.text: "Subtitles: " + playerView.getCurrentSubName()
-                
-                contentItem: Item {
-                    Image {
-                        id: playerSubtitleIcon
-                        objectName: "playerSubtitleIcon"
-                        anchors.centerIn: parent
-                        width: 26
-                        height: 26
-                        sourceSize.width: 26
-                        sourceSize.height: 26
-                        source: "../assets/subtitles.svg"
-                        fillMode: Image.PreserveAspectFit
-                        layer.enabled: true
-                        visible: false
-                    }
-                    MultiEffect {
-                        id: playerSubtitleIconEffect
-                        objectName: "playerSubtitleIconEffect"
-                        anchors.fill: playerSubtitleIcon
-                        source: playerSubtitleIcon
-                        colorization: (playerSubtitleButton.hovered || playerSubtitleMenu.opened) ? 1.0 : 0.0
-                        colorizationColor: playerView.rootApp ? playerView.rootApp.plexOrange : Theme.accent
-                    }
-                }
-                background: Rectangle {
-                    color: "transparent"
-                }
-                onClicked: {
-                    playerSubtitleMenu.popup(0, -playerSubtitleMenu.height)
-                }
-
-                FlexMenu {
-                    id: playerSubtitleMenu
-                    objectName: "playerSubtitleMenu"
-                    menuMinWidth: 0
-                    
-                    FlexMenuItem {
-                        text: (playerView.currentSubId === "no" ? "✓ " : "") + "None"
-                        textColor: (playerView.currentSubId === "no") ? Theme.success : Theme.textPrimary
-                        font.bold: playerView.currentSubId === "no"
-                        highlightColor: Theme.bgSelected
-                        onClicked: {
-                            playerView.currentSubId = "no"
-                            mpvObject.setProperty("sid", "no")
-                        }
-                    }
-
-                    Repeater {
-                        model: {
-                            if (!playerView.mediaStreams) return [];
-                            var s = [];
-                            for (var i=0; i<playerView.mediaStreams.length; i++) {
-                                if (playerView.mediaStreams[i].streamType === 3) s.push(playerView.mediaStreams[i]);
-                            }
-                            return s;
-                        }
-                        FlexMenuItem {
-                            text: {
-                                var t = modelData.extendedDisplayTitle || modelData.displayTitle || modelData.title || modelData.language;
-                                if (modelData.forced && t.indexOf("Forced") === -1 && t.indexOf("forced") === -1) {
-                                    t += " Forced";
-                                }
-                                return (playerView.currentSubId === (index + 1).toString() ? "✓ " : "") + t;
-                            }
-                            textColor: (playerView.currentSubId === (index + 1).toString()) ? Theme.success : Theme.textPrimary
-                            font.bold: playerView.currentSubId === (index + 1).toString()
-                            highlightColor: Theme.bgSelected
-                            onClicked: {
-                                playerView.currentSubId = (index + 1).toString()
-                                mpvObject.setProperty("sid", playerView.currentSubId)
-                            }
-                        }
-                    }
-                }
-            }
-
-
-            Text {
-                text: playerView.rootApp ? playerView.rootApp.formatTime(mpvObject.position) : "00:00"
-                color: "white"
-                font.pixelSize: 14
-                font.bold: true
-                Layout.alignment: Qt.AlignVCenter
-            }
-
-
-            Slider {
-                id: progressBar
-                objectName: "progressBar"
-                Layout.fillWidth: true
-                Layout.alignment: Qt.AlignVCenter
-                from: 0
-                to: mpvObject.duration > 0 ? mpvObject.duration : 1
-                value: mpvObject.position
-
-
-                onMoved: {
-                    mpvObject.position = value
-                }
-
-                background: Rectangle {
-                    x: progressBar.leftPadding
-                    y: progressBar.topPadding + progressBar.availableHeight / 2 - height / 2
-                    implicitWidth: 200
-                    implicitHeight: 6
-                    width: progressBar.availableWidth
-                    height: implicitHeight
-                    radius: 3
-                    color: Theme.bgSelected
-
-                    Rectangle {
-                        width: progressBar.visualPosition * parent.width
-                        height: parent.height
-                        color: playerView.rootApp ? playerView.rootApp.plexOrange : "orange"
-                        radius: 3
-                    }
-                }
-
-                handle: Rectangle {
-                    x: progressBar.leftPadding + progressBar.visualPosition * (progressBar.availableWidth - width)
-                    y: progressBar.topPadding + progressBar.availableHeight / 2 - height / 2
-                    implicitWidth: 16
-                    implicitHeight: 16
-                    radius: 8
-                    color: progressBar.pressed ? "white" : (playerView.rootApp ? playerView.rootApp.plexOrange : "orange")
-                }
-            }
-
-
-            Text {
-                text: playerView.rootApp ? playerView.rootApp.formatTime(mpvObject.duration) : "00:00"
-                color: "white"
-                font.pixelSize: 14
-                font.bold: true
-                Layout.alignment: Qt.AlignVCenter
-            }
-
-
-            Item {
-                Layout.preferredWidth: 100
-                Layout.preferredHeight: 40
-                Layout.alignment: Qt.AlignVCenter
-                
-                Slider {
-                    id: volumeSlider
-                    objectName: "volumeSlider"
-                    anchors.fill: parent
-                    from: 0
-                    to: 100
-                    value: mpvObject.volume
-                    onValueChanged: {
-                        if (mpvObject.volume !== value) {
-                            mpvObject.volume = value
-                        }
-                    }
-                    
-                    ToolTip.visible: hovered || pressed
-                    ToolTip.text: "Volume: " + Math.round(value) + "%"
-
-                    background: Rectangle {
-                        x: volumeSlider.leftPadding
-                        y: volumeSlider.topPadding + volumeSlider.availableHeight / 2 - height / 2
-                        width: volumeSlider.availableWidth
-                        height: 4
-                        radius: 2
-                        color: Theme.bgSelected
-                        Rectangle {
-                            width: volumeSlider.visualPosition * parent.width
-                            height: parent.height
-                            color: playerView.rootApp ? playerView.rootApp.plexOrange : "orange"
-                            radius: 2
-                        }
-                    }
-                    handle: Rectangle {
-                        x: volumeSlider.leftPadding + volumeSlider.visualPosition * (volumeSlider.availableWidth - width)
-                        y: volumeSlider.topPadding + volumeSlider.availableHeight / 2 - height / 2
-                        width: 12
-                        height: 12
-                        radius: 6
-                        color: volumeSlider.pressed ? "#FFA000" : "white"
-                    }
-                }
-
-                MouseArea {
-                    objectName: "volumeMouseArea"
-                    anchors.fill: parent
-                    acceptedButtons: Qt.LeftButton
-                    onPressed: function(mouse) {
-                        var pad = volumeSlider.leftPadding || 0;
-                        var aw = volumeSlider.availableWidth || volumeSlider.width;
-                        var pos = (mouse.x - pad) / aw;
-                        pos = Math.max(0, Math.min(1, pos));
-                        var newVal = volumeSlider.from + pos * (volumeSlider.to - volumeSlider.from);
-                        mpvObject.volume = newVal;
-                        volumeSlider.value = newVal;
-                        mouse.accepted = false;
-                    }
-                }
-            }
-
-
-            Button {
-                id: fullScreenButton
-                objectName: "fullScreenButton"
-                Layout.preferredWidth: 40
-                Layout.preferredHeight: 40
-                Layout.alignment: Qt.AlignVCenter
-                padding: 0
-                text: playerView.isFullScreenMode ? "🗗" : "🖵"
-                font.pixelSize: 24
-                
-                ToolTip.visible: hovered
-                ToolTip.text: playerView.isFullScreenMode ? "Exit Full Screen" : "Full Screen"
-                
-                contentItem: Text {
-                    text: fullScreenButton.text
-                    font: fullScreenButton.font
-                    color: fullScreenButton.hovered ? (playerView.rootApp ? playerView.rootApp.plexOrange : "orange") : "white"
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    topPadding: 6
-                }
-                background: Rectangle {
-                    color: "transparent"
-                }
-                onClicked: {
-                    if (playerView.rootApp) playerView.rootApp.toggleFullScreen()
-                }
-            }
-        }
+        hostPlayer: playerView
+        mpvObject: playerView.mpvObject
+        rootApp: playerView.rootApp
+        controlsHovered: playerHover.hovered
     }
 
     function stopPlayback() {
