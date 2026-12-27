@@ -1,0 +1,342 @@
+import QtQuick
+import QtQuick.Controls
+import QtTest
+import "../src"
+import "../src/Theme.js" as Theme
+import "../src/PlexUrlHelper.js" as PlexUrlHelper
+
+TestCase {
+    id: testRoot
+    name: "Batch4RefactorTest"
+    when: windowShown
+    width: 1280
+    height: 720
+
+    function findByObjectName(obj, name) {
+        if (!obj) return null;
+        if (obj.objectName === name) return obj;
+        var i;
+        if (obj.children) {
+            for (i = 0; i < obj.children.length; i++) {
+                var c = findByObjectName(obj.children[i], name);
+                if (c) return c;
+            }
+        }
+        if (obj.contentItem && obj.contentItem !== obj) {
+            var ci = findByObjectName(obj.contentItem, name);
+            if (ci) return ci;
+        }
+        if (obj.data) {
+            for (i = 0; i < obj.data.length; i++) {
+                var d = obj.data[i];
+                if (d && d !== obj && d !== obj.contentItem) {
+                    var found = findByObjectName(d, name);
+                    if (found) return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    ListModel {
+        id: samplePlaylistsModel
+        ListElement { ratingKey: "p1"; title: "Road Trip" }
+        ListElement { ratingKey: "p2"; title: "Chill Mix" }
+    }
+
+    SavePlaylistDialog {
+        id: saveDialog
+        playlistsModel: samplePlaylistsModel
+    }
+
+    SignalSpy { id: createSpy; target: saveDialog; signalName: "createPlaylistRequested" }
+    SignalSpy { id: replaceSpy; target: saveDialog; signalName: "replacePlaylistRequested" }
+    SignalSpy { id: appendSpy; target: saveDialog; signalName: "appendPlaylistRequested" }
+
+    TrackDetailsDialog {
+        id: detailsDlg
+    }
+
+    QtObject {
+        id: hotkeySettingsStub
+        property string refreshHotkey: "F5"
+        property string fullscreenHotkey: "F11"
+        property string playPauseHotkey: "Space"
+        property string volumeUpHotkey: "Up"
+        property string volumeDownHotkey: "Down"
+        property string musicUpHotkey: "K"
+        property string musicDownHotkey: "J"
+        property string musicSelectAllHotkey: "Ctrl+A"
+        property string musicDeleteHotkey: "Delete"
+        property string musicShiftDownHotkey: "Shift+Down"
+        property string musicShiftUpHotkey: "Shift+Up"
+        property string musicPlayPauseHotkey: "P"
+    }
+
+    Component {
+        id: hotkeysTabComponent
+        SettingsHotkeysTab {
+            width: 900
+            height: 600
+            appSettings: hotkeySettingsStub
+        }
+    }
+
+    QtObject {
+        id: mockAppCtrl
+        property string currentServerUrl: ""
+        property string currentServerToken: ""
+        property var connectionManager: QtObject { property string activeUrl: "" }
+    }
+
+    QtObject {
+        id: mockAppSet
+        property string serverUrl: "http://fallback:32400/"
+        property string token: "tok-fallback"
+    }
+
+    AddToCollectionDialog {
+        id: addColDlg
+        appCtrl: mockAppCtrl
+        appSet: mockAppSet
+    }
+
+    Menu {
+        id: menuHost
+        FlexMenuItem {
+            id: defaultMenuItem
+            objectName: "defaultMenuItem"
+            text: "Details"
+        }
+        FlexMenuItem {
+            id: dangerMenuItem
+            objectName: "dangerMenuItem"
+            text: "Delete"
+            danger: true
+        }
+        FlexMenuItem {
+            id: hiddenMenuItem
+            objectName: "hiddenMenuItem"
+            text: "Hidden"
+            visible: false
+        }
+    }
+
+    SignalSpy { id: defaultTriggerSpy; target: defaultMenuItem; signalName: "triggered" }
+    SignalSpy { id: dangerTriggerSpy; target: dangerMenuItem; signalName: "triggered" }
+
+    function test_plex_url_helper_sanitize_and_private_ipv4() {
+        // sanitizePlexDirectUrl
+        compare(
+            PlexUrlHelper.sanitizePlexDirectUrl("https://192-168-1-20.abc123.plex.direct:32400", "10.0.0.5", 32401),
+            "http://192.168.1.20:32401"
+        );
+        compare(
+            PlexUrlHelper.sanitizePlexDirectUrl("https://10-0-0-8.xyz.plex.direct", "", ""),
+            "http://10.0.0.8:32400"
+        );
+        compare(
+            PlexUrlHelper.sanitizePlexDirectUrl("https://nodashes.plex.direct:32400", "192.168.1.50", 32400),
+            "http://192.168.1.50:32400"
+        );
+        compare(
+            PlexUrlHelper.sanitizePlexDirectUrl("https://nodashes.plex.direct:32400", "", 32400),
+            ""
+        );
+        compare(
+            PlexUrlHelper.sanitizePlexDirectUrl("http://example.com:32400", "1.2.3.4", 32400),
+            "http://example.com:32400"
+        );
+        compare(PlexUrlHelper.sanitizePlexDirectUrl("", "1.2.3.4", 32400), "");
+        compare(PlexUrlHelper.sanitizePlexDirectUrl(null, "1.2.3.4", 32400), "");
+        compare(PlexUrlHelper.sanitizePlexDirectUrl(12345, "1.2.3.4", 32400), "");
+
+        // isPrivateIpv4
+        verify(PlexUrlHelper.isPrivateIpv4("10.0.0.1"));
+        verify(PlexUrlHelper.isPrivateIpv4("192.168.1.2"));
+        verify(PlexUrlHelper.isPrivateIpv4("172.16.0.1"));
+        verify(PlexUrlHelper.isPrivateIpv4("172.31.255.254"));
+        verify(!PlexUrlHelper.isPrivateIpv4("172.15.0.1"));
+        verify(!PlexUrlHelper.isPrivateIpv4("172.32.0.1"));
+        verify(!PlexUrlHelper.isPrivateIpv4("8.8.8.8"));
+        verify(!PlexUrlHelper.isPrivateIpv4(""));
+
+        // resolveServerEndpoint
+        var epOverride = PlexUrlHelper.resolveServerEndpoint("http://other:32400///", "tok-other", "http://primary:32400/", "tok-prim");
+        verify(epOverride !== null);
+        compare(epOverride.url, "http://other:32400");
+        compare(epOverride.token, "tok-other");
+
+        var epPrimary = PlexUrlHelper.resolveServerEndpoint("", "", "http://primary:32400///", "tok-prim");
+        verify(epPrimary !== null);
+        compare(epPrimary.url, "http://primary:32400");
+        compare(epPrimary.token, "tok-prim");
+
+        // Cross-server token isolation: never leak primary token to another server
+        var epCross = PlexUrlHelper.resolveServerEndpoint("http://other:32400", "", "http://primary:32400", "tok-prim");
+        compare(epCross, null);
+
+        // Whitespace-only overrides should fall back to primary
+        var epWhitespace = PlexUrlHelper.resolveServerEndpoint("   ", "   ", "http://primary:32400/", "tok-prim");
+        verify(epWhitespace !== null);
+        compare(epWhitespace.url, "http://primary:32400");
+        compare(epWhitespace.token, "tok-prim");
+
+        // AddToCollectionDialog falls back to appSet.serverUrl when currentServerUrl and activeUrl are empty
+        var epCol = addColDlg.resolveEndpoint();
+        verify(epCol !== null);
+        compare(epCol.url, "http://fallback:32400");
+        compare(epCol.token, "tok-fallback");
+    }
+
+    function test_save_playlist_dialog_signals_and_modes() {
+        createSpy.clear();
+        replaceSpy.clear();
+        appendSpy.clear();
+
+        // Create mode
+        saveDialog.isSelectionMode = false;
+        saveDialog.targetKeys = "101,102";
+        saveDialog.open();
+        tryCompare(saveDialog, "opened", true, 3000);
+
+        var nameInput = findByObjectName(saveDialog, "playlistNameInput");
+        var createBtn = findByObjectName(saveDialog, "createPlaylistBtn");
+        var replaceBtn = findByObjectName(saveDialog, "replacePlaylistBtn");
+        var appendBtn = findByObjectName(saveDialog, "appendPlaylistBtn");
+        verify(nameInput !== null);
+        verify(createBtn !== null);
+        verify(replaceBtn !== null);
+        verify(appendBtn !== null);
+
+        nameInput.text = "New Mix";
+        waitForRendering(testRoot);
+        verify(createBtn.visible);
+        verify(!replaceBtn.visible);
+        verify(!appendBtn.visible);
+
+        mouseClick(createBtn);
+        compare(createSpy.count, 1);
+        compare(createSpy.signalArguments[0][0], "New Mix");
+        compare(createSpy.signalArguments[0][1], "101,102");
+        tryCompare(saveDialog, "opened", false, 3000);
+
+        // Replace mode (non-selection mode with existing playlist selected)
+        saveDialog.isSelectionMode = false;
+        saveDialog.targetKeys = "201";
+        saveDialog.open();
+        tryCompare(saveDialog, "opened", true, 3000);
+        saveDialog.selectedPlaylistId = "p1";
+        saveDialog.selectedPlaylistTitle = "Road Trip";
+        nameInput.text = "Road Trip";
+        waitForRendering(testRoot);
+        verify(!createBtn.visible);
+        verify(replaceBtn.visible);
+        verify(appendBtn.visible);
+
+        mouseClick(replaceBtn);
+        compare(replaceSpy.count, 1);
+        compare(replaceSpy.signalArguments[0][0], "p1");
+        compare(replaceSpy.signalArguments[0][1], "201");
+        tryCompare(saveDialog, "opened", false, 3000);
+
+        // Selection mode (replace hidden, append visible)
+        saveDialog.isSelectionMode = true;
+        saveDialog.targetKeys = "301";
+        saveDialog.open();
+        tryCompare(saveDialog, "opened", true, 3000);
+        saveDialog.selectedPlaylistId = "p2";
+        saveDialog.selectedPlaylistTitle = "Chill Mix";
+        nameInput.text = "Chill Mix";
+        waitForRendering(testRoot);
+        verify(!createBtn.visible);
+        verify(!replaceBtn.visible);
+        verify(appendBtn.visible);
+
+        mouseClick(appendBtn);
+        compare(appendSpy.count, 1);
+        compare(appendSpy.signalArguments[0][0], "p2");
+        compare(appendSpy.signalArguments[0][1], "301");
+        tryCompare(saveDialog, "opened", false, 3000);
+    }
+
+    function test_track_details_dialog_fields_and_close() {
+        detailsDlg.trackPath = "/music/album/track01.flac";
+        detailsDlg.trackSize = "42.5 MB";
+        detailsDlg.trackBitrate = "980 kbps";
+        detailsDlg.open();
+        tryCompare(detailsDlg, "opened", true, 3000);
+
+        var pathEdit = findByObjectName(detailsDlg, "pathEdit");
+        var sizeEdit = findByObjectName(detailsDlg, "sizeEdit");
+        var bitrateEdit = findByObjectName(detailsDlg, "bitrateEdit");
+        var closeBtn = findByObjectName(detailsDlg, "trackDetailsCloseButton");
+
+        verify(pathEdit !== null);
+        verify(sizeEdit !== null);
+        verify(bitrateEdit !== null);
+        verify(closeBtn !== null);
+
+        compare(pathEdit.text, "/music/album/track01.flac");
+        compare(sizeEdit.text, "42.5 MB");
+        compare(bitrateEdit.text, "980 kbps");
+
+        mouseClick(closeBtn);
+        tryCompare(detailsDlg, "opened", false, 3000);
+    }
+
+    function test_settings_hotkeys_tab_object_names_and_bind_signal() {
+        var host = testRoot.Window.contentItem;
+        var hotkeysTab = createTemporaryObject(hotkeysTabComponent, host);
+        verify(hotkeysTab !== null);
+        var received = [];
+        hotkeysTab.bindActionRequested.connect(function(actionId) {
+            received.push(actionId);
+        });
+        waitForRendering(hotkeysTab);
+
+        var expectedNames = [
+            "refreshHotkeyText", "setRefreshHotkeyBtn",
+            "fsHotkeyText", "setFsHotkeyBtn",
+            "ppHotkeyText", "setPpHotkeyBtn",
+            "volUpHotkeyText", "setVolUpHotkeyBtn",
+            "volDownHotkeyText", "setVolDownHotkeyBtn"
+        ];
+        for (var i = 0; i < expectedNames.length; i++) {
+            verify(findByObjectName(hotkeysTab, expectedNames[i]) !== null, "Missing objectName: " + expectedNames[i]);
+        }
+
+        compare(findByObjectName(hotkeysTab, "refreshHotkeyText").text, "F5");
+        compare(findByObjectName(hotkeysTab, "fsHotkeyText").text, "F11");
+        compare(findByObjectName(hotkeysTab, "ppHotkeyText").text, "Space");
+        compare(findByObjectName(hotkeysTab, "volUpHotkeyText").text, "Up");
+        compare(findByObjectName(hotkeysTab, "volDownHotkeyText").text, "Down");
+
+        var refreshBtn = findByObjectName(hotkeysTab, "setRefreshHotkeyBtn");
+        var fsBtn = findByObjectName(hotkeysTab, "setFsHotkeyBtn");
+        mouseClick(refreshBtn);
+        mouseClick(fsBtn);
+
+        compare(received.length, 2);
+        compare(received[0], "refresh");
+        compare(received[1], "fullscreen");
+    }
+
+    function test_flex_menu_item_theme_and_trigger() {
+        defaultTriggerSpy.clear();
+        dangerTriggerSpy.clear();
+
+        compare(defaultMenuItem.textColor, Qt.color(Theme.accent));
+        compare(dangerMenuItem.textColor, Qt.color(Theme.danger));
+        compare(hiddenMenuItem.height, 0);
+
+        defaultMenuItem.isDimmed = true;
+        compare(defaultMenuItem.contentItem.color, Qt.color("#777777"));
+        defaultMenuItem.isDimmed = false;
+
+        defaultMenuItem.triggered();
+        dangerMenuItem.triggered();
+        compare(defaultTriggerSpy.count, 1);
+        compare(dangerTriggerSpy.count, 1);
+    }
+}

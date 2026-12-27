@@ -1,30 +1,8 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import "Theme.js" as Theme
 
 Item {
-    component PosterMenuItem: MenuItem {
-        id: menuItemRoot
-        property color textColor: "#E5A00D"
-        property bool isDimmed: false
-        leftPadding: 12
-        rightPadding: 12
-        height: visible ? implicitHeight : 0
-        Accessible.name: text
-        HoverHandler {
-            cursorShape: menuItemRoot.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-        }
-        contentItem: Text {
-            text: menuItemRoot.text
-            color: menuItemRoot.isDimmed ? "#777777" : menuItemRoot.textColor
-            font.pixelSize: 16
-            verticalAlignment: Text.AlignVCenter
-        }
-        background: Rectangle {
-            color: (menuItemRoot.enabled && menuItemRoot.down) ? "#111111"
-                 : ((menuItemRoot.enabled && menuItemRoot.highlighted) ? "#333333" : "transparent")
-            radius: 4
-        }
-    }
     // When true, UI elements sensitive to mouse hover (like the Three-Dots button)
     // are forced to be visible. This is essential for headless testing where
     // mouse movements are not always reliably processed by the compositor.
@@ -55,7 +33,7 @@ Item {
     height: 300
     objectName: "movieItem"
 
-    property color plexOrange: "#E5A00D"
+    property color plexOrange: Theme.accent
     property alias contextMenu: contextMenu
 
     signal posterClicked()
@@ -152,7 +130,7 @@ Item {
                     text: root.mPendingKind === "watched" ? "Updating..." : (root.mPendingKind === "unmatch" ? "Unmatching..." : (root.mPendingKind === "match" ? "Matching..." : ""))
                     width: Math.min(Math.ceil(Math.max(mutatingTextMetrics.boundingRect.width, mutatingTextMetrics.advanceWidth)) + 2, Math.max(0, root.width - 66))
                     elide: Text.ElideRight
-                    color: "#E5A00D"
+                    color: Theme.accent
                     font.pixelSize: 13
                     font.bold: true
                     anchors.verticalCenter: parent.verticalCenter
@@ -332,7 +310,7 @@ Item {
         }
 
 
-        PosterMenuItem {
+        FlexMenuItem {
             id: detailsMenuItem
             text: "Details"
             objectName: "detailsMenuItem"
@@ -343,7 +321,7 @@ Item {
             }
         }
 
-        PosterMenuItem {
+        FlexMenuItem {
             id: toggleWatchedMenuItem
             objectName: "toggleWatchedMenuItem"
             text: root.mPendingKind === "watched" ? "Updating..." : (root.mIsWatched ? "Mark Unwatched" : "Mark Watched")
@@ -356,7 +334,7 @@ Item {
             }
         }
         
-        PosterMenuItem {
+        FlexMenuItem {
             id: editFilterMenuItem
             text: "Edit Filter"
             objectName: "editFilterMenuItem"
@@ -373,7 +351,7 @@ Item {
             }
         }
         
-        PosterMenuItem {
+        FlexMenuItem {
             id: copyTitleMenuItem
             objectName: "copyTitleMenuItem"
             text: "Copy Title"
@@ -400,14 +378,14 @@ Item {
             }
         }
 
-        PosterMenuItem {
+        FlexMenuItem {
             id: toggleMatchMenuItem
             objectName: "toggleMatchMenuItem"
             text: root.mPendingKind === "unmatch" ? "Unmatching..." : (root.mPendingKind === "match" ? "Matching..." : (root.mIsUnmatched ? "Match" : "Unmatch"))
             visible: root.mIsMovie
             enabled: visible && !root.mIsMutating
             isDimmed: root.mIsMutating
-            textColor: root.mIsUnmatched ? "#E5A00D" : "#FF6B6B"
+            textColor: root.mIsUnmatched ? Theme.accent : Theme.danger
             Accessible.name: root.mPendingKind === "unmatch" ? "Unmatching movie" : (root.mPendingKind === "match" ? "Matching movie" : toggleMatchMenuItem.text)
             onTriggered: {
                 if (root.mIsUnmatched) {
@@ -418,7 +396,7 @@ Item {
             }
         }
 
-        PosterMenuItem {
+        FlexMenuItem {
             id: deleteCollectionMenuItem
             text: "Delete Collection"
             objectName: "deleteCollectionMenuItem"
@@ -427,7 +405,7 @@ Item {
                 return root.mType === "collection" && isGlobal
             }
             enabled: visible
-            textColor: "#FF6B6B"
+            textColor: Theme.danger
             onTriggered: {
                 root.deleteCollectionRequested(root.mRatingKey, root.mServerUrl)
             }
@@ -561,7 +539,7 @@ Item {
             objectName: "threeDotsMouseArea"
             anchors.fill: parent
             hoverEnabled: true
-            onEntered: parent.color = "#E5A00D"
+            onEntered: parent.color = Theme.accent
             onExited: parent.color = "#88000000"
             onClicked: function(mouse) {
                 contextMenu.popup(threeDotsButton, 0, threeDotsButton.height)

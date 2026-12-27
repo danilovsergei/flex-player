@@ -9,6 +9,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Effects
+import "Theme.js" as Theme
 
 Button {
     id: control
@@ -23,9 +24,9 @@ Button {
     property int buttonRadius: 8
 
     // Single source of truth for Primary & Secondary button tokens
-    readonly property color primaryColor: "#E5A00D"
-    readonly property color primaryHoverColor: "#F5B429"
-    readonly property color primaryPressedColor: "#CC8E0B"
+    readonly property color primaryColor: Theme.accent
+    readonly property color primaryHoverColor: Theme.accentHover
+    readonly property color primaryPressedColor: Theme.accentPressed
     readonly property color primaryDisabledColor: "#3A3A3A"
     readonly property color primaryTextColor: "black"
 
@@ -34,7 +35,7 @@ Button {
     readonly property color secondaryPressedColor: "#1E1E1E"
     readonly property color secondaryDisabledColor: "#1E1E1E"
     readonly property color secondaryBorderColor: "#666666"
-    readonly property color secondaryHoverBorderColor: "#E5A00D"
+    readonly property color secondaryHoverBorderColor: Theme.accent
     readonly property color secondaryDisabledBorderColor: "#333333"
     readonly property color secondaryTextColor: "white"
 

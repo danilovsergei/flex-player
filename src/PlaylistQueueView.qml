@@ -2,6 +2,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Effects
+import "Theme.js" as Theme
+import "PlexUrlHelper.js" as PlexUrlHelper
 
 Item {
     id: root
@@ -23,11 +25,34 @@ Item {
     property alias saveQueueDialog: saveQueueDialog
     property var boundPlayerView: null
     
+    property var _pendingPlaylistMutationIds: ({})
+
     Connections {
         target: root.boundPlayerView
         function onMediaEnded() {
             console.warn("PlaylistQueueView onMediaEnded triggered");
             root.mediaEndedHandler();
+        }
+    }
+
+    Connections {
+        target: (root.appCtrl && root.appCtrl.detailsModel) ? root.appCtrl.detailsModel : null
+        function onPlaylistMutated(requestId, success, errorMessage) {
+            var key = requestId.toString();
+            if (!root._pendingPlaylistMutationIds.hasOwnProperty(key)) return;
+            delete root._pendingPlaylistMutationIds[key];
+            if (success) {
+                root.loadPlexPlaylists();
+            } else {
+                if (errorMessage && errorMessage.indexOf("was cleared") !== -1) {
+                    root.loadPlexPlaylists();
+                }
+                if (typeof mainWindow !== "undefined" && mainWindow && typeof mainWindow.showActionErrorToast === "function") {
+                    mainWindow.showActionErrorToast("Playlist update failed: " + errorMessage);
+                } else {
+                    console.warn("[PlaylistQueueView] Playlist mutation failed:", errorMessage);
+                }
+            }
         }
     }
     property alias playlistDropArea: playlistDropArea
@@ -112,11 +137,28 @@ Item {
         }
     }
 
+    function resolveFreshUrl(url) {
+        if (appCtrl && typeof appCtrl.resolveFreshMediaUrl === "function") {
+            return appCtrl.resolveFreshMediaUrl(url);
+        }
+        return PlexUrlHelper.refreshMediaUrlToken(
+            url,
+            appSettings ? appSettings.serverList : "[]",
+            appSettings ? appSettings.serverUrl : "",
+            appSettings ? appSettings.token : "",
+            null
+        );
+    }
+
     function playTrackAtIndex(idx) {
         if (idx >= 0 && idx < playlistModel.count) {
             root.selectionAnchor = -1;
             playlistView.currentIndex = idx;
             var item = playlistModel.get(idx);
+            var freshUrl = root.resolveFreshUrl(item.mediaUrl);
+            if (freshUrl !== item.mediaUrl) {
+                playlistModel.setProperty(idx, "mediaUrl", freshUrl);
+            }
             
             for (var k2 = 0; k2 < playlistModel.count; k2++) {
                 playlistModel.setProperty(k2, "isSelected", false);
@@ -126,8 +168,8 @@ Item {
             var pw = root.getPlayerView();
             if (pw) {
                 var streams = [{"id": 0, "streamType": 2, "codec": "mp3", "displayTitle": "Audio"}];
-                pw.playMedia(item.mediaUrl, 0, item.ratingKey, item.duration, "auto", "none", streams);
-                root.currentlyPlayingMediaUrl = item.mediaUrl;
+                pw.playMedia(freshUrl, 0, item.ratingKey, item.duration, "auto", "no", streams);
+                root.currentlyPlayingMediaUrl = freshUrl;
                 root.currentlyPlayingIndex = idx;
                 root.boundPlayerView = pw;
             }
@@ -261,14 +303,20 @@ Item {
             else if (typeof app !== "undefined" && app.playerView) pw = app.playerView;
             if (pw) {
                 var modelItem = playlistModel.get(playlistView.currentIndex);
-                if (modelItem && pw.currentMediaUrl === modelItem.mediaUrl && root.currentlyPlayingIndex === playlistView.currentIndex) {
-                    pw.mpvObject.paused = !pw.mpvObject.paused;
-                } else if (modelItem) {
-                    var streams = [{"id": 0, "streamType": 2, "codec": "mp3", "displayTitle": "Audio"}];
-                    pw.playMedia(modelItem.mediaUrl, 0, "", modelItem.duration, "auto", "no", streams);
-                    root.currentlyPlayingMediaUrl = modelItem.mediaUrl;
-                    root.currentlyPlayingIndex = playlistView.currentIndex;
-                    root.boundPlayerView = pw;
+                if (modelItem) {
+                    var freshUrl = root.resolveFreshUrl(modelItem.mediaUrl);
+                    if (freshUrl !== modelItem.mediaUrl) {
+                        playlistModel.setProperty(playlistView.currentIndex, "mediaUrl", freshUrl);
+                    }
+                    if (pw.currentMediaUrl === freshUrl && root.currentlyPlayingIndex === playlistView.currentIndex) {
+                        pw.mpvObject.paused = !pw.mpvObject.paused;
+                    } else {
+                        var streams = [{"id": 0, "streamType": 2, "codec": "mp3", "displayTitle": "Audio"}];
+                        pw.playMedia(freshUrl, 0, "", modelItem.duration, "auto", "no", streams);
+                        root.currentlyPlayingMediaUrl = freshUrl;
+                        root.currentlyPlayingIndex = playlistView.currentIndex;
+                        root.boundPlayerView = pw;
+                    }
                 }
             }
         } else if (name === "Ctrl+A") {
@@ -324,13 +372,23 @@ Item {
             root._isLoadingPlaylist = true;
             root.selectionAnchor = -1;
             playlistModel.clear();
+            var changed = false;
             for (var i = 0; i < list.length; i++) {
                 var l = list[i];
                 l.isSelected = false;
                 if (l.ratingKey === undefined) l.ratingKey = "";
+                var origUrl = l.mediaUrl || "";
+                var freshUrl = root.resolveFreshUrl(origUrl);
+                if (freshUrl !== origUrl) {
+                    l.mediaUrl = freshUrl;
+                    changed = true;
+                }
                 playlistModel.append(l);
             }
             root._isLoadingPlaylist = false;
+            if (changed) {
+                savePlaylist();
+            }
         } catch(e) {
             console.warn("Failed to load defaultPlaylist: " + e);
             root._isLoadingPlaylist = false;
@@ -483,7 +541,7 @@ Item {
                             anchors.fill: musicPlayPauseIcon
                             source: musicPlayPauseIcon
                             colorization: playPauseButton.hovered ? 1.0 : 0.0
-                            colorizationColor: typeof mainWindow !== "undefined" ? mainWindow.plexOrange : "#E5A00D"
+                            colorizationColor: typeof mainWindow !== "undefined" ? mainWindow.plexOrange : Theme.accent
                         }
                     }
                     onClicked: {
@@ -867,7 +925,7 @@ Item {
                             width: parent.width - 20
                             height: 2
                             anchors.centerIn: parent
-                            color: typeof mainWindow !== "undefined" ? mainWindow.plexOrange : "#e5a00d"
+                            color: typeof mainWindow !== "undefined" ? mainWindow.plexOrange : Theme.accent
                         }
                     }
                     
@@ -892,7 +950,7 @@ Item {
                         
                         Text {
                             text: (isPlayingTrack ? "🔊 " : "🎵 ") + model.title
-                            color: isPlayingTrack ? (typeof mainWindow !== "undefined" ? mainWindow.plexOrange : "#e5a00d") : "white"
+                            color: isPlayingTrack ? (typeof mainWindow !== "undefined" ? mainWindow.plexOrange : Theme.accent) : "white"
                             font.bold: isPlayingTrack
                             Layout.fillWidth: true
                             Layout.preferredWidth: playlistContainer.width * playlistContainer.colTitleWidth
@@ -990,16 +1048,9 @@ Item {
                             border.color: "#757575"
                             border.width: 1
                         }
-                        MenuItem {
+                        FlexMenuItem {
                             objectName: "showInTreeMenuItem"
                             text: "Show in TreeView"
-                            contentItem: Text {
-                                text: parent.text
-                                color: "#E5A00D"
-                                font.pixelSize: 16
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 var rk = playlistItemContextMenu.trackRatingKey;
                                 if (root.boundPlayerView && root.boundPlayerView.parent && root.boundPlayerView.parent.locateTrackInTree) {
@@ -1015,46 +1066,25 @@ Item {
                                 }
                             }
                         }
-                        MenuItem {
+                        FlexMenuItem {
                             objectName: "detailsMenuItem"
                             text: "Details"
-                            contentItem: Text {
-                                text: parent.text
-                                color: "#E5A00D"
-                                font.pixelSize: 16
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 root.openTrackDetails(playlistItemContextMenu.trackRatingKey, playlistItemContextMenu.clickX, playlistItemContextMenu.clickY);
                             }
                         }
-                        MenuItem {
+                        FlexMenuItem {
                             objectName: "appendLatestContextMenuBtn"
                             visible: root.latestPlaylistId !== ""
                             text: "Append to \"" + root.latestPlaylistTitle + "\" Playlist"
-                            contentItem: Text {
-                                text: parent.text
-                                color: "#E5A00D"
-                                font.pixelSize: 16
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 var keysStr = root.getSelectedOrCurrentRatingKeys();
                                 root.appendQueueToPlaylist(root.latestPlaylistId, keysStr);
                             }
                         }
-                        MenuItem {
+                        FlexMenuItem {
                             objectName: "appendContextMenuBtn"
                             text: "Append to Playlist"
-                            contentItem: Text {
-                                text: parent.text
-                                color: "#E5A00D"
-                                font.pixelSize: 16
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 saveQueueDialog.targetKeys = root.getSelectedOrCurrentRatingKeys();
                                 saveQueueDialog.isSelectionMode = true;
@@ -1062,31 +1092,18 @@ Item {
                                 saveQueueDialog.open();
                             }
                         }
-                        MenuItem {
+                        FlexMenuItem {
                             objectName: "queueCopyTitleMenuItem"
                             text: "Copy Title"
-                            contentItem: Text {
-                                text: parent.text
-                                color: "#E5A00D"
-                                font.pixelSize: 16
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.copyToClipboard) {
                                     mainWindow.copyToClipboard(playlistItemContextMenu.trackTitle);
                                 }
                             }
                         }
-                        MenuItem {
+                        FlexMenuItem {
                             text: "Delete"
-                            contentItem: Text {
-                                text: parent.text
-                                color: "#FF6B6B"
-                                font.pixelSize: 16
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
+                            danger: true
                             onTriggered: {
                                 root.deleteSelectedItems();
                             }
@@ -1316,79 +1333,38 @@ Item {
         return keys.join(",");
     }
 
+    function resolvePlaylistEndpoint() {
+        if (!appCtrl || !appCtrl.detailsModel) return null;
+        var primaryUrl = appCtrl.connectionManager ? appCtrl.connectionManager.activeUrl : "";
+        var primaryToken = (typeof appSettings !== "undefined" && appSettings) ? appSettings.token : "";
+        return PlexUrlHelper.resolveServerEndpoint(
+            appCtrl.currentServerUrl,
+            appCtrl.currentServerToken,
+            primaryUrl,
+            primaryToken
+        );
+    }
+
+    function trackPlaylistMutation(requestId) {
+        if (requestId > 0) {
+            root._pendingPlaylistMutationIds[requestId.toString()] = true;
+        }
+    }
+
     function saveQueueAsNewPlaylist(title, keysStr) {
-        var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
-        var token = appCtrl.currentServerToken || "dummy";
-        if (!url) return;
+        var ep = resolvePlaylistEndpoint();
+        if (!ep) return;
         if (!keysStr) keysStr = getQueueRatingKeys();
         if (!keysStr) return;
-        
-        var req = new XMLHttpRequest();
-        req.open("GET", url + "/");
-        req.setRequestHeader("X-Plex-Token", token);
-        req.setRequestHeader("Accept", "application/json");
-        req.onreadystatechange = function() {
-            if (req.readyState === XMLHttpRequest.DONE && req.status === 200) {
-                var json = JSON.parse(req.responseText);
-                var machineId = json.MediaContainer.machineIdentifier;
-                
-                var postReq = new XMLHttpRequest();
-                var uri = "server://" + machineId + "/com.plexapp.plugins.library/library/metadata/" + keysStr;
-                postReq.open("POST", url + "/playlists?type=audio&smart=0&title=" + encodeURIComponent(title) + "&uri=" + encodeURIComponent(uri));
-                postReq.setRequestHeader("X-Plex-Token", token);
-                postReq.setRequestHeader("Accept", "application/json");
-                postReq.onreadystatechange = function() {
-                    if (postReq.readyState === XMLHttpRequest.DONE) {
-                        console.warn("Created playlist:", postReq.status);
-                        root.loadPlexPlaylists();
-                    }
-                };
-                postReq.send();
-            }
-        };
-        req.send();
+        trackPlaylistMutation(appCtrl.detailsModel.createAudioPlaylist(ep.url, ep.token, title, keysStr));
     }
 
     function replacePlaylistWithQueue(playlistId, keysStr) {
-        var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
-        var token = appCtrl.currentServerToken || "dummy";
-        if (!url) return;
+        var ep = resolvePlaylistEndpoint();
+        if (!ep) return;
         if (!keysStr) keysStr = getQueueRatingKeys();
         if (!keysStr) return;
-        
-        var req = new XMLHttpRequest();
-        req.open("GET", url + "/");
-        req.setRequestHeader("X-Plex-Token", token);
-        req.setRequestHeader("Accept", "application/json");
-        req.onreadystatechange = function() {
-            if (req.readyState === XMLHttpRequest.DONE && req.status === 200) {
-                var json = JSON.parse(req.responseText);
-                var machineId = json.MediaContainer.machineIdentifier;
-                
-                var delReq = new XMLHttpRequest();
-                delReq.open("DELETE", url + "/playlists/" + playlistId + "/items");
-                delReq.setRequestHeader("X-Plex-Token", token);
-                delReq.setRequestHeader("Accept", "application/json");
-                delReq.onreadystatechange = function() {
-                    if (delReq.readyState === XMLHttpRequest.DONE) {
-                        var putReq = new XMLHttpRequest();
-                        var uri = "server://" + machineId + "/com.plexapp.plugins.library/library/metadata/" + keysStr;
-                        putReq.open("PUT", url + "/playlists/" + playlistId + "/items?uri=" + encodeURIComponent(uri));
-                        putReq.setRequestHeader("X-Plex-Token", token);
-                        putReq.setRequestHeader("Accept", "application/json");
-                        putReq.onreadystatechange = function() {
-                            if (putReq.readyState === XMLHttpRequest.DONE) {
-                                console.warn("Replaced playlist:", putReq.status);
-                                root.loadPlexPlaylists();
-                            }
-                        };
-                        putReq.send();
-                    }
-                };
-                delReq.send();
-            }
-        };
-        req.send();
+        trackPlaylistMutation(appCtrl.detailsModel.replacePlaylistItems(ep.url, ep.token, playlistId, keysStr));
     }
 
     function openSaveQueueDialogForItems(targetKeys) {
@@ -1464,558 +1440,35 @@ Item {
     }
 
     function appendQueueToPlaylist(playlistId, keysStr) {
-        var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
-        var token = appCtrl.currentServerToken || "dummy";
-        if (!url) return;
+        var ep = resolvePlaylistEndpoint();
+        if (!ep) return;
         if (!keysStr) keysStr = getQueueRatingKeys();
         if (!keysStr) return;
-        
-        var req = new XMLHttpRequest();
-        req.open("GET", url + "/");
-        req.setRequestHeader("X-Plex-Token", token);
-        req.setRequestHeader("Accept", "application/json");
-        req.onreadystatechange = function() {
-            if (req.readyState === XMLHttpRequest.DONE && req.status === 200) {
-                var json = JSON.parse(req.responseText);
-                var machineId = json.MediaContainer.machineIdentifier;
-                
-                var putReq = new XMLHttpRequest();
-                var uri = "server://" + machineId + "/com.plexapp.plugins.library/library/metadata/" + keysStr;
-                putReq.open("PUT", url + "/playlists/" + playlistId + "/items?uri=" + encodeURIComponent(uri));
-                putReq.setRequestHeader("X-Plex-Token", token);
-                putReq.setRequestHeader("Accept", "application/json");
-                putReq.onreadystatechange = function() {
-                    if (putReq.readyState === XMLHttpRequest.DONE) {
-                        console.warn("Appended to playlist:", putReq.status);
-                        root.loadPlexPlaylists();
-                    }
-                };
-                putReq.send();
-            }
-        };
-        req.send();
+        trackPlaylistMutation(appCtrl.detailsModel.appendPlaylistItems(ep.url, ep.token, playlistId, keysStr));
     }
 
 
     function deletePlexPlaylist(playlistId) {
-        var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
-        var token = appCtrl.currentServerToken || "dummy";
-        if (!url) return;
-        
-        var req = new XMLHttpRequest();
-        req.open("DELETE", url + "/playlists/" + playlistId);
-        req.setRequestHeader("X-Plex-Token", token);
-        req.setRequestHeader("Accept", "application/json");
-        req.onreadystatechange = function() {
-            if (req.readyState === XMLHttpRequest.DONE) {
-                console.warn("Deleted playlist:", req.status);
-                root.loadPlexPlaylists();
-            }
-        };
-        req.send();
+        var ep = resolvePlaylistEndpoint();
+        if (!ep) return;
+        trackPlaylistMutation(appCtrl.detailsModel.deletePlaylist(ep.url, ep.token, playlistId));
     }
 
-    Popup {
+    SavePlaylistDialog {
         id: saveQueueDialog
-        objectName: "saveQueueDialog"
-        property string selectedPlaylistId: ""
-        property string selectedPlaylistTitle: ""
-        property bool isSelectionMode: false
-        property string targetKeys: ""
-        
-        onOpened: {
-            playlistNameInput.text = "";
-            selectedPlaylistId = "";
-            selectedPlaylistTitle = "";
-            existingPlaylistsView.forceLayout();
+        playlistsModel: plexPlaylistsModel
+        onCreatePlaylistRequested: function(title, targetKeys) {
+            root.saveQueueAsNewPlaylist(title, targetKeys);
         }
-
-        anchors.centerIn: parent
-        width: 400
-        height: 550
-        modal: true
-        focus: true
-        padding: 0
-        background: Rectangle {
-            color: "#111"
-            border.color: "#444"
-            radius: 8
+        onReplacePlaylistRequested: function(playlistId, targetKeys) {
+            root.replacePlaylistWithQueue(playlistId, targetKeys);
         }
-        
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: 20
-            spacing: 15
-            
-            Text {
-                text: saveQueueDialog.isSelectionMode ? "Append or Create playlist" : "Save Queue to Playlist"
-                color: "white"
-                font.pixelSize: 18
-                font.bold: true
-            }
-            
-            Rectangle {
-                Layout.fillWidth: true
-                height: 40
-                color: "#222"
-                radius: 4
-                border.color: "#444"
-                
-                TextInput {
-                    id: playlistNameInput
-                    objectName: "playlistNameInput"
-                    anchors.fill: parent
-                    anchors.margins: 10
-                    color: "white"
-                    verticalAlignment: TextInput.AlignVCenter
-                    font.pixelSize: 14
-                    clip: true
-                    
-                    onTextChanged: {
-                        if (text !== saveQueueDialog.selectedPlaylistTitle) {
-                            saveQueueDialog.selectedPlaylistId = "";
-                            saveQueueDialog.selectedPlaylistTitle = "";
-                        }
-                    }
-                    
-                    Text {
-                        text: "Search or enter playlist name..."
-                        color: "#888"
-                        font.pixelSize: 14
-                        visible: parent.text === ""
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-                }
-            }
-            
-            ListView {
-                id: existingPlaylistsView
-                objectName: "existingPlaylistsView"
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                model: plexPlaylistsModel
-                
-                ScrollBar.vertical: ScrollBar {
-                    active: hovered || existingPlaylistsView.moving
-                    policy: ScrollBar.AsNeeded
-                    background: Rectangle { color: "transparent" }
-                    contentItem: Rectangle {
-                        implicitWidth: 6
-                        radius: 3
-                        color: parent.active ? "#80ffffff" : "#40ffffff"
-                    }
-                }
-                
-                delegate: ItemDelegate {
-                    objectName: "plOpt_" + model.ratingKey
-                    property string searchText: playlistNameInput.text
-                    property string myTitle: model.title !== undefined ? model.title : ""
-                    property bool match: searchText === "" || (myTitle !== "" && myTitle.toLowerCase().indexOf(searchText.toLowerCase()) !== -1)
-                    width: ListView.view.width
-                    height: match ? 50 : 0
-                    visible: match
-                    text: myTitle !== "" ? myTitle : "Unnamed Playlist"
-                    
-                    contentItem: Text {
-                        text: parent.text
-                        color: "white"
-                        font.pixelSize: 14
-                        verticalAlignment: Text.AlignVCenter
-                        leftPadding: 10
-                        elide: Text.ElideRight
-                        font.bold: saveQueueDialog.selectedPlaylistId === model.ratingKey
-                    }
-                    
-                    background: Rectangle {
-                        color: saveQueueDialog.selectedPlaylistId === model.ratingKey ? "#444" : (parent.hovered ? "#333" : "transparent")
-                        radius: 4
-                    }
-                    
-                    onClicked: {
-                        saveQueueDialog.selectedPlaylistId = model.ratingKey;
-                        saveQueueDialog.selectedPlaylistTitle = model.title;
-                        playlistNameInput.text = model.title;
-                    }
-                }
-            }
-            
-            Item {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 40
-                visible: playlistNameInput.text !== "" || saveQueueDialog.selectedPlaylistId !== ""
-                
-                RowLayout {
-                    anchors.fill: parent
-                    spacing: 10
-                    
-                    // Create New Button
-                FlexButton {
-                    id: createPlaylistBtn
-                    objectName: "createPlaylistBtn"
-                    variant: "primary"
-                    text: "Save as New Playlist"
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 40
-                    font.pixelSize: 14
-                    buttonRadius: 6
-                    visible: saveQueueDialog.selectedPlaylistId === "" && playlistNameInput.text !== ""
-                    onClicked: {
-                        if (playlistNameInput.text !== "") {
-                            root.saveQueueAsNewPlaylist(playlistNameInput.text, saveQueueDialog.targetKeys);
-                            saveQueueDialog.close();
-                        }
-                    }
-                }
-                
-                // Replace Button
-                FlexButton {
-                    id: replacePlaylistBtn
-                    objectName: "replacePlaylistBtn"
-                    variant: "primary"
-                    text: "Update Playlist"
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 40
-                    font.pixelSize: 14
-                    buttonRadius: 6
-                    visible: saveQueueDialog.selectedPlaylistId !== "" && !saveQueueDialog.isSelectionMode
-                    onClicked: {
-                        root.replacePlaylistWithQueue(saveQueueDialog.selectedPlaylistId, saveQueueDialog.targetKeys);
-                        saveQueueDialog.close();
-                    }
-                }
-                
-                // Append Button
-                FlexButton {
-                    id: appendPlaylistBtn
-                    objectName: "appendPlaylistBtn"
-                    variant: "secondary"
-                    text: "Append to Playlist"
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 40
-                    font.pixelSize: 14
-                    buttonRadius: 6
-                    visible: saveQueueDialog.selectedPlaylistId !== ""
-                    onClicked: {
-                        root.appendQueueToPlaylist(saveQueueDialog.selectedPlaylistId, saveQueueDialog.targetKeys);
-                        saveQueueDialog.close();
-                    }
-                }
-            }
-            }
+        onAppendPlaylistRequested: function(playlistId, targetKeys) {
+            root.appendQueueToPlaylist(playlistId, targetKeys);
         }
     }
-                    Dialog {
-                        id: detailsDialog
-                        objectName: "detailsDialog"
-                        property string trackPath: ""
-                        property string trackSize: ""
-                        property string trackBitrate: ""
-                        property real clickX: 0
-                        property real clickY: 0
-                        
-                        width: 600
-                        height: 400
-                        
-                        parent: Overlay.overlay
-                        x: Math.min(Math.max(0, detailsDialog.clickX), parent ? parent.width - width : 0)
-                        y: Math.min(Math.max(0, detailsDialog.clickY), parent ? parent.height - height : 0)
-                        modal: true
-                        dim: true
-                        
-                        enter: Transition {
-                            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 200 }
-                            NumberAnimation { property: "scale"; from: 0.95; to: 1.0; duration: 200; easing.type: Easing.OutBack }
-                        }
-                        exit: Transition {
-                            NumberAnimation { property: "opacity"; from: 1.0; to: 0.0; duration: 150 }
-                            NumberAnimation { property: "scale"; from: 1.0; to: 0.95; duration: 150; easing.type: Easing.InBack }
-                        }
-                        
-                        background: Rectangle {
-                            color: "#1A1B26"
-                            radius: 12
-                            border.color: "#33354D"
-                            border.width: 1
-                            
-                            MouseArea {
-                                width: 20
-                                height: 20
-                                anchors.right: parent.right
-                                anchors.bottom: parent.bottom
-                                cursorShape: Qt.SizeFDiagCursor
-                                
-                                property real startX
-                                property real startY
-                                property real startW
-                                property real startH
-                                
-                                onPressed: function(mouse) {
-                                    startX = mouse.x
-                                    startY = mouse.y
-                                    startW = detailsDialog.width
-                                    startH = detailsDialog.height
-                                }
-                                onPositionChanged: function(mouse) {
-                                    if (pressed) {
-                                        detailsDialog.width = Math.max(400, startW + (mouse.x - startX))
-                                        detailsDialog.height = Math.max(300, startH + (mouse.y - startY))
-                                    }
-                                }
-                            }
-                            
-                            Text {
-                                text: "↘"
-                                color: "#4C566A"
-                                font.pixelSize: 14
-                                anchors.right: parent.right
-                                anchors.bottom: parent.bottom
-                                anchors.margins: 4
-                            }
-                        }
-                        
-                        contentItem: ColumnLayout {
-                            spacing: 16
-                            anchors.fill: parent
-                            anchors.margins: 20
-                            
-                            Text {
-                                text: "Track Details"
-                                color: "#FFFFFF"
-                                font.pixelSize: 20
-                                font.bold: true
-                                Layout.fillWidth: true
-                            }
-                            Rectangle {
-                                Layout.fillWidth: true
-                                height: 1
-                                color: "#33354D"
-                            }
-                            ScrollView {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                clip: true
-                                contentWidth: availableWidth
-                                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-                                
-                                Column {
-                                    width: parent.width
-                                    spacing: 16
-                                    
-                                    // File Path
-                                    Column {
-                                        spacing: 4
-                                        width: parent.width
-                                        Text {
-                                            text: "File Path"
-                                            color: "#B0B5D3"
-                                            font.pixelSize: 13
-                                            font.bold: true
-                                        }
-                                        Rectangle {
-                                            width: parent.width
-                                            height: Math.max(36, pathEdit.contentHeight + 16)
-                                            color: "#15161E"
-                                            radius: 6
-                                            border.color: "#4C566A"
-                                            border.width: 1
-                                            
-                                            TextEdit {
-                                                id: pathEdit
-                                                objectName: "pathEdit"
-                                                text: detailsDialog.trackPath
-                                                color: "#E2E8F0"
-                                                font.pixelSize: 14
-                                                wrapMode: Text.WrapAnywhere
-                                                readOnly: true
-                                                selectByMouse: true
-                                                selectionColor: "#81A1C1"
-                                                selectedTextColor: "#2E3440"
-                                                anchors.fill: parent
-                                                anchors.margins: 8
-                                                verticalAlignment: TextEdit.AlignVCenter
-                                                
-                                                MouseArea {
-                                                    anchors.fill: parent
-                                                    acceptedButtons: Qt.RightButton
-                                                    onClicked: function(mouse) {
-                                                        if (mouse.button === Qt.RightButton) {
-                                                            pathMenu.popup();
-                                                        }
-                                                    }
-                                                }
-                                                Menu {
-                                                    id: pathMenu
-                                                    background: Rectangle {
-                                                        color: "#222"
-                                                        radius: 4
-                                                        border.color: "#444"
-                                                        border.width: 1
-                                                    }
-                                                    MenuItem {
-                                                        text: "Copy"
-                                                        contentItem: Text {
-                                                            text: parent.text
-                                                            color: "#E5A00D"
-                                                            font.pixelSize: 16
-                                                            verticalAlignment: Text.AlignVCenter
-                                                        }
-                                                        background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
-                                                        onTriggered: {
-                                                            if (pathEdit.selectedText !== "") pathEdit.copy();
-                                                            else { pathEdit.selectAll(); pathEdit.copy(); pathEdit.deselect(); }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                    
-                                    // File Size
-                                    Column {
-                                        spacing: 4
-                                        width: parent.width
-                                        Text {
-                                            text: "File Size"
-                                            color: "#B0B5D3"
-                                            font.pixelSize: 13
-                                            font.bold: true
-                                        }
-                                        Rectangle {
-                                            width: parent.width
-                                            height: 36
-                                            color: "#15161E"
-                                            radius: 6
-                                            border.color: "#4C566A"
-                                            border.width: 1
-                                            
-                                            TextEdit {
-                                                id: sizeEdit
-                                                objectName: "sizeEdit"
-                                                text: detailsDialog.trackSize
-                                                color: "#E2E8F0"
-                                                font.pixelSize: 14
-                                                readOnly: true
-                                                selectByMouse: true
-                                                selectionColor: "#81A1C1"
-                                                selectedTextColor: "#2E3440"
-                                                anchors.fill: parent
-                                                anchors.margins: 8
-                                                verticalAlignment: TextEdit.AlignVCenter
-                                                
-                                                MouseArea {
-                                                    anchors.fill: parent
-                                                    acceptedButtons: Qt.RightButton
-                                                    onClicked: function(mouse) {
-                                                        if (mouse.button === Qt.RightButton) sizeMenu.popup();
-                                                    }
-                                                }
-                                                Menu {
-                                                    id: sizeMenu
-                                                    background: Rectangle {
-                                                        color: "#222"
-                                                        radius: 4
-                                                        border.color: "#444"
-                                                        border.width: 1
-                                                    }
-                                                    MenuItem {
-                                                        text: "Copy"
-                                                        contentItem: Text {
-                                                            text: parent.text
-                                                            color: "#E5A00D"
-                                                            font.pixelSize: 16
-                                                            verticalAlignment: Text.AlignVCenter
-                                                        }
-                                                        background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
-                                                        onTriggered: {
-                                                            if (sizeEdit.selectedText !== "") sizeEdit.copy();
-                                                            else { sizeEdit.selectAll(); sizeEdit.copy(); sizeEdit.deselect(); }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                    
-                                    // Bitrate
-                                    Column {
-                                        spacing: 4
-                                        width: parent.width
-                                        Text {
-                                            text: "Bitrate"
-                                            color: "#B0B5D3"
-                                            font.pixelSize: 13
-                                            font.bold: true
-                                        }
-                                        Rectangle {
-                                            width: parent.width
-                                            height: 36
-                                            color: "#15161E"
-                                            radius: 6
-                                            border.color: "#4C566A"
-                                            border.width: 1
-                                            
-                                            TextEdit {
-                                                id: bitrateEdit
-                                                objectName: "bitrateEdit"
-                                                text: detailsDialog.trackBitrate
-                                                color: "#E2E8F0"
-                                                font.pixelSize: 14
-                                                readOnly: true
-                                                selectByMouse: true
-                                                selectionColor: "#81A1C1"
-                                                selectedTextColor: "#2E3440"
-                                                anchors.fill: parent
-                                                anchors.margins: 8
-                                                verticalAlignment: TextEdit.AlignVCenter
-                                                
-                                                MouseArea {
-                                                    anchors.fill: parent
-                                                    acceptedButtons: Qt.RightButton
-                                                    onClicked: function(mouse) {
-                                                        if (mouse.button === Qt.RightButton) bitrateMenu.popup();
-                                                    }
-                                                }
-                                                Menu {
-                                                    id: bitrateMenu
-                                                    background: Rectangle {
-                                                        color: "#222"
-                                                        radius: 4
-                                                        border.color: "#444"
-                                                        border.width: 1
-                                                    }
-                                                    MenuItem {
-                                                        text: "Copy"
-                                                        contentItem: Text {
-                                                            text: parent.text
-                                                            color: "#E5A00D"
-                                                            font.pixelSize: 16
-                                                            verticalAlignment: Text.AlignVCenter
-                                                        }
-                                                        background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
-                                                        onTriggered: {
-                                                            if (bitrateEdit.selectedText !== "") bitrateEdit.copy();
-                                                            else { bitrateEdit.selectAll(); bitrateEdit.copy(); bitrateEdit.deselect(); }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            Item { Layout.fillHeight: true }
-                            FlexButton {
-                                objectName: "trackDetailsCloseButton"
-                                variant: "secondary"
-                                text: "Close"
-                                Layout.alignment: Qt.AlignRight
-                                minWidth: 90
-                                implicitHeight: 36
-                                font.pixelSize: 14
-                                buttonRadius: 6
-                                onClicked: detailsDialog.close()
-                            }
-                        }
-                    }
+
+    TrackDetailsDialog {
+        id: detailsDialog
+    }
 }

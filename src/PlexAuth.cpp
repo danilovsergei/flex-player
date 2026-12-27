@@ -4,10 +4,26 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonArray>
+#include <QSettings>
+#include <QCoreApplication>
+#include <QDir>
+#include <QStandardPaths>
 #include <QDebug>
+#include <cmath>
 
 PlexAuth::PlexAuth(QObject *parent) : QObject(parent), m_isPolling(false) {
-    m_clientId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const QString envVal = qEnvironmentVariable("FLEX_PLAYER_TEST_MODE");
+    const bool isTest = (!envVal.isEmpty() && envVal != QStringLiteral("0"))
+        || QCoreApplication::applicationName() == QStringLiteral("flex-player-test");
+    const QString configDir = QStandardPaths::writableLocation(isTest ? QStandardPaths::TempLocation : QStandardPaths::ConfigLocation)
+        + (isTest ? QStringLiteral("/flex-player-test") : QStringLiteral("/flex-player"));
+    QDir().mkpath(configDir);
+    QSettings settings(configDir + QStringLiteral("/config.ini"), QSettings::IniFormat);
+    m_clientId = settings.value(QStringLiteral("Auth/clientId")).toString();
+    if (m_clientId.isEmpty()) {
+        m_clientId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        settings.setValue(QStringLiteral("Auth/clientId"), m_clientId);
+    }
     connect(&m_pollTimer, &QTimer::timeout, this, &PlexAuth::pollPlex);
 }
 
@@ -29,6 +45,7 @@ void PlexAuth::setIsPolling(bool polling) {
 }
 
 void PlexAuth::requestPin() {
+    cancelLogin();
     QUrl url("https://plex.tv/api/v2/pins");
     QUrlQuery query;
     query.addQueryItem("strong", "true");
@@ -38,8 +55,10 @@ void PlexAuth::requestPin() {
 
     QNetworkRequest request(url);
     request.setRawHeader("Accept", "application/json");
+    request.setTransferTimeout(15000);
 
     QNetworkReply *reply = m_manager.post(request, QByteArray());
+    reply->setProperty("loginGen", m_loginGen);
     connect(reply, &QNetworkReply::finished, this, &PlexAuth::onPinRequested);
 }
 
@@ -48,6 +67,10 @@ void PlexAuth::onPinRequested() {
     if (!reply) return;
     reply->deleteLater();
 
+    if (reply->property("loginGen").toULongLong() != m_loginGen) {
+        return;
+    }
+
     if (reply->error() != QNetworkReply::NoError) {
         emit authError("Failed to request PIN: " + reply->errorString());
         return;
@@ -55,15 +78,30 @@ void PlexAuth::onPinRequested() {
 
     QJsonDocument doc = QJsonDocument::fromJson(reply->readAll());
     QJsonObject obj = doc.object();
-    m_pinId = QString::number(obj["id"].toInt());
-    setPinCode(obj["code"].toString());
-    
+    constexpr double kMaxSafeJsonInt = 9007199254740991.0;
+    const QJsonValue idVal = obj["id"];
+    double idDouble = idVal.isDouble() ? idVal.toDouble() : -1.0;
+    const QString code = obj["code"].toString();
+    if (!std::isfinite(idDouble) || idDouble <= 0 || idDouble > kMaxSafeJsonInt || idDouble != std::floor(idDouble) || code.isEmpty()) {
+        emit authError(QStringLiteral("Invalid PIN response from Plex."));
+        return;
+    }
+    m_pinId = QString::number(static_cast<qlonglong>(idDouble));
+    setPinCode(code);
+    m_pollAttempts = 0;
+
     setIsPolling(true);
     m_pollTimer.start(3000);
 }
 
 void PlexAuth::pollPlex() {
     if (m_pinId.isEmpty()) return;
+
+    if (++m_pollAttempts > kMaxPollAttempts) {
+        cancelLogin();
+        emit authError(QStringLiteral("Plex login timed out. Please try again."));
+        return;
+    }
 
     QUrl url("https://plex.tv/api/v2/pins/" + m_pinId);
     QUrlQuery query;
@@ -72,8 +110,10 @@ void PlexAuth::pollPlex() {
 
     QNetworkRequest request(url);
     request.setRawHeader("Accept", "application/json");
+    request.setTransferTimeout(15000);
 
     QNetworkReply *reply = m_manager.get(request);
+    reply->setProperty("loginGen", m_loginGen);
     connect(reply, &QNetworkReply::finished, this, &PlexAuth::onPollFinished);
 }
 
@@ -82,44 +122,75 @@ void PlexAuth::onPollFinished() {
     if (!reply) return;
     reply->deleteLater();
 
+    if (!m_isPolling || reply->property("loginGen").toULongLong() != m_loginGen) {
+        return;
+    }
+
     if (reply->error() != QNetworkReply::NoError) {
         return;
     }
 
     QJsonDocument doc = QJsonDocument::fromJson(reply->readAll());
     QJsonObject obj = doc.object();
-    
+
     if (obj.contains("authToken") && !obj["authToken"].isNull() && !obj["authToken"].toString().isEmpty()) {
+        ++m_fetchServersGen;
+        if (m_activeServersReply) {
+            m_activeServersReply->abort();
+            m_activeServersReply.clear();
+        }
         cancelLogin();
         emit tokenReceived(obj["authToken"].toString());
     }
 }
 
 void PlexAuth::fetchServers(const QString &token) {
+    const quint64 gen = ++m_fetchServersGen;
+    if (m_activeServersReply) {
+        m_activeServersReply->abort();
+        m_activeServersReply.clear();
+    }
     if (token.isEmpty()) return;
 
     QUrl url("https://plex.tv/api/v2/resources");
     QUrlQuery query;
     query.addQueryItem("includeHttps", "1");
-    query.addQueryItem("X-Plex-Token", token);
     url.setQuery(query);
 
     QNetworkRequest request(url);
     request.setRawHeader("X-Plex-Product", "Flex Player");
     request.setRawHeader("X-Plex-Client-Identifier", m_clientId.toUtf8());
+    request.setRawHeader("X-Plex-Token", token.toUtf8());
     request.setRawHeader("Accept", "application/json");
+    request.setTransferTimeout(15000);
 
     QNetworkReply *reply = m_manager.get(request);
+    reply->setProperty("fetchServersGen", gen);
+    m_activeServersReply = reply;
     connect(reply, &QNetworkReply::finished, this, &PlexAuth::onServersFetched);
 }
 
 void PlexAuth::onServersFetched() {
     QNetworkReply *reply = qobject_cast<QNetworkReply *>(sender());
     if (!reply) return;
+    if (m_activeServersReply == reply) {
+        m_activeServersReply.clear();
+    }
     reply->deleteLater();
 
+    if (reply->property("fetchServersGen").toULongLong() != m_fetchServersGen) {
+        return;
+    }
+
+    const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    if (httpStatus == 401 || reply->error() == QNetworkReply::AuthenticationRequiredError) {
+        const QString msg = QStringLiteral("Cannot log in to Plex: your session token is expired or invalid. Please sign in again.");
+        emit authTokenExpired(msg);
+        return;
+    }
+
     if (reply->error() != QNetworkReply::NoError) {
-        emit authError("Failed to fetch servers: " + reply->errorString());
+        emit serversFetchError("Failed to fetch servers: " + reply->errorString());
         return;
     }
 
@@ -136,7 +207,7 @@ void PlexAuth::onServersFetched() {
             server["accessToken"] = obj["accessToken"].toString();
             server["owned"] = obj["owned"].toBool() || obj["owned"].toString() == "1";
             server["sourceTitle"] = obj["sourceTitle"].toString();
-            
+
             QVariantList connections;
             QJsonArray connArray = obj["connections"].toArray();
             for (const QJsonValue &connValue : connArray) {
@@ -158,9 +229,10 @@ void PlexAuth::onServersFetched() {
 }
 
 void PlexAuth::cancelLogin() {
+    ++m_loginGen;
     m_pollTimer.stop();
     setIsPolling(false);
     setPinCode("");
     m_pinId = "";
+    m_pollAttempts = 0;
 }
-

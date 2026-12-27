@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Theme.js" as Theme
 
 Rectangle {
     id: root
@@ -12,7 +13,7 @@ Rectangle {
     
     property var rootApp
     readonly property alias searchPopup: searchPopup
-    property color plexOrange: "#E5A00D"
+    property color plexOrange: Theme.accent
 
     signal settingsRequested()
     signal sidebarToggleRequested()
@@ -84,7 +85,7 @@ Rectangle {
                 color: "#2e2e2e"
                 radius: 15
                 border.width: 1
-                border.color: searchField.activeFocus ? "#E5A00D" : "#666666"
+                border.color: searchField.activeFocus ? Theme.accent : "#666666"
             }
             leftPadding: 15
             rightPadding: 15

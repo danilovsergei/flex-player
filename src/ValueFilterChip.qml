@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import flex.plex 1.0
+import "Theme.js" as Theme
 
 Rectangle {
     id: root
@@ -17,7 +18,7 @@ Rectangle {
     visible: isAdded
     
     property bool active: selectedValue !== ""
-    property color activeColor: "#E5A00D"
+    property color activeColor: Theme.accent
     property int maxPopupWidth: 250
     
     signal valueSelected(string value)

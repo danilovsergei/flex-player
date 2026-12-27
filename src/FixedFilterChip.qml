@@ -1,13 +1,14 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Theme.js" as Theme
 
 Rectangle {
     id: root
     
     property string text: "Filter"
     property bool active: false
-    property color activeColor: "#E5A00D"
+    property color activeColor: Theme.accent
     signal clicked()
     
     height: 32

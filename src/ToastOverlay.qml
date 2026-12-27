@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import "Theme.js" as Theme
 
 Item {
     id: toastRoot
@@ -67,7 +68,7 @@ Item {
             height: Math.max(40, actionErrorToastRow.implicitHeight + 14)
             radius: 8
             color: "#1a1a1a"
-            border.color: "#FF6B6B"
+            border.color: Theme.danger
             border.width: 1
             Accessible.role: Accessible.AlertMessage
             Accessible.name: actionErrorToastTimer.running ? toastRoot.actionErrorToastMessage : ""
@@ -116,7 +117,7 @@ Item {
                     id: actionErrorToastText
                     text: toastRoot.actionErrorToastMessage
                     textFormat: Text.PlainText
-                    color: "#FF6B6B"
+                    color: Theme.danger
                     font.pixelSize: 14
                     font.bold: true
                     wrapMode: Text.WordWrap
@@ -159,7 +160,7 @@ Item {
                     background: Rectangle {
                         radius: 4
                         color: errorToastDismissBtn.down ? "#111111" : (errorToastDismissBtn.hovered ? "#333333" : "transparent")
-                        border.color: errorToastDismissBtn.visualFocus ? "#E5A00D" : "transparent"
+                        border.color: errorToastDismissBtn.visualFocus ? Theme.accent : "transparent"
                         border.width: errorToastDismissBtn.visualFocus ? 2 : 0
                     }
 
@@ -215,7 +216,7 @@ Item {
 
                 Text {
                     text: "Copied!"
-                    color: "#4CAF50"
+                    color: Theme.success
                     font.pixelSize: 14
                     font.bold: true
                     anchors.verticalCenter: parent.verticalCenter

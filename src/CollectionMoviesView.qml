@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import flex.plex 1.0
+import "Theme.js" as Theme
 
 Item {
     implicitWidth: 1280
@@ -15,7 +16,7 @@ Item {
 
     objectName: "collectionMoviesView"
     
-    property color plexOrange: "#E5A00D"
+    property color plexOrange: Theme.accent
     property var collectionMoviesModel
     property Component movieDelegate
     property var appSettings: null

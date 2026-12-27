@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Window
+import "Theme.js" as Theme
 
 TextEdit {
     id: root
@@ -12,7 +13,7 @@ TextEdit {
     textFormat: TextEdit.PlainText
     selectByMouse: root.copyEnabled
     activeFocusOnTab: root.copyEnabled && root.text !== ""
-    selectionColor: "#E5A00D"
+    selectionColor: Theme.accent
     selectedTextColor: "#111111"
     wrapMode: TextEdit.WordWrap
     topPadding: 0
@@ -45,7 +46,7 @@ TextEdit {
         color: "transparent"
         radius: 4
         border.width: 1
-        border.color: "#E5A00D"
+        border.color: Theme.accent
         visible: root.activeFocus && root.activeFocusOnTab && root.copyEnabled && root.text !== ""
     }
 
@@ -170,7 +171,7 @@ TextEdit {
             text: "Copy"
             contentItem: Text {
                 text: parent.text
-                color: "#E5A00D"
+                color: Theme.accent
                 font.pixelSize: 16
                 verticalAlignment: Text.AlignVCenter
             }

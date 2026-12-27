@@ -293,7 +293,7 @@ TestCase {
         var railModel = findChild(playlistsRail, "delegateRecentModel")
         verify(railModel !== null)
 
-        tryVerify(function() { return railModel.rowCount() > 0 }, 5000, "Music recommended rail should load")
+        tryVerify(function() { return railModel.rowCount() > 0 && musicView.plexPlaylistsModel.count > 0 }, 5000, "Music recommended rail and playlists should load")
         queueView.playlistModel.append({ title: "Keep Me Queued", artist: "A", album: "B", duration: 120000, mediaUrl: "", isSelected: false, ratingKey: "q1" })
 
         setRefreshMode(true)
@@ -305,9 +305,11 @@ TestCase {
         compare(String(queueView.playlistModel.get(0).title), "Keep Me Queued")
 
         musicView.leftViewMode = 1
+        var playlistsTitleBefore = String(musicView.plexPlaylistsModel.get(0).title)
         pushSseEvent("event=timeline&itemID=p1&sectionID=3&state=5")
         tryVerify(function() {
             return musicView.plexPlaylistsModel.count > 0 &&
+                   String(musicView.plexPlaylistsModel.get(0).title) !== playlistsTitleBefore &&
                    String(musicView.plexPlaylistsModel.get(0).title).indexOf("(v") !== -1
         }, 5000, "SSE timeline should refresh Music playlists list")
         compare(queueView.playlistModel.count, 1, "SSE timeline must not clear active audio queue")

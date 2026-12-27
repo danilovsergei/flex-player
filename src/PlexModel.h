@@ -3,9 +3,11 @@
 #include <QAbstractListModel>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
+#include <QNetworkRequest>
 #include <QList>
 #include <QString>
 #include <QStringList>
+#include <functional>
 #include "PlexConnectionManager.h"
 
 struct Movie {
@@ -88,6 +90,10 @@ public:
     Q_INVOKABLE void addToCollection(const QString &serverUrl, const QString &token, const QString &collectionId, const QString &ids);
     Q_INVOKABLE void createSmartCollection(const QString &serverUrl, const QString &token, const QString &title, const QString &typeStr, const QString &sectionId, const QString &queryString);
     Q_INVOKABLE void updateSmartCollection(const QString &serverUrl, const QString &token, const QString &collectionId, const QString &sectionId, const QString &queryString);
+    Q_INVOKABLE quint64 createAudioPlaylist(const QString &serverUrl, const QString &token, const QString &title, const QString &keysStr);
+    Q_INVOKABLE quint64 replacePlaylistItems(const QString &serverUrl, const QString &token, const QString &playlistId, const QString &keysStr);
+    Q_INVOKABLE quint64 appendPlaylistItems(const QString &serverUrl, const QString &token, const QString &playlistId, const QString &keysStr);
+    Q_INVOKABLE quint64 deletePlaylist(const QString &serverUrl, const QString &token, const QString &playlistId);
     Q_INVOKABLE void checkConnection(const QString &serverUrl, const QString &token, bool isTestMode = false);
     Q_INVOKABLE void loadMockData(const QStringList &mockPaths, const QString &type = "movie", qint64 mockViewOffset = 0, qint64 mockDuration = 0, bool mockIsWatched = false);
     Q_INVOKABLE void playVideo(const QString &mediaUrl);
@@ -114,19 +120,29 @@ signals:
     void currentServerUrlChanged();
     void smartCollectionCreated();
     void smartCollectionUpdated();
+    void playlistMutated(quint64 requestId, bool success, const QString &errorMessage);
 
 private slots:
     void onReplyFinished(QNetworkReply *reply);
 
 private:
+    static QString normalizeServerUrl(const QString &url);
     QString resolveUrl(const QString &requestedUrl) const;
+    QString resolveToken(const QString &effectiveUrl, const QString &requestedToken) const;
+    QNetworkRequest buildPlexRequest(const QUrl &url, const QString &token, bool isFormPost = false) const;
+    void attachSslIgnore(QNetworkReply *reply) const;
+    void withMachineIdentifier(const QString &effectiveUrl, const QString &effectiveToken, const char *actionName, std::function<void(const QString &machineId)> onReady, std::function<void(const QString &error)> onError = nullptr);
+    void emitQueuedPlaylistError(quint64 requestId, const QString &message);
+    void emitPlaylistMutationResult(quint64 requestId, QNetworkReply *reply, const char *actionName, const QString &errorPrefix = QString());
     void sendMetadataPut(const QUrl &url, const QString &effectiveUrl, const QString &effectiveToken, const QString &ratingKey, const char *actionName, bool isMatch);
 
     QList<Movie> m_movies;
     QNetworkAccessManager *m_networkManager;
     QString m_serverUrl;
+    QString m_effectiveServerUrl;
     QString m_token;
     PlexConnectionManager *m_connectionManager = nullptr;
     int m_fetchSeq = 0;
+    quint64 m_nextPlaylistMutationId = 0;
 };
 

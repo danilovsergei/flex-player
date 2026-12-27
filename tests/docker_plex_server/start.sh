@@ -6,7 +6,7 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # Default values
 PORT=${1:-32401}
 CONFIG_DIR=${2:-"$SCRIPT_DIR/config"}
-MOVIES_DIR=${3:-"/home/geonix/Movies"}
+MOVIES_DIR=${3:-"${HOME}/Movies"}
 SERIES_DIR=${4:-"$SCRIPT_DIR/media/series"}
 
 echo "Using configuration:"

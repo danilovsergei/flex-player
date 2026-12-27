@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import flex.plex 1.0
+import "Theme.js" as Theme
 
 ScrollView {
     implicitWidth: 1280
@@ -17,7 +18,7 @@ ScrollView {
     property var homeLibrariesList
     property string enabledLibraries: "{}"
     property Component movieDelegate
-    property color plexOrange: "#E5A00D"
+    property color plexOrange: Theme.accent
     readonly property var scrollFlickable: root.contentItem
 
 
@@ -81,10 +82,14 @@ ScrollView {
             Layout.fillWidth: true
             Layout.preferredHeight: 300
             visible: {
+                if (!root.enabledLibraries) return true;
                 var libs = [];
                 try {
                     libs = JSON.parse(root.enabledLibraries);
-                } catch(e) {}
+                } catch(e) {
+                    console.warn("HomeView: failed to parse enabledLibraries:", e);
+                }
+                if (!libs || typeof libs !== "object") return true;
                 return Object.keys(libs).length === 0;
             }
 

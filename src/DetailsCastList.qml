@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Effects
+import "Theme.js" as Theme
 
 Item {
     id: rootItem
@@ -127,7 +128,7 @@ Item {
                 opacity: castHover.hovered ? 1.0 : 0.0
                 Behavior on opacity { NumberAnimation { duration: 200 } }
 
-                Text { anchors.centerIn: parent; text: "❮"; color: castLeftHover.hovered ? "#E5A00D" : "white"; font.pixelSize: 32; font.bold: true }
+                Text { anchors.centerIn: parent; text: "❮"; color: castLeftHover.hovered ? Theme.accent : "white"; font.pixelSize: 32; font.bold: true }
                 HoverHandler { id: castLeftHover }
                 MouseArea { anchors.fill: parent; onClicked: detailsCastList.contentX = Math.max(0, detailsCastList.contentX - 400) }
             }
@@ -142,7 +143,7 @@ Item {
                 opacity: castHover.hovered ? 1.0 : 0.0
                 Behavior on opacity { NumberAnimation { duration: 200 } }
 
-                Text { anchors.centerIn: parent; text: "❯"; color: castRightHover.hovered ? "#E5A00D" : "white"; font.pixelSize: 32; font.bold: true }
+                Text { anchors.centerIn: parent; text: "❯"; color: castRightHover.hovered ? Theme.accent : "white"; font.pixelSize: 32; font.bold: true }
                 HoverHandler { id: castRightHover }
                 MouseArea { anchors.fill: parent; onClicked: detailsCastList.contentX = Math.min(detailsCastList.contentWidth - detailsCastList.width, detailsCastList.contentX + 400) }
             }

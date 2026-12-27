@@ -17,6 +17,9 @@ flex-player.flatpak
 # Scripts and logs
 tests/results/
 *.py
+!tests/mock_server.py
+!tests/mock_server_get.py
+!tests/mock_server_state.py
 *.log
 *.backup.*
 

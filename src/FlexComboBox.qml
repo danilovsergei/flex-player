@@ -36,13 +36,14 @@
  */
 import QtQuick
 import QtQuick.Controls.Basic
+import "Theme.js" as Theme
 
 ComboBox {
     id: control
     background: Rectangle { color: "#222222"; radius: 4 }
     
     contentItem: Text { 
-        text: control.currentText; color: "#E5A00D"; font.pixelSize: 16; 
+        text: control.currentText; color: Theme.accent; font.pixelSize: 16; 
         verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; leftPadding: 10; rightPadding: 30 
     }
     
@@ -57,7 +58,7 @@ ComboBox {
         onPaint: {
             var context = getContext("2d");
             context.reset(); context.moveTo(0, 0); context.lineTo(width, 0); context.lineTo(width / 2, height); context.closePath();
-            context.fillStyle = control.pressed ? "#aaaaaa" : "#E5A00D"; context.fill();
+            context.fillStyle = control.pressed ? "#aaaaaa" : Theme.accent; context.fill();
         }
     }
     
@@ -84,14 +85,14 @@ ComboBox {
         
         contentItem: Text { 
             text: typeof modelData !== "undefined" ? modelData : control.textAt(index)
-            color: delegateItem.highlighted ? "black" : "#E5A00D"
+            color: delegateItem.highlighted ? "black" : Theme.accent
             font.pixelSize: 16
             verticalAlignment: Text.AlignVCenter 
             leftPadding: 10
         }
         
         background: Rectangle { 
-            color: delegateItem.highlighted ? "#E5A00D" : "transparent" 
+            color: delegateItem.highlighted ? Theme.accent : "transparent" 
         }
     }
 }

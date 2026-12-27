@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Theme.js" as Theme
 
 Popup {
     id: matchDialog
@@ -149,7 +150,7 @@ Popup {
                         onPaint: {
                             var ctx = getContext("2d")
                             ctx.reset()
-                            ctx.strokeStyle = (closeBtn.hovered || closeBtn.visualFocus) ? "#E5A00D" : "#cccccc"
+                            ctx.strokeStyle = (closeBtn.hovered || closeBtn.visualFocus) ? Theme.accent : "#cccccc"
                             ctx.lineWidth = 2
                             ctx.lineCap = "round"
                             ctx.beginPath()
@@ -170,7 +171,7 @@ Popup {
                 background: Rectangle {
                     color: closeBtn.hovered ? "#333333" : "transparent"
                     border.width: closeBtn.visualFocus ? 1.5 : 0
-                    border.color: "#E5A00D"
+                    border.color: Theme.accent
                     radius: 4
                 }
                 onClicked: matchDialog.close()
@@ -186,7 +187,7 @@ Popup {
                 height: 40
                 color: "#222"
                 radius: 4
-                border.color: titleInput.activeFocus ? "#E5A00D" : "#444"
+                border.color: titleInput.activeFocus ? Theme.accent : "#444"
 
                 TextInput {
                     id: titleInput
@@ -214,7 +215,7 @@ Popup {
                 height: 40
                 color: "#222"
                 radius: 4
-                border.color: yearInput.activeFocus ? "#E5A00D" : "#444"
+                border.color: yearInput.activeFocus ? Theme.accent : "#444"
 
                 TextInput {
                     id: yearInput
@@ -255,7 +256,7 @@ Popup {
             Layout.fillWidth: true
             visible: matchDialog.isSearching || matchDialog.errorMessage !== ""
             text: matchDialog.isSearching ? "Searching..." : matchDialog.errorMessage
-            color: matchDialog.isSearching ? "#aaaaaa" : "#ff6b6b"
+            color: matchDialog.isSearching ? "#aaaaaa" : Theme.danger
             font.pixelSize: 14
             wrapMode: Text.WordWrap
         }
@@ -277,7 +278,7 @@ Popup {
 
                 background: Rectangle {
                     color: parent.hovered ? "#333" : "#1b1b1b"
-                    border.color: parent.hovered ? "#E5A00D" : "#333"
+                    border.color: parent.hovered ? Theme.accent : "#333"
                     radius: 6
                 }
 

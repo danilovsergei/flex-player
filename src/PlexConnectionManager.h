@@ -18,11 +18,13 @@
 class PlexServerNode : public QObject {
     Q_OBJECT
     QML_ELEMENT
+    QML_UNCREATABLE("Cannot create PlexServerNode in QML")
 
     Q_PROPERTY(QString name READ name NOTIFY nameChanged)
     Q_PROPERTY(QString activeUrl READ activeUrl NOTIFY activeUrlChanged)
     Q_PROPERTY(QString token READ token NOTIFY tokenChanged)
     Q_PROPERTY(bool isOnline READ isOnline NOTIFY isOnlineChanged)
+    Q_PROPERTY(bool isResolving READ isResolving NOTIFY isResolvingChanged)
 
 public:
     explicit PlexServerNode(const QString &name, QNetworkAccessManager *manager, QObject *parent = nullptr);
@@ -31,12 +33,16 @@ public:
     QString activeUrl() const { return m_activeUrl; }
     QString token() const { return m_token; }
     bool isOnline() const { return m_isOnline; }
+    bool isResolving() const { return m_isResolving; }
 
     void setToken(const QString &token);
+    void setHeartbeatPolicy(int intervalMs, bool pingWhenOnline);
     void startProbe(const QVariantList &connections);
+    void reportFailure(const QString &url);
+    void stop();
     Q_INVOKABLE void forceProbe();
 
-    void setIsTestMode(bool test) { m_isTestMode = test; }
+    void setIsTestMode(bool test);
     void setMockResponses(const QMap<QString, bool> &mocks) { m_mockResponses = mocks; }
 
 signals:
@@ -44,6 +50,7 @@ signals:
     void activeUrlChanged();
     void tokenChanged();
     void isOnlineChanged();
+    void isResolvingChanged();
     void resolutionFinished(bool success);
 
 private slots:
@@ -52,8 +59,9 @@ private slots:
     void onRemoteGraceTimeout();
 
 private:
-    void checkUrl(const QString &url, bool isLocal);
+    void checkUrl(const QString &url, bool isLocal, bool isHeartbeat = false);
     void setActiveUrl(const QString &url);
+    void setIsResolving(bool resolving);
     void updateHeartbeatTimer();
     void finalizeResolution(const QString &winner);
     void setIsOnline(bool online);
@@ -64,14 +72,16 @@ private:
     QString m_token;
     bool m_isResolving = false;
     bool m_isOnline = true; // Assume online until probe fails
+    bool m_pingWhenOnline = true;
 
     QTimer m_heartbeatTimer;
     QTimer m_remoteGraceTimer;
     int m_pendingReplies = 0;
-    
+    int m_probeGen = 0;
+
     QString m_pendingRemoteWinner;
     QVariantList m_lastConnections;
-    
+
     bool m_isTestMode = false;
     QMap<QString, bool> m_mockResponses;
 };
@@ -79,13 +89,14 @@ private:
 class PlexConnectionManager : public QObject {
     Q_OBJECT
     QML_ELEMENT
-    
+
     Q_PROPERTY(QString activeUrl READ activeUrl NOTIFY activeUrlChanged)
     Q_PROPERTY(QString token READ token WRITE setToken NOTIFY tokenChanged)
     Q_PROPERTY(bool isResolving READ isResolving NOTIFY isResolvingChanged)
 
 public:
     explicit PlexConnectionManager(QObject *parent = nullptr);
+    ~PlexConnectionManager() override;
 
     QString activeUrl() const;
     QString token() const;
@@ -94,10 +105,10 @@ public:
 
     Q_INVOKABLE void startExhaustiveProbe(const QVariantList &connections);
     Q_INVOKABLE void reportFailure(const QString &url);
-    
+
     Q_INVOKABLE void setIsTestMode(bool test);
     Q_INVOKABLE void setMockResponse(const QString &url, bool success);
-    
+
     Q_INVOKABLE void fetchJson(const QString &url, const QString &token, QJSValue callback);
 
     Q_INVOKABLE void syncServers(const QString &serverListJson, const QString &globalToken);
@@ -109,30 +120,11 @@ signals:
     void isResolvingChanged();
     void resolutionFinished(bool success);
 
-private slots:
-    void onLegacyReplyFinished();
-    void onLegacyHeartbeat();
-    void onLegacyRemoteGraceTimeout();
-
 private:
-    void checkLegacyUrl(const QString &url, bool isLocal);
-    void setLegacyActiveUrl(const QString &url);
-    void updateLegacyHeartbeatTimer();
-    void finalizeLegacyResolution(const QString &winner);
-
     QNetworkAccessManager m_manager;
     QHash<QString, PlexServerNode*> m_servers;
-    
-    // Legacy support for primary server
-    QString m_legacyActiveUrl;
-    QString m_legacyToken;
-    bool m_legacyResolving = false;
-    QTimer m_legacyHeartbeatTimer;
-    QTimer m_legacyRemoteGraceTimer;
-    int m_legacyPendingReplies = 0;
-    QString m_legacyPendingRemoteWinner;
-    QVariantList m_legacyLastConnections;
-    
+    PlexServerNode *m_primaryNode = nullptr;
+
     bool m_isTestMode = false;
     QMap<QString, bool> m_mockResponses;
 };

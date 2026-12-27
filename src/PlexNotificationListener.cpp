@@ -113,8 +113,7 @@ void PlexNotificationListener::connectToServer(const QString &serverUrl, const Q
 
 void PlexNotificationListener::disconnectFromServer() {
     m_reconnectTimer.stop();
-    m_debounceTimer.stop();
-    m_pendingReason.clear();
+    clearPendingRefresh();
     m_droppingOversizedFrame = false;
     resetFrameState();
 
@@ -126,6 +125,11 @@ void PlexNotificationListener::disconnectFromServer() {
         reply->deleteLater();
     }
     setConnected(false);
+}
+
+void PlexNotificationListener::clearPendingRefresh() {
+    m_debounceTimer.stop();
+    m_pendingReason.clear();
 }
 
 void PlexNotificationListener::resetFrameState() {

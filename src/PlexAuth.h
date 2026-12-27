@@ -2,6 +2,7 @@
 #include <QObject>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
+#include <QPointer>
 #include <QTimer>
 #include <QtQml/qqml.h>
 #include <QUuid>
@@ -31,6 +32,8 @@ signals:
     void isPollingChanged();
     void tokenReceived(const QString &token);
     void serversReceived(const QVariantList &servers);
+    void authTokenExpired(const QString &errorMsg);
+    void serversFetchError(const QString &errorMsg);
     void authError(const QString &errorMsg);
 
 private slots:
@@ -40,11 +43,16 @@ private slots:
     void onServersFetched();
 
 private:
+    static constexpr int kMaxPollAttempts = 100; // ~5 minutes at 3s intervals
+
     QNetworkAccessManager m_manager;
     QTimer m_pollTimer;
     QString m_pinId;
     QString m_pinCode;
     QString m_clientId;
     bool m_isPolling;
+    int m_pollAttempts = 0;
+    quint64 m_loginGen = 0;
+    quint64 m_fetchServersGen = 0;
+    QPointer<QNetworkReply> m_activeServersReply;
 };
-

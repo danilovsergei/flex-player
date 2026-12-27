@@ -6,8 +6,13 @@
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickFramebufferObject>
 #include <QDir>
+#include <QMetaObject>
+#include <QPointer>
 #include <QStandardPaths>
 #include <QDebug>
+#include <array>
+#include <atomic>
+#include <memory>
 
 class MpvObject : public MpvAbstractItem
 {
@@ -25,13 +30,25 @@ class MpvObject : public MpvAbstractItem
     Q_PROPERTY(bool idleActive READ idleActive NOTIFY idleActiveChanged)
 
 public:
-    explicit MpvObject(QQuickItem *parent = nullptr) : MpvAbstractItem(parent)
+    explicit MpvObject(QQuickItem *parent = nullptr)
+        : MpvAbstractItem(parent)
+        , m_loadGate(std::make_shared<LoadGate>())
     {
-        setProperty("terminal", "yes");
-        setProperty("msg-level", "all=v");
+        // Gate verbose libmpv terminal logs behind FLEX_PLAYER_MPV_VERBOSE so release
+        // builds do not print tokenized X-Plex-Token media URLs to stdout/journal logs.
+        const QString verboseVal = qEnvironmentVariable("FLEX_PLAYER_MPV_VERBOSE");
+        if (!verboseVal.isEmpty() && verboseVal != QStringLiteral("0")) {
+            setProperty("terminal", "yes");
+            setProperty("msg-level", "all=v");
+        } else {
+            setProperty("terminal", "no");
+            setProperty("msg-level", "all=error");
+        }
+        setProperty("ytdl", "no");
         // Headless CI stabilization: Use "null" video output when testing to avoid
         // initialization failures when no physical GPU or display context is present.
-        if (qEnvironmentVariableIsSet("FLEX_PLAYER_TEST_MODE")) {
+        const QString testModeVal = qEnvironmentVariable("FLEX_PLAYER_TEST_MODE");
+        if (!testModeVal.isEmpty() && testModeVal != QStringLiteral("0")) {
             setProperty("vo", "null");
             setProperty("ao", "null");
         } else {
@@ -89,12 +106,52 @@ public:
             }
         });
         
-        connect(mpvController(), &MpvController::fileLoaded, this, &MpvObject::fileLoaded);
-        connect(mpvController(), &MpvController::endFile, this, &MpvObject::endFile);
-        connect(mpvController(), &MpvController::videoReconfig, this, &MpvObject::videoReconfig);
+        const auto gate = m_loadGate;
+        QPointer<MpvObject> self(this);
+        m_controllerConnections[0] = connect(
+            mpvController(), &MpvController::fileStarted, mpvController(),
+            [gate]() {
+                gate->workerAwaitingStart = false;
+            },
+            Qt::DirectConnection);
+        m_controllerConnections[1] = connect(
+            mpvController(), &MpvController::fileLoaded, mpvController(),
+            [gate, self]() {
+                const quint64 gen = gate->workerGen;
+                if (gate->workerAwaitingStart || gen != gate->loadGen.load()) return;
+                QMetaObject::invokeMethod(self, [gate, self, gen]() {
+                    if (self && gen == gate->loadGen.load()) emit self->fileLoaded();
+                }, Qt::QueuedConnection);
+            },
+            Qt::DirectConnection);
+        m_controllerConnections[2] = connect(
+            mpvController(), &MpvController::endFile, mpvController(),
+            [gate, self](const QString &reason) {
+                const quint64 gen = gate->workerGen;
+                if (gate->workerAwaitingStart || gen != gate->loadGen.load()) return;
+                QMetaObject::invokeMethod(self, [gate, self, gen, reason]() {
+                    if (self && gen == gate->loadGen.load()) emit self->endFile(reason);
+                }, Qt::QueuedConnection);
+            },
+            Qt::DirectConnection);
+        m_controllerConnections[3] = connect(
+            mpvController(), &MpvController::videoReconfig, mpvController(),
+            [gate, self]() {
+                const quint64 gen = gate->workerGen;
+                if (gate->workerAwaitingStart || gen != gate->loadGen.load()) return;
+                QMetaObject::invokeMethod(self, [gate, self, gen]() {
+                    if (self && gen == gate->loadGen.load()) emit self->videoReconfig();
+                }, Qt::QueuedConnection);
+            },
+            Qt::DirectConnection);
     }
 
-    ~MpvObject() = default;
+    ~MpvObject() override
+    {
+        for (const auto &conn : m_controllerConnections) {
+            disconnect(conn);
+        }
+    }
 
     double duration() const { return m_duration; }
     double position() const { return m_position; }
@@ -135,7 +192,28 @@ public:
         for (const auto &p : params) {
             strParams << p.toString();
         }
-        mpvController()->command(strParams);
+        // Dispatch queued onto mpv's worker thread (never directly on the Qt GUI thread)
+        // so a wedged core/AO thread cannot freeze the UI while preserving strict ordering
+        // with queued setProperty() calls and MpvController command error logging.
+        const QString cmd = strParams.isEmpty() ? QString() : strParams.first();
+        const auto gate = m_loadGate;
+        if (cmd == QStringLiteral("loadfile")) {
+            const quint64 gen = ++gate->loadGen;
+            QMetaObject::invokeMethod(mpvController(), [gate, gen]() {
+                gate->workerGen = gen;
+                gate->workerAwaitingStart = true;
+            }, Qt::QueuedConnection);
+            MpvAbstractItem::command(strParams);
+        } else if (cmd == QStringLiteral("stop")) {
+            const quint64 gen = ++gate->loadGen;
+            MpvAbstractItem::command(strParams);
+            QMetaObject::invokeMethod(mpvController(), [gate, gen]() {
+                gate->workerGen = gen;
+                gate->workerAwaitingStart = true;
+            }, Qt::QueuedConnection);
+        } else {
+            MpvAbstractItem::command(strParams);
+        }
     }
 
     Q_INVOKABLE void setProperty(const QString& name, const QVariant& value)
@@ -180,6 +258,14 @@ private:
     bool m_coreIdle = false;
     bool m_buffering = false;
     bool m_idleActive = true;
+
+    struct LoadGate {
+        std::atomic<quint64> loadGen{0};
+        quint64 workerGen = 0;
+        bool workerAwaitingStart = false;
+    };
+    std::shared_ptr<LoadGate> m_loadGate;
+    std::array<QMetaObject::Connection, 4> m_controllerConnections;
 };
 
 #endif

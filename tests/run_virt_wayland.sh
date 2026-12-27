@@ -1,5 +1,6 @@
 #!/bin/bash
-export XDG_RUNTIME_DIR=/run/user/1000
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 export LIBGL_ALWAYS_SOFTWARE=1
 export QT_QUICK_BACKEND=software
 export WAYLAND_DISPLAY=wayland-virt
@@ -17,7 +18,7 @@ for i in {1..50}; do
 done
 
 # Run tests
-/home/geonix/Build/flex_player/build/flex_player_test "$@"
+"$SCRIPT_DIR/../build/flex_player_test" "$@"
 
 # Cleanup
 kill $KWIN_PID

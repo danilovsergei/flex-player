@@ -2,6 +2,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import flex.plex 1.0
+import "PlexUrlHelper.js" as PlexUrlHelper
+import "Theme.js" as Theme
 
 ColumnLayout {
     id: root
@@ -397,13 +399,13 @@ ColumnLayout {
                         }
                         Text {
                             text: root.advancedMatchAny ? "Any" : "All"
-                            color: "#E5A00D"
+                            color: Theme.accent
                             font.pixelSize: 14
                             font.bold: true
                         }
                         Text {
                             text: "▾"
-                            color: "#E5A00D"
+                            color: Theme.accent
                             font.pixelSize: 12
                         }
                     }
@@ -430,7 +432,7 @@ ColumnLayout {
                             objectName: "matchAllOption"
                             contentItem: Text {
                                 text: "All"
-                                color: !root.advancedMatchAny ? "#E5A00D" : "white"
+                                color: !root.advancedMatchAny ? Theme.accent : "white"
                                 font.bold: !root.advancedMatchAny
                                 font.pixelSize: 16
                             }
@@ -445,7 +447,7 @@ ColumnLayout {
                             objectName: "matchAnyOption"
                             contentItem: Text {
                                 text: "Any"
-                                color: root.advancedMatchAny ? "#E5A00D" : "white"
+                                color: root.advancedMatchAny ? Theme.accent : "white"
                                 font.bold: root.advancedMatchAny
                                 font.pixelSize: 16
                             }
@@ -789,7 +791,7 @@ ColumnLayout {
         if (root.unmatchedFilterActive) params.push("unmatched=1")
         if (root.duplicatesFilterActive) params.push("duplicate=1")
         
-        var _safeEncode = function(key, rawVal) {
+        var _safeDecode = function(rawVal) {
             var decoded = rawVal;
             try {
                 var prev = "";
@@ -797,8 +799,13 @@ ColumnLayout {
                     prev = decoded;
                     decoded = decodeURIComponent(decoded);
                 }
-            } catch(e) {}
-            return key + "=" + encodeURIComponent(decoded);
+            } catch(e) {
+                console.warn("LibraryBrowserView decode error:", rawVal, e);
+            }
+            return decoded;
+        }
+        var _safeEncode = function(key, rawVal) {
+            return key + "=" + encodeURIComponent(_safeDecode(rawVal));
         }
         
         if (root.genreFilterValue !== "") params.push(_safeEncode("genre", root.genreFilterValue))
@@ -825,14 +832,7 @@ ColumnLayout {
         for (var i = 0; i < advancedFilterRepeater.count; i++) {
             var chip = advancedFilterRepeater.itemAt(i)
             if (chip && (chip.currentVal !== "" || chip.isBoolean)) {
-                var cv = chip.currentVal;
-                try {
-                    var prev = "";
-                    while (cv !== prev) {
-                        prev = cv;
-                        cv = decodeURIComponent(cv);
-                    }
-                } catch(e) {}
+                var cv = _safeDecode(chip.currentVal);
                 var valPart = chip.isBoolean ? "" : encodeURIComponent(cv)
                 var p = encodeURIComponent(chip.currentField) + chip.currentOp + valPart
                 params.push(p)
@@ -849,150 +849,11 @@ ColumnLayout {
         return ids.join(",");
     }
 
-    PlexModel {
-        id: collectionsBaseModel
-        connectionManager: root.appCtrl ? root.appCtrl.connectionManager : null
-    }
-
-    Popup {
+    AddToCollectionDialog {
         id: addToCollectionDialog
-        objectName: "addToCollectionDialog"
-        anchors.centerIn: parent
-        width: 400
-        height: 500
-        modal: true
-        focus: true
-        padding: 0
-        background: Rectangle {
-            color: "#111"
-            border.color: "#444"
-            radius: 8
-        }
-        
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: 20
-            spacing: 15
-            
-            Text {
-                text: "Add to Collection"
-                color: "white"
-                font.pixelSize: 18
-                font.bold: true
-            }
-            
-            Rectangle {
-                Layout.fillWidth: true
-                height: 40
-                color: "#222"
-                radius: 4
-                border.color: "#444"
-                
-                TextInput {
-                    id: collectionSearchInput
-                    objectName: "collectionSearchInput"
-                    anchors.fill: parent
-                    anchors.margins: 10
-                    color: "white"
-                    verticalAlignment: TextInput.AlignVCenter
-                    font.pixelSize: 14
-                    clip: true
-                    
-                    Text {
-                        text: "Search or create new..."
-                        color: "#888"
-                        font.pixelSize: 14
-                        visible: parent.text === ""
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-                }
-            }
-            
-            ListView {
-                id: addToCollectionListView
-                objectName: "addToCollectionListView"
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                model: collectionsBaseModel
-                
-                delegate: ItemDelegate {
-                    objectName: "colOption_" + model.ratingKey
-                    property bool match: !model.smart && (collectionSearchInput.text === "" || (model.title !== undefined && model.title.toLowerCase().indexOf(collectionSearchInput.text.toLowerCase()) !== -1))
-                    width: ListView.view.width
-                    height: match ? 50 : 0
-                    visible: match
-                    text: model.title !== undefined ? model.title : ""
-                    
-                    contentItem: Text {
-                        text: parent.text
-                        color: "white"
-                        font.pixelSize: 14
-                        verticalAlignment: Text.AlignVCenter
-                        leftPadding: 10
-                    }
-                    background: Rectangle {
-                        color: parent.hovered ? "#333" : "transparent"
-                        radius: 4
-                    }
-                    onClicked: {
-                        var ids = getFilteredIds();
-                        var url = root.appCtrl.currentServerUrl !== "" ? root.appCtrl.currentServerUrl : (root.appCtrl.connectionManager.activeUrl !== "" ? root.appCtrl.connectionManager.activeUrl : root.appSet.serverUrl);
-                        root.appCtrl.libraryAllModel.addToCollection(url, root.appCtrl.currentServerToken !== "" ? root.appCtrl.currentServerToken : root.appSet.token, model.ratingKey, ids)
-                        addToCollectionDialog.close()
-                        reloadTimer.start()
-                    }
-                }
-            }
-            
-            FlexButton {
-                id: createCollectionBtn
-                objectName: "createCollectionBtn"
-                variant: "primary"
-                Layout.fillWidth: true
-                Layout.preferredHeight: 40
-                font.pixelSize: 14
-                buttonRadius: 6
-                visible: collectionSearchInput.text !== ""
-                text: "Create Collection: " + collectionSearchInput.text
-                onClicked: {
-                    var ids = getFilteredIds();
-                    var url = root.appCtrl.currentServerUrl !== "" ? root.appCtrl.currentServerUrl : (root.appCtrl.connectionManager.activeUrl !== "" ? root.appCtrl.connectionManager.activeUrl : root.appSet.serverUrl);
-                    root.appCtrl.libraryAllModel.putEndpoint(url, root.appCtrl.currentServerToken !== "" ? root.appCtrl.currentServerToken : root.appSet.token, "/library/sections/" + root.appCtrl.currentLibraryId + "/all?type=" + (root.appCtrl.currentLibraryType === "show" ? "2" : "1") + "&id=" + ids + "&collection[0].tag.tag=" + encodeURIComponent(collectionSearchInput.text))
-                    addToCollectionDialog.close()
-                    reloadTimer.start()
-                }
-            }
-        }
-        
-        Timer {
-            id: reloadTimer
-            interval: 1500
-            onTriggered: {
-                var url = root.appCtrl.currentServerUrl !== "" ? root.appCtrl.currentServerUrl : (root.appCtrl.connectionManager.activeUrl !== "" ? root.appCtrl.connectionManager.activeUrl : root.appSet.serverUrl);
-                root.appCtrl.libraryCollectionsModel.fetchEndpoint(url, root.appCtrl.currentServerToken !== "" ? root.appCtrl.currentServerToken : root.appSet.token, "/library/sections/" + root.appCtrl.currentLibraryId + "/collections")
-            }
-        }
-        
-        Connections {
-            target: root.appCtrl ? root.appCtrl.libraryAllModel : null
-            function onSmartCollectionCreated() {
-                console.log("Smart collection created! Triggering immediate reload...")
-                var url = root.appCtrl.currentServerUrl !== "" ? root.appCtrl.currentServerUrl : (root.appCtrl.connectionManager.activeUrl !== "" ? root.appCtrl.connectionManager.activeUrl : root.appSet.serverUrl);
-                root.appCtrl.libraryCollectionsModel.fetchEndpoint(url, root.appCtrl.currentServerToken !== "" ? root.appCtrl.currentServerToken : root.appSet.token, "/library/sections/" + root.appCtrl.currentLibraryId + "/collections")
-            }
-            function onSmartCollectionUpdated() {
-                console.log("Smart collection updated! Triggering immediate reload...")
-                var url = root.appCtrl.currentServerUrl !== "" ? root.appCtrl.currentServerUrl : (root.appCtrl.connectionManager.activeUrl !== "" ? root.appCtrl.connectionManager.activeUrl : root.appSet.serverUrl);
-                root.appCtrl.libraryCollectionsModel.fetchEndpoint(url, root.appCtrl.currentServerToken !== "" ? root.appCtrl.currentServerToken : root.appSet.token, "/library/sections/" + root.appCtrl.currentLibraryId + "/collections")
-            }
-        }
-        
-        onOpened: {
-            collectionSearchInput.text = "";
-            var url = root.appCtrl.currentServerUrl !== "" ? root.appCtrl.currentServerUrl : (root.appCtrl.connectionManager.activeUrl !== "" ? root.appCtrl.connectionManager.activeUrl : root.appSet.serverUrl);
-            collectionsBaseModel.fetchEndpoint(url, root.appCtrl.currentServerToken !== "" ? root.appCtrl.currentServerToken : root.appSet.token, "/library/sections/" + root.appCtrl.currentLibraryId + "/collections")
-        }
+        appCtrl: root.appCtrl
+        appSet: root.appSet
+        getFilteredIdsFn: root.getFilteredIds
     }
 
     Popup {
@@ -1060,7 +921,12 @@ ColumnLayout {
                 visible: smartCollectionNameInput.text !== ""
                 text: "Save"
                 onClicked: {
-                    var url = root.appCtrl.currentServerUrl !== "" ? root.appCtrl.currentServerUrl : (root.appCtrl.connectionManager.activeUrl !== "" ? root.appCtrl.connectionManager.activeUrl : root.appSet.serverUrl);
+                    if (!root.appCtrl) return;
+                    var cmUrl = root.appCtrl.connectionManager ? root.appCtrl.connectionManager.activeUrl : "";
+                    var primaryUrl = cmUrl !== "" ? cmUrl : (root.appSet ? root.appSet.serverUrl : "");
+                    var primaryToken = root.appSet ? root.appSet.token : "";
+                    var ep = PlexUrlHelper.resolveServerEndpoint(root.appCtrl.currentServerUrl, root.appCtrl.currentServerToken, primaryUrl, primaryToken);
+                    if (!ep) return;
 
                     var params = root.buildFilterParams();
                     params.push("sort=addedAt:desc"); // Match standard smart collection sorting
@@ -1071,7 +937,7 @@ ColumnLayout {
                     var typeStr = root.appCtrl.currentLibraryType === "show" ? "2" : "1";
                     var queryString = params.join("&");
 
-                    root.appCtrl.libraryAllModel.createSmartCollection(url, root.appCtrl.currentServerToken !== "" ? root.appCtrl.currentServerToken : root.appSet.token, smartCollectionNameInput.text, typeStr, root.appCtrl.currentLibraryId, queryString)
+                    root.appCtrl.libraryAllModel.createSmartCollection(ep.url, ep.token, smartCollectionNameInput.text, typeStr, root.appCtrl.currentLibraryId, queryString)
                     saveSmartCollectionDialog.close()
                 }
             }

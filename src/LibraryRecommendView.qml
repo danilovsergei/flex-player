@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import flex.plex 1.0
+import "Theme.js" as Theme
 
 Item {
     implicitWidth: 1280
@@ -26,7 +27,7 @@ Item {
     onCurrentLibraryIdChanged: {
         root.libraryTab = 0;
     }
-    property color plexOrange: "#E5A00D"
+    property color plexOrange: Theme.accent
     property var continueWatchingModel
     property var recentlyAddedModel
     property var collectionsModel

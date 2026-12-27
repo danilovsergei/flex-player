@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Theme.js" as Theme
 
 Popup {
     id: root
@@ -106,7 +107,7 @@ Popup {
                             Rectangle { width: 4; height: 4; radius: 2; color: "gray" }
                             Text {
                                 text: model.serverName
-                                color: "#E5A00D"
+                                color: Theme.accent
                                 font.pixelSize: 14
                             }
                         }
@@ -145,7 +146,7 @@ Popup {
             }
             contentItem: Text {
                 text: "More results"
-                color: "#E5A00D"
+                color: Theme.accent
                 font.pixelSize: 16
                 font.bold: true
                 horizontalAlignment: Text.AlignHCenter

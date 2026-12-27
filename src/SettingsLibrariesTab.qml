@@ -1,0 +1,270 @@
+import flex.plex 1.0
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import "Theme.js" as Theme
+import "PlexUrlHelper.js" as PlexUrlHelper
+
+ColumnLayout {
+    id: root
+    objectName: "librariesTabCol"
+    spacing: 20
+
+    property var appSettings: null
+    property var connectionManager: null
+    property PlexModel allLibrariesModel: null
+    property var localServersList: []
+    property var rootApp: null
+    property var localLibrariesMap: ({})
+
+    signal closeRequested()
+    signal applyLibrariesRequested()
+
+    function getLibraryIcon(type) {
+        if (type === "movie") return "🎬"
+        if (type === "show") return "📺"
+        if (type === "artist") return "🎵"
+        if (type === "photo") return "📷"
+        return "📁"
+    }
+
+    function loadLocalLibraries() {
+        try {
+            var raw = JSON.parse((root.appSettings && root.appSettings.enabledLibraries) ? root.appSettings.enabledLibraries : "{}");
+            var filtered = {};
+            var keys = Object.keys(raw);
+            for (var i = 0; i < keys.length; i++) {
+                if (keys[i].indexOf("_") !== -1) filtered[keys[i]] = raw[keys[i]];
+            }
+            localLibrariesMap = filtered;
+        } catch (e) {
+            localLibrariesMap = {};
+        }
+    }
+
+    Component.onCompleted: loadLocalLibraries()
+
+    onVisibleChanged: {
+        if (visible) {
+            loadLocalLibraries();
+            if (root.connectionManager && root.connectionManager.activeUrl !== "" && root.allLibrariesModel && root.appSettings) {
+                console.log("[Settings] Fetching libraries from active URL: " + root.connectionManager.activeUrl);
+                root.allLibrariesModel.fetchEndpoint(root.connectionManager.activeUrl, root.appSettings.token, "/library/sections");
+            } else {
+                console.log("[Settings] Cannot fetch libraries: activeUrl empty or model null");
+            }
+        }
+    }
+
+    Text { text: "Library Configuration"; color: "white"; font.pixelSize: 32; font.bold: true }
+    Text { text: "Select which libraries to display on the Home screen:"; color: "gray"; font.pixelSize: 16 }
+
+    ListView {
+        id: serverLibrariesList
+        objectName: "serverLibrariesList"
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        model: root.localServersList.filter(function(s) { return s.enabled })
+        clip: true
+        spacing: 30
+        delegate: ColumnLayout {
+            id: serverDelegateRoot
+            width: serverLibrariesList.width
+            spacing: 12
+
+            property string serverUrl: ""
+            property string serverName: modelData.name
+            property string serverToken: modelData.accessToken !== undefined && modelData.accessToken !== "" ? modelData.accessToken : (root.appSettings ? root.appSettings.token : "")
+            property bool isOwned: modelData.owned !== undefined ? modelData.owned : true
+            property string sourceTitle: modelData.sourceTitle !== undefined ? modelData.sourceTitle : ""
+
+            property var serverNode: root.connectionManager !== null ? root.connectionManager.getServer(serverDelegateRoot.serverName) : null
+            property bool isOffline: serverNode ? !serverNode.isOnline : false
+
+            Connections {
+                target: root.connectionManager
+                function onActiveUrlChanged() {
+                    serverDelegateRoot.updateServerUrl();
+                }
+            }
+
+            function updateServerUrl() {
+                var hasController = (root.rootApp !== null && root.rootApp !== undefined && root.rootApp.controller);
+                var hasConnManager = (root.connectionManager !== null && root.connectionManager !== undefined);
+                console.log("[Settings] updateServerUrl called for " + serverDelegateRoot.serverName + " activeServersList: " + (hasController && root.rootApp.controller.activeServersList ? root.rootApp.controller.activeServersList.length : "null") + " activeUrl: " + (hasConnManager ? root.connectionManager.activeUrl : "null"));
+                var knownUrl = "";
+                if (hasController && root.rootApp.controller.activeServersList) {
+                    for (var j = 0; j < root.rootApp.controller.activeServersList.length; j++) {
+                        if (root.rootApp.controller.activeServersList[j].serverName === serverDelegateRoot.serverName) {
+                            knownUrl = root.rootApp.controller.activeServersList[j].serverUrl;
+                            break;
+                        }
+                    }
+                }
+                if (knownUrl === "" && hasConnManager && root.connectionManager.activeUrl !== "") {
+                    var activeU = root.connectionManager.activeUrl;
+                    var activeOrigin = PlexUrlHelper.extractOrigin(activeU);
+                    var activeHostPort = PlexUrlHelper.extractHostPort(activeOrigin);
+                    var isThisServer = false;
+                    if (activeOrigin !== "" && modelData.connections) {
+                        for (var k = 0; k < modelData.connections.length; k++) {
+                            var conn = modelData.connections[k];
+                            if (!conn) continue;
+                            if (conn.uri && PlexUrlHelper.extractOrigin(conn.uri) === activeOrigin) {
+                                isThisServer = true;
+                                break;
+                            }
+                            if (conn.uri) {
+                                var sanitizedConn = PlexUrlHelper.sanitizePlexDirectUrl(conn.uri, conn.address, conn.port);
+                                if (sanitizedConn !== "" && PlexUrlHelper.extractOrigin(sanitizedConn) === activeOrigin) {
+                                    isThisServer = true;
+                                    break;
+                                }
+                            }
+                            if (conn.address && conn.address !== "") {
+                                var connPort = (conn.port !== undefined && conn.port !== null && conn.port !== "") ? conn.port : 32400;
+                                if ((conn.address + ":" + connPort).toLowerCase() === activeHostPort) {
+                                    isThisServer = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if (isThisServer) {
+                        knownUrl = activeU;
+                    }
+                }
+                if (knownUrl !== "") {
+                    console.log("[Settings] updateServerUrl found knownUrl: " + knownUrl + " for " + serverDelegateRoot.serverName);
+                    serverUrl = knownUrl;
+                    return;
+                }
+
+                if (modelData.connections && modelData.connections.length > 0) {
+                    for (var i = 0; i < modelData.connections.length; i++) {
+                        var c = modelData.connections[i];
+                        if (c.local && PlexUrlHelper.isPrivateIpv4(c.address)) {
+                            serverUrl = PlexUrlHelper.sanitizePlexDirectUrl(c.uri, c.address, c.port);
+                            return;
+                        }
+                    }
+                    var fb = modelData.connections[0];
+                    serverUrl = PlexUrlHelper.sanitizePlexDirectUrl(fb.uri, fb.address, fb.port);
+                    return;
+                }
+                serverUrl = "";
+            }
+
+            Component.onCompleted: updateServerUrl()
+
+            Text {
+                text: "📁 Server: " + serverDelegateRoot.serverName + (serverDelegateRoot.isOwned ? "" : " (Shared by " + serverDelegateRoot.sourceTitle + ")") + (serverDelegateRoot.isOffline ? " ❌" : "");
+                color: serverDelegateRoot.isOffline ? "#888" : Theme.accent;
+                font.pixelSize: 22;
+                font.bold: true
+            }
+
+            Text {
+                text: "❌ Server unreachable. Please check connection."
+                color: Theme.danger
+                font.pixelSize: 16
+                font.italic: true
+                visible: serverDelegateRoot.isOffline
+                Layout.leftMargin: 30
+            }
+
+            PlexModel {
+                id: serverLibrariesModel
+                // DO NOT assign connectionManager here, otherwise speculative local fetches will poison the global ConnectionManager state
+
+                function tryFetch() {
+                    if (serverDelegateRoot.serverUrl !== "") {
+                        var isCustom = root.appSettings && serverDelegateRoot.serverToken !== root.appSettings.token;
+                        console.log("[Settings] serverLibrariesModel fetching for " + serverDelegateRoot.serverName + " with URL: " + serverDelegateRoot.serverUrl + " token: " + (isCustom ? "custom" : "global"));
+                        fetchEndpoint(serverDelegateRoot.serverUrl, serverDelegateRoot.serverToken, "/library/sections");
+                    }
+                }
+
+                Component.onCompleted: tryFetch()
+
+                onModelReset: {
+                    console.log("[Settings] serverLibrariesModel reset for " + serverDelegateRoot.serverName + ". Count: " + rowCount());
+                }
+            }
+
+            Connections {
+                target: serverDelegateRoot
+                function onServerUrlChanged() {
+                    serverLibrariesModel.tryFetch();
+                }
+            }
+
+            Repeater {
+                visible: !serverDelegateRoot.isOffline
+                model: serverLibrariesModel
+                delegate: RowLayout {
+                    Layout.leftMargin: 30
+                    spacing: 15
+
+                    property string uniqueKey: serverDelegateRoot.serverName + "_" + model.ratingKey
+
+                    FlexCheckBox {
+                        objectName: "libraryCheckbox"
+                        enabled: model.type === "movie" || model.type === "show" || model.type === "season" || model.type === "artist"
+                        checked: !!root.localLibrariesMap[uniqueKey]
+                        onToggled: {
+                            var map = Object.assign({}, root.localLibrariesMap)
+                            if (checked) {
+                                map[uniqueKey] = {
+                                    "id": model.ratingKey,
+                                    "type": model.type,
+                                    "title": model.title,
+                                    "serverName": serverDelegateRoot.serverName,
+                                    "serverUrl": serverDelegateRoot.serverUrl,
+                                    "serverToken": serverDelegateRoot.serverToken
+                                }
+                            } else {
+                                delete map[uniqueKey]
+                            }
+                            root.localLibrariesMap = map
+                        }
+                    }
+                    Text { text: root.getLibraryIcon(model.type) + " " + model.title; color: "white"; font.pixelSize: 18 }
+                    Text {
+                        objectName: "unsupportedWarning"
+                        text: " (Not supported yet)"
+                        color: Theme.danger
+                        font.pixelSize: 14
+                        font.italic: true
+                        visible: model.type !== "movie" && model.type !== "show" && model.type !== "season" && model.type !== "artist"
+                    }
+                }
+            }
+            Rectangle { Layout.fillWidth: true; height: 1; color: "#333333"; Layout.topMargin: 10 }
+        }
+    }
+
+    RowLayout {
+        Layout.topMargin: 20
+        spacing: 15
+        FlexButton {
+            variant: "secondary"
+            text: "Cancel"
+            minWidth: 120
+            onClicked: root.closeRequested()
+        }
+        FlexButton {
+            id: saveLibrariesButton
+            objectName: "saveLibrariesButton"
+            variant: "primary"
+            text: "Save & Apply"
+            minWidth: 160
+            onClicked: {
+                if (root.appSettings) {
+                    root.appSettings.enabledLibraries = JSON.stringify(root.localLibrariesMap)
+                }
+                root.applyLibrariesRequested()
+            }
+        }
+    }
+}

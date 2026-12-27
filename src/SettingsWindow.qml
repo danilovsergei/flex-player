@@ -2,10 +2,15 @@ import flex.plex 1.0
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Theme.js" as Theme
+import "PlexUrlHelper.js" as PlexUrlHelper
 
 Rectangle {
     id: settingsWindow
-    property bool isTestEnvironment: (typeof rootApp !== "undefined" && rootApp && rootApp.isTestMode)
+    readonly property var _hostRootApp: (typeof rootApp !== "undefined" && rootApp)
+        ? rootApp
+        : ((typeof mainWindow !== "undefined" && mainWindow) ? mainWindow : null)
+    property bool isTestEnvironment: !!(_hostRootApp && _hostRootApp.isTestMode)
     objectName: "settingsWindow"
     anchors.fill: parent
     color: "#1e1e1e"
@@ -14,17 +19,53 @@ Rectangle {
 
     property int connectionState: 0
     property string connectionError: ""
+    property bool authTokenExpired: false
+    property string authErrorMessage: ""
+    property bool _connectionErrorRaw: false
+    property bool _fetchIsUnsavedPreview: false
+    property bool _refreshPendingStartup: false
+    signal authLoginFailed(string message)
+
+    function requestServers(token, isUnsavedPreview, forceStartup) {
+        var preview = !!isUnsavedPreview
+        var sameSavedToken = !preview && token !== "" && _hostAppSettings && token === _hostAppSettings.token
+        settingsWindow._fetchIsUnsavedPreview = preview
+        if (!preview) {
+            settingsWindow._refreshPendingStartup = !!forceStartup || (sameSavedToken && settingsWindow._refreshPendingStartup)
+        }
+        if (!settingsWindow.isTestEnvironment) {
+            plexAuth.fetchServers(token)
+        }
+    }
+
+    function resumePendingSavedRefreshIfNeeded() {
+        if (settingsWindow._refreshPendingStartup && _hostAppSettings && _hostAppSettings.token && _hostAppSettings.token !== "") {
+            settingsWindow.requestServers(_hostAppSettings.token, false, true)
+        }
+    }
+
+    function recheckAuthToken() {
+        if (!settingsWindow.isTestEnvironment && _hostAppSettings && _hostAppSettings.token && _hostAppSettings.token !== "") {
+            settingsWindow.requestServers(_hostAppSettings.token, false, false);
+        }
+    }
     property PlexModel allLibrariesModel: null
     property alias librariesTabCol: librariesTabCol
     property var collectionsModel: null
     
     property var discoveredServers: []
     property var localServersList: []
+    readonly property var _hostAppSettings: typeof appSettings !== "undefined" ? appSettings : null
+    readonly property var _hostConnectionManager: typeof connectionManager !== "undefined" ? connectionManager : null
+
+    function isPrivateIpv4(addr) {
+        return PlexUrlHelper.isPrivateIpv4(addr);
+    }
 
     Component.onCompleted: {
         if (appSettings.token && appSettings.token !== "") {
             if (!settingsWindow.isTestEnvironment) {
-                plexAuth.fetchServers(appSettings.token);
+                settingsWindow.requestServers(appSettings.token, false, false);
             } else {
                 if (appSettings.token === "fake_test_token_for_auto_fetch") {
                     settingsWindow.connectionState = -1;
@@ -48,13 +89,22 @@ Rectangle {
             settingsWindow.localServersList = [];
         }
 
-        connectionState = 0
-        connectionError = ""
+        if (settingsWindow.authTokenExpired) {
+            connectionState = -1
+            connectionError = settingsWindow.authErrorMessage
+            _connectionErrorRaw = true
+        } else {
+            connectionState = 0
+            connectionError = ""
+            _connectionErrorRaw = false
+        }
         visible = true
-        
+
         if (appSettings.token && appSettings.token !== "") {
             if (!settingsWindow.isTestEnvironment) {
-                plexAuth.fetchServers(appSettings.token);
+                if (!settingsWindow.authTokenExpired) {
+                    settingsWindow.requestServers(appSettings.token, false, false);
+                }
             } else {
                 if (appSettings.token === "fake_test_token_for_auto_fetch") {
                     settingsWindow.connectionState = -1;
@@ -85,14 +135,56 @@ Rectangle {
         id: plexAuth
         objectName: "plexAuth"
         onTokenReceived: function(token) {
+            settingsWindow.authTokenExpired = false
+            settingsWindow.authErrorMessage = ""
+            settingsWindow._connectionErrorRaw = false
+            settingsWindow.connectionState = 0
+            settingsWindow.connectionError = ""
             tokenField.text = token
             if (!settingsWindow.isTestEnvironment) {
                 appSettings.token = token
-                plexAuth.fetchServers(token)
+                settingsWindow.requestServers(token, false, true)
+            }
+        }
+        onAuthTokenExpired: function(errorMsg) {
+            var isUnsavedPreview = settingsWindow._fetchIsUnsavedPreview
+            settingsWindow._fetchIsUnsavedPreview = false
+            settingsWindow._connectionErrorRaw = true
+            settingsWindow.connectionError = errorMsg
+            settingsWindow.connectionState = -1
+            if (isUnsavedPreview) {
+                settingsWindow.resumePendingSavedRefreshIfNeeded()
+                return
+            }
+            settingsWindow._refreshPendingStartup = false
+            var wasExpired = settingsWindow.authTokenExpired
+            settingsWindow.authTokenExpired = true
+            settingsWindow.authErrorMessage = errorMsg
+            if (!wasExpired) {
+                settingsWindow.authLoginFailed(errorMsg)
+            }
+        }
+        onServersFetchError: function(errorMsg) {
+            var isUnsavedPreview = settingsWindow._fetchIsUnsavedPreview
+            var wasPendingStartup = settingsWindow._refreshPendingStartup
+            settingsWindow._fetchIsUnsavedPreview = false
+            console.error("Plex Servers Fetch Error: " + errorMsg)
+            settingsWindow._connectionErrorRaw = false
+            settingsWindow.connectionError = errorMsg
+            settingsWindow.connectionState = -1
+            if (isUnsavedPreview) {
+                settingsWindow.resumePendingSavedRefreshIfNeeded()
+                return
+            }
+            settingsWindow._refreshPendingStartup = false
+            if (wasPendingStartup) {
+                settingsWindow.authLoginFailed(errorMsg)
             }
         }
         onAuthError: function(errorMsg) {
             console.error("Plex Auth Error: " + errorMsg)
+            settingsWindow._connectionErrorRaw = true
+            settingsWindow.connectionError = errorMsg
             settingsWindow.connectionState = -1
         }
         onPinCodeChanged: {
@@ -102,10 +194,30 @@ Rectangle {
             }
         }
         onServersReceived: function(servers) {
+            var wasExpired = settingsWindow.authTokenExpired
+            var isUnsavedPreview = settingsWindow._fetchIsUnsavedPreview
+            var forceStartup = isUnsavedPreview ? false : settingsWindow._refreshPendingStartup
+            settingsWindow._fetchIsUnsavedPreview = false
+            if (!isUnsavedPreview) {
+                settingsWindow._refreshPendingStartup = false
+                settingsWindow.authTokenExpired = false
+                settingsWindow.authErrorMessage = ""
+                settingsWindow._connectionErrorRaw = false
+                settingsWindow.connectionState = 0
+                settingsWindow.connectionError = ""
+            } else if (!settingsWindow.authTokenExpired) {
+                settingsWindow._connectionErrorRaw = false
+                settingsWindow.connectionState = 0
+                settingsWindow.connectionError = ""
+            }
             console.log("[Settings] Received " + servers.length + " servers from Plex");
             if (servers.length === 0) {
+                settingsWindow._connectionErrorRaw = true
                 settingsWindow.connectionError = "No Plex servers found on this account."
                 settingsWindow.connectionState = 3
+                if (isUnsavedPreview) {
+                    settingsWindow.resumePendingSavedRefreshIfNeeded()
+                }
                 return
             }
             
@@ -113,9 +225,13 @@ Rectangle {
             try { currentList = JSON.parse(appSettings.serverList || "[]") } catch(e) { currentList = [] }
             
             var updatedList = []
+            var serverTokensChanged = false
             for (var i = 0; i < servers.length; i++) {
                 var s = servers[i]
                 var existing = currentList.find(function(item) { return item.name === s.name })
+                if (!existing || existing.accessToken !== s.accessToken) {
+                    serverTokensChanged = true
+                }
                 updatedList.push({
                     name: s.name,
                     product: s.product,
@@ -126,14 +242,91 @@ Rectangle {
                     enabled: existing ? existing.enabled : true
                 })
             }
-            
-            appSettings.serverList = JSON.stringify(updatedList)
+
             localServersList = updatedList
             discoveredServers = servers
+            if (isUnsavedPreview) {
+                settingsWindow.resumePendingSavedRefreshIfNeeded()
+                return
+            }
             
+            appSettings.serverList = JSON.stringify(updatedList)
+            var tokenByServer = {}
+            for (var ti = 0; ti < updatedList.length; ti++) {
+                if (updatedList[ti].accessToken) {
+                    tokenByServer[updatedList[ti].name] = updatedList[ti].accessToken
+                }
+            }
+            var libsChanged = false
+            try {
+                var libs = JSON.parse(appSettings.enabledLibraries || "{}")
+                if (libs && typeof libs === "object") {
+                    var libKeys = Object.keys(libs)
+                    for (var li = 0; li < libKeys.length; li++) {
+                        var libEntry = libs[libKeys[li]]
+                        if (libEntry && libEntry.serverName && tokenByServer[libEntry.serverName] && libEntry.serverToken !== tokenByServer[libEntry.serverName]) {
+                            libEntry.serverToken = tokenByServer[libEntry.serverName]
+                            libsChanged = true
+                        }
+                    }
+                    if (libsChanged) {
+                        appSettings.enabledLibraries = JSON.stringify(libs)
+                    }
+                }
+            } catch (e) {
+                console.warn("[Settings] Failed to refresh enabledLibraries tokens:", e)
+            }
+            try {
+                var savedPlaylist = JSON.parse(appSettings.defaultPlaylist || "[]")
+                if (Array.isArray(savedPlaylist)) {
+                    var playlistChanged = false
+                    for (var pi = 0; pi < savedPlaylist.length; pi++) {
+                        var track = savedPlaylist[pi]
+                        if (track && track.mediaUrl) {
+                            var freshTrackUrl = PlexUrlHelper.refreshMediaUrlToken(
+                                track.mediaUrl,
+                                appSettings.serverList,
+                                appSettings.serverUrl,
+                                appSettings.token,
+                                null
+                            )
+                            if (freshTrackUrl !== track.mediaUrl) {
+                                track.mediaUrl = freshTrackUrl
+                                playlistChanged = true
+                            }
+                        }
+                    }
+                    if (playlistChanged) {
+                        appSettings.defaultPlaylist = JSON.stringify(savedPlaylist)
+                    }
+                }
+            } catch (e) {
+                console.warn("[Settings] Failed to refresh defaultPlaylist tokens:", e)
+            }
             var enabledServers = updatedList.filter(function(s) { return s.enabled });
-            if (enabledServers.length > 0) {
-                testAndSetBestConnection(enabledServers[0])
+            var shouldRunStartup = wasExpired || serverTokensChanged || libsChanged || forceStartup
+            if (!settingsWindow.isTestEnvironment && shouldRunStartup && typeof mainWindow !== "undefined" && mainWindow && typeof mainWindow.startupLogic === "function") {
+                mainWindow.startupLogic()
+                if (settingsWindow.visible && enabledServers.length > 0 && typeof connectionManager !== "undefined" && connectionManager) {
+                    var activeNode = connectionManager.getServer(enabledServers[0].name)
+                    if (activeNode) {
+                        currentlyTestingNode = activeNode
+                        if (activeNode.isResolving) {
+                            settingsWindow.connectionState = 1
+                            discoverStatusText.text = "Testing connection to " + enabledServers[0].name + "..."
+                        } else if (activeNode.isOnline) {
+                            settingsWindow.connectionState = 2
+                            discoverStatusText.text = enabledServers[0].name + ": Connected to " + activeNode.activeUrl
+                        }
+                    }
+                }
+            } else {
+                if (settingsWindow.isTestEnvironment && typeof connectionManager !== "undefined" && connectionManager && typeof connectionManager.syncServers === "function") {
+                    connectionManager.syncServers(appSettings.serverList, appSettings.token)
+                }
+                if (settingsWindow.visible && enabledServers.length > 0) {
+                    testAndSetBestConnection(enabledServers[0])
+                }
             }
         }
     }
@@ -141,6 +334,7 @@ Rectangle {
     property var currentlyTestingNode: null
 
     function testAndSetBestConnection(serverData) {
+        settingsWindow._connectionErrorRaw = false
         settingsWindow.connectionState = 1
         discoverStatusText.text = "Testing connection to " + serverData.name + "..."
         
@@ -192,7 +386,7 @@ Rectangle {
                     Layout.alignment: Qt.AlignLeft
                     contentItem: Text {
                         text: settingsBackButton.text
-                        color: settingsBackButton.hovered ? "#E5A00D" : "white"
+                        color: settingsBackButton.hovered ? Theme.accent : "white"
                         font.pixelSize: 22
                         font.bold: true
                     }
@@ -212,7 +406,7 @@ Rectangle {
                         Layout.fillWidth: true
                         contentItem: Text {
                             text: parent.text
-                            color: settingsSidebarColumn.settingsTab === index ? "#E5A00D" : "white"
+                            color: settingsSidebarColumn.settingsTab === index ? Theme.accent : "white"
                             font.pixelSize: 18
                             font.bold: settingsSidebarColumn.settingsTab === index
                         }
@@ -266,7 +460,7 @@ Rectangle {
                                     color: "#2e2e2e"
                                     radius: 8
                                     border.width: 1
-                                    border.color: tokenField.activeFocus ? "#E5A00D" : "#666666"
+                                    border.color: tokenField.activeFocus ? Theme.accent : (settingsWindow.authTokenExpired ? Theme.danger : "#666666")
                                 }
                                 leftPadding: 15
                                 rightPadding: 15
@@ -296,11 +490,11 @@ Rectangle {
                                 visible: tokenField.text !== ""
                                 hoverEnabled: true
                                 HoverHandler { cursorShape: Qt.PointingHandCursor }
-                                onClicked: plexAuth.fetchServers(tokenField.text)
+                                onClicked: settingsWindow.requestServers(tokenField.text, tokenField.text !== appSettings.token, false)
                                 background: Rectangle { color: "transparent" }
                                 contentItem: Text {
                                     text: parent.text
-                                    color: parent.hovered ? "#F5B429" : "#E5A00D"
+                                    color: parent.hovered ? Theme.accentHover : Theme.accent
                                     font.pixelSize: 14
                                     font.bold: true
                                 }
@@ -353,22 +547,31 @@ Rectangle {
                         id: discoverStatusText
                         objectName: "discoverStatusText"
                         text: ""
-                        color: "#E5A00D"
+                        color: Theme.accent
                         font.pixelSize: 14
                         visible: text !== ""
                     }
 
                     RowLayout {
+                        Layout.fillWidth: true
                         spacing: 10
                         visible: settingsWindow.connectionState !== 0
                         Rectangle {
                             width: 12
                             height: 12
                             radius: 6
-                            color: settingsWindow.connectionState === 1 ? "#E5A00D" : (settingsWindow.connectionState === 2 ? "#4CAF50" : "#FF5252")
+                            color: settingsWindow.connectionState === 1 ? Theme.accent : (settingsWindow.connectionState === 2 ? Theme.success : Theme.danger)
                         }
                         Text {
-                            text: settingsWindow.connectionState === 1 ? "Connecting..." : (settingsWindow.connectionState === 2 ? "Connection Successful!" : "Connection Failed: " + settingsWindow.connectionError)
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            text: settingsWindow.connectionState === 1
+                                ? "Connecting..."
+                                : (settingsWindow.connectionState === 2
+                                    ? "Connection Successful!"
+                                    : (settingsWindow._connectionErrorRaw
+                                        ? settingsWindow.connectionError
+                                        : "Connection Failed: " + settingsWindow.connectionError))
                             color: "white"
                             font.pixelSize: 14
                         }
@@ -392,9 +595,26 @@ Rectangle {
                             text: "Save & Apply"
                             minWidth: 160
                             onClicked: {
+                                var tokenChanged = (tokenField.text !== appSettings.token)
+                                if (tokenChanged) {
+                                    settingsWindow.authTokenExpired = false
+                                    settingsWindow.authErrorMessage = ""
+                                    settingsWindow._connectionErrorRaw = false
+                                    settingsWindow.connectionState = 0
+                                    settingsWindow.connectionError = ""
+                                }
                                 appSettings.token = tokenField.text
                                 closeSettings()
-                                if (!isTestEnvironment) mainWindow.startupLogic()
+                                if (!isTestEnvironment) {
+                                    if (tokenChanged && tokenField.text !== "") {
+                                        settingsWindow.requestServers(tokenField.text, false, true)
+                                    } else {
+                                        if (tokenChanged) {
+                                            settingsWindow.requestServers("", false, false)
+                                        }
+                                        mainWindow.startupLogic()
+                                    }
+                                }
                             }
                         }
                     }
@@ -402,499 +622,27 @@ Rectangle {
                 }
 
                 // TAB 1: Libraries
-                ColumnLayout {
+                SettingsLibrariesTab {
                     id: librariesTabCol
-                    objectName: "librariesTabCol"
-                    spacing: 20
-                    property var localLibrariesMap: ({})
-                    
-                    Component.onCompleted: {
-                        try { 
-                            var raw = JSON.parse(appSettings.enabledLibraries || "{}");
-                            var filtered = {};
-                            var keys = Object.keys(raw);
-                            for (var i = 0; i < keys.length; i++) {
-                                if (keys[i].indexOf("_") !== -1) filtered[keys[i]] = raw[keys[i]];
-                            }
-                            localLibrariesMap = filtered;
-                        } catch(e) { localLibrariesMap = {} }
-                    }
-                    
-                    onVisibleChanged: {
-                        if (visible) {
-                            try { 
-                                var raw = JSON.parse(appSettings.enabledLibraries || "{}");
-                                var filtered = {};
-                                var keys = Object.keys(raw);
-                                for (var i = 0; i < keys.length; i++) {
-                                    if (keys[i].indexOf("_") !== -1) filtered[keys[i]] = raw[keys[i]];
-                                }
-                                localLibrariesMap = filtered;
-                            } catch(e) { localLibrariesMap = {} }
-                            if (connectionManager.activeUrl !== "" && allLibrariesModel) {
-                                console.log("[Settings] Fetching libraries from active URL: " + connectionManager.activeUrl);
-                                allLibrariesModel.fetchEndpoint(connectionManager.activeUrl, appSettings.token, "/library/sections");
-                            } else {
-                                console.log("[Settings] Cannot fetch libraries: activeUrl empty or model null");
-                            }
-                        }
-                    }
-
-                    Text { text: "Library Configuration"; color: "white"; font.pixelSize: 32; font.bold: true }
-                    Text { text: "Select which libraries to display on the Home screen:"; color: "gray"; font.pixelSize: 16 }
-
-                    ListView {
-                        id: serverLibrariesList
-                        objectName: "serverLibrariesList"
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        model: localServersList.filter(function(s) { return s.enabled })
-                        clip: true
-                        spacing: 30
-                        delegate: ColumnLayout {
-                            id: serverDelegateRoot
-                            width: serverLibrariesList.width
-                            spacing: 12
-                            
-                            property string serverUrl: ""
-                            property string serverName: modelData.name
-                            property string serverToken: modelData.accessToken !== undefined && modelData.accessToken !== "" ? modelData.accessToken : appSettings.token
-                            property bool isOwned: modelData.owned !== undefined ? modelData.owned : true
-                            property string sourceTitle: modelData.sourceTitle !== undefined ? modelData.sourceTitle : ""
-                            
-                            property var serverNode: typeof connectionManager !== "undefined" && connectionManager !== null ? connectionManager.getServer(serverDelegateRoot.serverName) : null
-                            property bool isOffline: serverNode ? !serverNode.isOnline : false
-
-                            Connections {
-                                target: typeof connectionManager !== "undefined" ? connectionManager : null
-                                function onActiveUrlChanged() {
-                                    serverDelegateRoot.updateServerUrl();
-                                }
-                            }
-                            
-                            function updateServerUrl() {
-                                var hasController = (typeof rootApp !== "undefined" && rootApp.controller);
-                                var hasConnManager = (typeof connectionManager !== "undefined");
-                                console.log("[Settings] updateServerUrl called for " + serverDelegateRoot.serverName + " activeServersList: " + (hasController && rootApp.controller.activeServersList ? rootApp.controller.activeServersList.length : "null") + " activeUrl: " + (hasConnManager ? connectionManager.activeUrl : "null"));
-                                var knownUrl = "";
-                                if (hasController && rootApp.controller.activeServersList) {
-                                    for (var j = 0; j < rootApp.controller.activeServersList.length; j++) {
-                                        if (rootApp.controller.activeServersList[j].serverName === serverDelegateRoot.serverName) {
-                                            knownUrl = rootApp.controller.activeServersList[j].serverUrl;
-                                            break;
-                                        }
-                                    }
-                                }
-                                if (knownUrl === "" && hasConnManager && connectionManager.activeUrl !== "") {
-                                    // If activeUrl matches any connection block for this server, use it.
-                                    var activeU = connectionManager.activeUrl;
-                                    var isThisServer = false;
-                                    if (modelData.connections) {
-                                        for (var k = 0; k < modelData.connections.length; k++) {
-                                            if (activeU.indexOf(modelData.connections[k].address) !== -1) {
-                                                isThisServer = true;
-                                                break;
-                                            }
-                                        }
-                                    }
-                                    if (isThisServer) {
-                                        knownUrl = activeU;
-                                    }
-                                }
-                                if (knownUrl !== "") {
-                                    console.log("[Settings] updateServerUrl found knownUrl: " + knownUrl + " for " + serverDelegateRoot.serverName);
-                                    serverUrl = knownUrl;
-                                    return;
-                                }
-
-                                if (modelData.connections && modelData.connections.length > 0) {
-                                    for (var i = 0; i < modelData.connections.length; i++) {
-                                        var c = modelData.connections[i];
-                                        var uri = c.uri;
-                                        if (uri && uri.indexOf("plex.direct") !== -1) {
-                                            var match = uri.match(/(\d+-\d+-\d+-\d+)/);
-                                            if (match) {
-                                                var ip = match[1].replace(/-/g, ".");
-                                                uri = "http://" + ip + ":" + c.port;
-                                            } else {
-                                                uri = "http://" + c.address + ":" + c.port;
-                                            }
-                                        }
-                                        if (c.local && c.address && (c.address.indexOf("192.168.") === 0 || c.address.indexOf("10.") === 0 || c.address.indexOf("172.") === 0)) {
-                                            serverUrl = uri;
-                                            return;
-                                        }
-                                    }
-                                    var fbUri = modelData.connections[0].uri;
-                                    if (fbUri && fbUri.indexOf("plex.direct") !== -1) {
-                                        var fbMatch = fbUri.match(/(\d+-\d+-\d+-\d+)/);
-                                        if (fbMatch) {
-                                            fbUri = "http://" + fbMatch[1].replace(/-/g, ".") + ":" + modelData.connections[0].port;
-                                        } else {
-                                            fbUri = "http://" + modelData.connections[0].address + ":" + modelData.connections[0].port;
-                                        }
-                                    }
-                                    serverUrl = fbUri;
-                                    return;
-                                }
-                                serverUrl = "";
-                            }
-                            
-                            Component.onCompleted: updateServerUrl()
-
-                            Text { 
-                                text: "📁 Server: " + serverDelegateRoot.serverName + (serverDelegateRoot.isOwned ? "" : " (Shared by " + serverDelegateRoot.sourceTitle + ")") + (serverDelegateRoot.isOffline ? " ❌" : ""); 
-                                color: serverDelegateRoot.isOffline ? "#888" : "#E5A00D"; 
-                                font.pixelSize: 22; 
-                                font.bold: true 
-                            }
-                            
-                            Text {
-                                text: "❌ Server unreachable. Please check connection."
-                                color: "#AA0000"
-                                font.pixelSize: 16
-                                font.italic: true
-                                visible: serverDelegateRoot.isOffline
-                                Layout.leftMargin: 30
-                            }
-                            
-                            PlexModel {
-                                id: serverLibrariesModel
-                                // DO NOT assign connectionManager here, otherwise speculative local fetches will poison the global ConnectionManager state
-                                
-                                function tryFetch() {
-                                    if (serverDelegateRoot.serverUrl !== "") {
-                                        console.log("[Settings] serverLibrariesModel fetching for " + serverDelegateRoot.serverName + " with URL: " + serverDelegateRoot.serverUrl + " token: " + (serverDelegateRoot.serverToken !== appSettings.token ? "custom" : "global"));
-                                        fetchEndpoint(serverDelegateRoot.serverUrl, serverDelegateRoot.serverToken, "/library/sections");
-                                    }
-                                }
-                                
-                                Component.onCompleted: tryFetch()
-                                
-                                onModelReset: {
-                                    console.log("[Settings] serverLibrariesModel reset for " + serverDelegateRoot.serverName + ". Count: " + rowCount());
-                                }
-                            }
-                            
-                            Connections {
-                                target: serverDelegateRoot
-                                function onServerUrlChanged() {
-                                    serverLibrariesModel.tryFetch();
-                                }
-                            }
-                            
-                            Repeater {
-                                visible: !serverDelegateRoot.isOffline
-                                model: serverLibrariesModel
-                                delegate: RowLayout {
-                                    Layout.leftMargin: 30
-                                    spacing: 15
-                                    
-                                    property string uniqueKey: serverDelegateRoot.serverName + "_" + model.ratingKey
-                                    
-                                    FlexCheckBox {
-                                        objectName: "libraryCheckbox"
-                                        enabled: model.type === "movie" || model.type === "show" || model.type === "season" || model.type === "artist"
-                                        checked: !!librariesTabCol.localLibrariesMap[uniqueKey]
-                                        onToggled: {
-                                            var map = Object.assign({}, librariesTabCol.localLibrariesMap)
-                                            if (checked) { 
-                                                map[uniqueKey] = { 
-                                                    "id": model.ratingKey,
-                                                    "type": model.type, 
-                                                    "title": model.title, 
-                                                    "serverName": serverDelegateRoot.serverName,
-                                                    "serverUrl": serverDelegateRoot.serverUrl,
-                                                    "serverToken": serverDelegateRoot.serverToken
-                                                } 
-                                            }
-                                            else { delete map[uniqueKey] }
-                                            librariesTabCol.localLibrariesMap = map
-                                        }
-                                    }
-                                    Text { text: getLibraryIcon(model.type) + " " + model.title; color: "white"; font.pixelSize: 18 }
-                                    Text {
-                                        objectName: "unsupportedWarning"
-                                        text: " (Not supported yet)"
-                                        color: "#AA0000"
-                                        font.pixelSize: 14
-                                        font.italic: true
-                                        visible: model.type !== "movie" && model.type !== "show" && model.type !== "season" && model.type !== "artist"
-                                    }
-                                }
-                            }
-                            Rectangle { Layout.fillWidth: true; height: 1; color: "#333333"; Layout.topMargin: 10 }
-                        }
-                    }
-                    RowLayout {
-                        Layout.topMargin: 20
-                        spacing: 15
-                        FlexButton {
-                            variant: "secondary"
-                            text: "Cancel"
-                            minWidth: 120
-                            onClicked: closeSettings()
-                        }
-                        FlexButton {
-                            id: saveLibrariesButton
-                            objectName: "saveLibrariesButton"
-                            variant: "primary"
-                            text: "Save & Apply"
-                            minWidth: 160
-                            onClicked: {
-                                appSettings.enabledLibraries = JSON.stringify(librariesTabCol.localLibrariesMap)
-                                closeSettings()
-                                if (!isTestEnvironment) mainWindow.startupLogic()
-                            }
-                        }
+                    appSettings: settingsWindow._hostAppSettings
+                    connectionManager: settingsWindow._hostConnectionManager
+                    allLibrariesModel: settingsWindow.allLibrariesModel
+                    localServersList: settingsWindow.localServersList
+                    rootApp: settingsWindow._hostRootApp
+                    onCloseRequested: closeSettings()
+                    onApplyLibrariesRequested: {
+                        closeSettings()
+                        if (!isTestEnvironment) mainWindow.startupLogic()
                     }
                 }
 
                 // TAB 2: Hotkeys
-                ScrollView {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    contentWidth: availableWidth
-                    clip: true
-                    ColumnLayout {
-                        width: parent.width
-                        spacing: 20
-                        Text { text: "Hotkeys"; color: "white"; font.pixelSize: 32; font.bold: true; Layout.bottomMargin: 10 }
-                        
-                        Text { text: "Global"; color: "#E5A00D"; font.pixelSize: 24; font.bold: true; Layout.topMargin: 10 }
-                        RowLayout {
-                            Layout.fillWidth: true; Layout.maximumWidth: 800; spacing: 20
-                            Text { text: "Action Name"; color: "gray"; font.pixelSize: 16; font.bold: true; Layout.preferredWidth: 200 }
-                            Text { text: "Description"; color: "gray"; font.pixelSize: 16; font.bold: true; Layout.fillWidth: true }
-                            Text { text: "Assigned Hotkey"; color: "gray"; font.pixelSize: 16; font.bold: true; Layout.preferredWidth: 150 }
-                            Text { text: "Assign"; color: "gray"; font.pixelSize: 16; font.bold: true; Layout.preferredWidth: 100 }
-                        }
-                        Rectangle { Layout.fillWidth: true; Layout.maximumWidth: 800; height: 1; color: "#444444" }
-                        
-                        RowLayout {
-                            Layout.fillWidth: true; Layout.maximumWidth: 800; spacing: 20
-                            Text { text: "Refresh Page"; color: "white"; font.pixelSize: 16; Layout.preferredWidth: 200 }
-                            Text { text: "Reload current page data"; color: "#aaaaaa"; font.pixelSize: 14; Layout.fillWidth: true }
-                            Text { 
-                                id: refreshHotkeyText
-                                objectName: "refreshHotkeyText"
-                                text: appSettings.refreshHotkey
-                                color: "#E5A00D"
-                                font.pixelSize: 18
-                                font.bold: true
-                                Layout.preferredWidth: 150 
-                            }
-                            FlexButton {
-                                variant: "secondary"
-                                text: "Set"
-                                objectName: "setRefreshHotkeyBtn"
-                                minWidth: 80
-                                implicitHeight: 32
-                                font.pixelSize: 14
-                                buttonRadius: 6
-                                onClicked: { hotkeyOverlay.actionToBind = "refresh"; hotkeyOverlay.visible = true; hotkeyOverlay.forceActiveFocus() }
-                            }
-                        }
-                        
-                        Text { text: "Video Player"; color: "#E5A00D"; font.pixelSize: 24; font.bold: true; Layout.topMargin: 10 }
-                        RowLayout {
-                            Layout.fillWidth: true; Layout.maximumWidth: 800; spacing: 20
-                            Text { text: "Action Name"; color: "gray"; font.pixelSize: 16; font.bold: true; Layout.preferredWidth: 200 }
-                            Text { text: "Description"; color: "gray"; font.pixelSize: 16; font.bold: true; Layout.fillWidth: true }
-                            Text { text: "Assigned Hotkey"; color: "gray"; font.pixelSize: 16; font.bold: true; Layout.preferredWidth: 150 }
-                            Text { text: "Assign"; color: "gray"; font.pixelSize: 16; font.bold: true; Layout.preferredWidth: 100 }
-                        }
-                        Rectangle { Layout.fillWidth: true; Layout.maximumWidth: 800; height: 1; color: "#444444" }
-                        
-                        // Fullscreen
-                        RowLayout {
-                        Layout.fillWidth: true; Layout.maximumWidth: 800; spacing: 20
-                        Text { text: "Toggle Full Screen"; color: "white"; font.pixelSize: 16; Layout.preferredWidth: 200 }
-                        Text { text: "Enter/Exit full screen video playback"; color: "#aaaaaa"; font.pixelSize: 14; Layout.fillWidth: true }
-                        Text { 
-                            id: fsHotkeyText
-                            objectName: "fsHotkeyText"
-                            text: appSettings.fullscreenHotkey
-                            color: "#E5A00D"
-                            font.pixelSize: 18
-                            font.bold: true
-                            Layout.preferredWidth: 150 
-                        }
-                        FlexButton {
-                            variant: "secondary"
-                            text: "Set"
-                            objectName: "setFsHotkeyBtn"
-                            minWidth: 80
-                            implicitHeight: 32
-                            font.pixelSize: 14
-                            buttonRadius: 6
-                            onClicked: { hotkeyOverlay.actionToBind = "fullscreen"; hotkeyOverlay.visible = true; hotkeyOverlay.forceActiveFocus() }
-                        }
-                    }
-                    // Play/Pause
-                    RowLayout {
-                        Layout.fillWidth: true; Layout.maximumWidth: 800; spacing: 20
-                        Text { text: "Toggle Play/Pause"; color: "white"; font.pixelSize: 16; Layout.preferredWidth: 200 }
-                        Text { text: "Play or pause the active video"; color: "#aaaaaa"; font.pixelSize: 14; Layout.fillWidth: true }
-                        Text { 
-                            id: ppHotkeyText
-                            objectName: "ppHotkeyText"
-                            text: appSettings.playPauseHotkey
-                            color: "#E5A00D"
-                            font.pixelSize: 18
-                            font.bold: true
-                            Layout.preferredWidth: 150 
-                        }
-                        FlexButton {
-                            variant: "secondary"
-                            text: "Set"
-                            objectName: "setPpHotkeyBtn"
-                            minWidth: 80
-                            implicitHeight: 32
-                            font.pixelSize: 14
-                            buttonRadius: 6
-                            onClicked: { hotkeyOverlay.actionToBind = "playpause"; hotkeyOverlay.visible = true; hotkeyOverlay.forceActiveFocus() }
-                        }
-                    }
-                    // Volume Up
-                    RowLayout {
-                        Layout.fillWidth: true; Layout.maximumWidth: 800; spacing: 20
-                        Text { text: "Increase Volume"; color: "white"; font.pixelSize: 16; Layout.preferredWidth: 200 }
-                        Text { text: "Increase the video playback volume"; color: "#aaaaaa"; font.pixelSize: 14; Layout.fillWidth: true }
-                        Text { 
-                            id: volUpHotkeyText
-                            objectName: "volUpHotkeyText"
-                            text: appSettings.volumeUpHotkey
-                            color: "#E5A00D"
-                            font.pixelSize: 18
-                            font.bold: true
-                            Layout.preferredWidth: 150 
-                        }
-                        FlexButton {
-                            variant: "secondary"
-                            text: "Set"
-                            objectName: "setVolUpHotkeyBtn"
-                            minWidth: 80
-                            implicitHeight: 32
-                            font.pixelSize: 14
-                            buttonRadius: 6
-                            onClicked: { hotkeyOverlay.actionToBind = "volup"; hotkeyOverlay.visible = true; hotkeyOverlay.forceActiveFocus() }
-                        }
-                    }
-                    // Volume Down
-                    RowLayout {
-                        Layout.fillWidth: true; Layout.maximumWidth: 800; spacing: 20
-                        Text { text: "Decrease Volume"; color: "white"; font.pixelSize: 16; Layout.preferredWidth: 200 }
-                        Text { text: "Decrease the video playback volume"; color: "#aaaaaa"; font.pixelSize: 14; Layout.fillWidth: true }
-                        Text { 
-                            id: volDownHotkeyText
-                            objectName: "volDownHotkeyText"
-                            text: appSettings.volumeDownHotkey
-                            color: "#E5A00D"
-                            font.pixelSize: 18
-                            font.bold: true
-                            Layout.preferredWidth: 150 
-                        }
-                        FlexButton {
-                            variant: "secondary"
-                            text: "Set"
-                            objectName: "setVolDownHotkeyBtn"
-                            minWidth: 80
-                            implicitHeight: 32
-                            font.pixelSize: 14
-                            buttonRadius: 6
-                            onClicked: { hotkeyOverlay.actionToBind = "voldown"; hotkeyOverlay.visible = true; hotkeyOverlay.forceActiveFocus() }
-                        }
-                    }
-                    
-                    Text { text: "Music Player"; color: "#E5A00D"; font.pixelSize: 24; font.bold: true; Layout.topMargin: 20 }
-                    RowLayout {
-                        Layout.fillWidth: true; Layout.maximumWidth: 800; spacing: 20
-                        Text { text: "Action Name"; color: "gray"; font.pixelSize: 16; font.bold: true; Layout.preferredWidth: 200 }
-                        Text { text: "Description"; color: "gray"; font.pixelSize: 16; font.bold: true; Layout.fillWidth: true }
-                        Text { text: "Assigned Hotkey"; color: "gray"; font.pixelSize: 16; font.bold: true; Layout.preferredWidth: 150 }
-                        Text { text: "Assign"; color: "gray"; font.pixelSize: 16; font.bold: true; Layout.preferredWidth: 100 }
-                    }
-                    Rectangle { Layout.fillWidth: true; Layout.maximumWidth: 800; height: 1; color: "#444444" }
-
-                    RowLayout {
-                        Layout.fillWidth: true; Layout.maximumWidth: 800; spacing: 20
-                        Text { text: "Up"; color: "white"; font.pixelSize: 16; Layout.preferredWidth: 200 }
-                        Text { text: "Moves up in the playlist"; color: "#aaaaaa"; font.pixelSize: 14; Layout.fillWidth: true }
-                        Text { text: appSettings.musicUpHotkey; color: "#E5A00D"; font.pixelSize: 18; font.bold: true; Layout.preferredWidth: 150 }
-                        FlexButton {
-                            variant: "secondary"
-                            text: "Set"; minWidth: 80; implicitHeight: 32; font.pixelSize: 14; buttonRadius: 6
-                            onClicked: { hotkeyOverlay.actionToBind = "mUp"; hotkeyOverlay.visible = true; hotkeyOverlay.forceActiveFocus() }
-                        }
-                    }
-                    RowLayout {
-                        Layout.fillWidth: true; Layout.maximumWidth: 800; spacing: 20
-                        Text { text: "Down"; color: "white"; font.pixelSize: 16; Layout.preferredWidth: 200 }
-                        Text { text: "Moves down in the playlist"; color: "#aaaaaa"; font.pixelSize: 14; Layout.fillWidth: true }
-                        Text { text: appSettings.musicDownHotkey; color: "#E5A00D"; font.pixelSize: 18; font.bold: true; Layout.preferredWidth: 150 }
-                        FlexButton {
-                            variant: "secondary"
-                            text: "Set"; minWidth: 80; implicitHeight: 32; font.pixelSize: 14; buttonRadius: 6
-                            onClicked: { hotkeyOverlay.actionToBind = "mDown"; hotkeyOverlay.visible = true; hotkeyOverlay.forceActiveFocus() }
-                        }
-                    }
-                    RowLayout {
-                        Layout.fillWidth: true; Layout.maximumWidth: 800; spacing: 20
-                        Text { text: "Select All"; color: "white"; font.pixelSize: 16; Layout.preferredWidth: 200 }
-                        Text { text: "Selects all items"; color: "#aaaaaa"; font.pixelSize: 14; Layout.fillWidth: true }
-                        Text { text: appSettings.musicSelectAllHotkey; color: "#E5A00D"; font.pixelSize: 18; font.bold: true; Layout.preferredWidth: 150 }
-                        FlexButton {
-                            variant: "secondary"
-                            text: "Set"; minWidth: 80; implicitHeight: 32; font.pixelSize: 14; buttonRadius: 6
-                            onClicked: { hotkeyOverlay.actionToBind = "mSelAll"; hotkeyOverlay.visible = true; hotkeyOverlay.forceActiveFocus() }
-                        }
-                    }
-                    RowLayout {
-                        Layout.fillWidth: true; Layout.maximumWidth: 800; spacing: 20
-                        Text { text: "Delete"; color: "white"; font.pixelSize: 16; Layout.preferredWidth: 200 }
-                        Text { text: "Deletes current selection"; color: "#aaaaaa"; font.pixelSize: 14; Layout.fillWidth: true }
-                        Text { text: appSettings.musicDeleteHotkey; color: "#E5A00D"; font.pixelSize: 18; font.bold: true; Layout.preferredWidth: 150 }
-                        FlexButton {
-                            variant: "secondary"
-                            text: "Set"; minWidth: 80; implicitHeight: 32; font.pixelSize: 14; buttonRadius: 6
-                            onClicked: { hotkeyOverlay.actionToBind = "mDel"; hotkeyOverlay.visible = true; hotkeyOverlay.forceActiveFocus() }
-                        }
-                    }
-                    RowLayout {
-                        Layout.fillWidth: true; Layout.maximumWidth: 800; spacing: 20
-                        Text { text: "Select & Move Down"; color: "white"; font.pixelSize: 16; Layout.preferredWidth: 200 }
-                        Text { text: "Selects and moves down"; color: "#aaaaaa"; font.pixelSize: 14; Layout.fillWidth: true }
-                        Text { text: appSettings.musicShiftDownHotkey; color: "#E5A00D"; font.pixelSize: 18; font.bold: true; Layout.preferredWidth: 150 }
-                        FlexButton {
-                            variant: "secondary"
-                            text: "Set"; minWidth: 80; implicitHeight: 32; font.pixelSize: 14; buttonRadius: 6
-                            onClicked: { hotkeyOverlay.actionToBind = "mSDown"; hotkeyOverlay.visible = true; hotkeyOverlay.forceActiveFocus() }
-                        }
-                    }
-                    RowLayout {
-                        Layout.fillWidth: true; Layout.maximumWidth: 800; spacing: 20
-                        Text { text: "Select & Move Up"; color: "white"; font.pixelSize: 16; Layout.preferredWidth: 200 }
-                        Text { text: "Selects and moves up"; color: "#aaaaaa"; font.pixelSize: 14; Layout.fillWidth: true }
-                        Text { text: appSettings.musicShiftUpHotkey; color: "#E5A00D"; font.pixelSize: 18; font.bold: true; Layout.preferredWidth: 150 }
-                        FlexButton {
-                            variant: "secondary"
-                            text: "Set"; minWidth: 80; implicitHeight: 32; font.pixelSize: 14; buttonRadius: 6
-                            onClicked: { hotkeyOverlay.actionToBind = "mSUp"; hotkeyOverlay.visible = true; hotkeyOverlay.forceActiveFocus() }
-                        }
-                    }
-                    RowLayout {
-                        Layout.fillWidth: true; Layout.maximumWidth: 800; spacing: 20
-                        Text { text: "Play/Pause"; color: "white"; font.pixelSize: 16; Layout.preferredWidth: 200 }
-                        Text { text: "Pauses and plays selected track"; color: "#aaaaaa"; font.pixelSize: 14; Layout.fillWidth: true }
-                        Text { text: appSettings.musicPlayPauseHotkey; color: "#E5A00D"; font.pixelSize: 18; font.bold: true; Layout.preferredWidth: 150 }
-                        FlexButton {
-                            variant: "secondary"
-                            text: "Set"; minWidth: 80; implicitHeight: 32; font.pixelSize: 14; buttonRadius: 6
-                            onClicked: { hotkeyOverlay.actionToBind = "mPP"; hotkeyOverlay.visible = true; hotkeyOverlay.forceActiveFocus() }
-                        }
-                    }
-                    Item { Layout.fillHeight: true }
+                SettingsHotkeysTab {
+                    appSettings: settingsWindow._hostAppSettings
+                    onBindActionRequested: function(actionId) {
+                        hotkeyOverlay.actionToBind = actionId
+                        hotkeyOverlay.visible = true
+                        hotkeyOverlay.forceActiveFocus()
                     }
                 }
 
@@ -967,7 +715,7 @@ Rectangle {
                                 color: "#2e2e2e"
                                 radius: 6
                                 border.width: 1
-                                border.color: hdrEnableCommand.activeFocus ? "#E5A00D" : "#666666"
+                                border.color: hdrEnableCommand.activeFocus ? Theme.accent : "#666666"
                             }
                             onTextChanged: { appSettings.hdrEnableCommand = text }
                         }
@@ -1002,7 +750,7 @@ Rectangle {
                                 color: "#2e2e2e"
                                 radius: 6
                                 border.width: 1
-                                border.color: hdrDisableCommand.activeFocus ? "#E5A00D" : "#666666"
+                                border.color: hdrDisableCommand.activeFocus ? Theme.accent : "#666666"
                             }
                             onTextChanged: { appSettings.hdrDisableCommand = text }
                         }
@@ -1024,7 +772,7 @@ Rectangle {
                     spacing: 20
                     Text { text: "Appearance"; color: "white"; font.pixelSize: 32; font.bold: true; Layout.bottomMargin: 10 }
                     
-                    Text { text: "Music Library:"; color: "#E5A00D"; font.pixelSize: 20; font.bold: true }
+                    Text { text: "Music Library:"; color: Theme.accent; font.pixelSize: 20; font.bold: true }
                     
                     FlexCheckBox {
                         id: minimizeSidebarCheckbox
@@ -1034,7 +782,7 @@ Rectangle {
                         onCheckedChanged: { appSettings.minimizeSidebarOnMusic = checked }
                     }
 
-                    Text { text: "Album Details:"; color: "#E5A00D"; font.pixelSize: 20; font.bold: true; Layout.topMargin: 20 }
+                    Text { text: "Album Details:"; color: Theme.accent; font.pixelSize: 20; font.bold: true; Layout.topMargin: 20 }
                     
                     RowLayout {
                         spacing: 15
@@ -1067,7 +815,7 @@ Rectangle {
                         }
                     }
 
-                    Text { text: "Scrolling:"; color: "#E5A00D"; font.pixelSize: 20; font.bold: true; Layout.topMargin: 20 }
+                    Text { text: "Scrolling:"; color: Theme.accent; font.pixelSize: 20; font.bold: true; Layout.topMargin: 20 }
 
                     RowLayout {
                         spacing: 15
@@ -1126,7 +874,7 @@ Rectangle {
                                     width: posterScrollSpeedSlider.visualPosition * parent.width
                                     height: parent.height
                                     radius: 3
-                                    color: posterScrollSpeedSlider.enabled ? "#E5A00D" : "#7A6230"
+                                    color: posterScrollSpeedSlider.enabled ? Theme.accent : "#7A6230"
                                 }
                             }
                             handle: Rectangle {
@@ -1135,7 +883,7 @@ Rectangle {
                                 implicitWidth: 18
                                 implicitHeight: 18
                                 radius: 9
-                                color: !posterScrollSpeedSlider.enabled ? "#7A6230" : (posterScrollSpeedSlider.pressed ? "white" : "#E5A00D")
+                                color: !posterScrollSpeedSlider.enabled ? "#7A6230" : (posterScrollSpeedSlider.pressed ? "white" : Theme.accent)
                                 border.width: posterScrollSpeedSlider.visualFocus ? 2 : (posterScrollSpeedSlider.hovered ? 1.5 : 0)
                                 border.color: posterScrollSpeedSlider.visualFocus ? "white" : "#F5D07A"
                             }
@@ -1144,7 +892,7 @@ Rectangle {
                             id: posterScrollSpeedValueText
                             objectName: "posterScrollSpeedValueText"
                             text: Math.round(posterScrollSpeedSlider.value) + " px/s"
-                            color: "#E5A00D"
+                            color: Theme.accent
                             font.pixelSize: 16
                             font.bold: true
                             Layout.preferredWidth: 95

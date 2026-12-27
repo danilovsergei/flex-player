@@ -1,0 +1,118 @@
+.pragma library
+
+function normalizeUrl(url) {
+    return (url || "").toString().trim().replace(/\/+$/, "");
+}
+
+function isPrivateIpv4(addr) {
+    if (!addr) return false;
+    var s = addr.toString();
+    return s.indexOf("192.168.") === 0 ||
+           s.indexOf("10.") === 0 ||
+           /^172\.(1[6-9]|2\d|3[01])\./.test(s);
+}
+
+function sanitizePlexDirectUrl(uri, fallbackAddress, port) {
+    if (typeof uri !== "string" || uri === "") return "";
+    if (uri.indexOf("plex.direct") === -1) return uri;
+    var match = uri.match(/(\d+-\d+-\d+-\d+)/);
+    var portStr = (port !== undefined && port !== null && port !== "") ? String(port) : "32400";
+    if (match) {
+        return "http://" + match[1].replace(/-/g, ".") + ":" + portStr;
+    }
+    if (fallbackAddress) {
+        return "http://" + fallbackAddress + ":" + portStr;
+    }
+    return "";
+}
+
+function resolveServerEndpoint(overrideUrl, overrideToken, primaryUrl, primaryToken) {
+    var normPrimary = normalizeUrl(primaryUrl);
+    var normOverrideUrl = normalizeUrl(overrideUrl);
+    var url = normOverrideUrl !== "" ? normOverrideUrl : normPrimary;
+    var isPrimary = (url !== "" && normPrimary !== "" && url === normPrimary);
+    var normOverrideToken = (overrideToken || "").toString().trim();
+    var token = normOverrideToken !== "" ? normOverrideToken : (isPrimary ? (primaryToken || "").toString().trim() : "");
+    if (url === "" || token === "") return null;
+    return { url: url, token: token };
+}
+
+function extractOrigin(url) {
+    if (!url) return "";
+    var match = url.toString().trim().match(/^(https?:\/\/[^/?#]+)/i);
+    return match ? match[1].toLowerCase() : "";
+}
+
+function extractHostPort(origin) {
+    if (!origin) return "";
+    var match = origin.toString().trim().match(/^https?:\/\/([^/?#]+)/i);
+    return match ? match[1].toLowerCase() : "";
+}
+
+function replacePlexToken(mediaUrl, freshToken) {
+    if (!mediaUrl || !freshToken) return mediaUrl;
+    var s = mediaUrl.toString();
+    var tokenRegex = /([?&]X-Plex-Token=)[^&#]*/i;
+    if (!tokenRegex.test(s)) return s;
+    return s.replace(tokenRegex, "$1" + encodeURIComponent(freshToken.toString()));
+}
+
+function refreshMediaUrlToken(mediaUrl, serverListJson, fallbackServerUrl, fallbackToken, resolvedUrlsByServer) {
+    if (!mediaUrl) return mediaUrl;
+    var s = mediaUrl.toString();
+    if (!/[?&]X-Plex-Token=/i.test(s)) return s;
+    var origin = extractOrigin(s);
+    if (origin === "") return s;
+    var hostPort = extractHostPort(origin);
+
+    var servers = [];
+    try {
+        var parsed = JSON.parse(serverListJson || "[]");
+        if (Array.isArray(parsed)) servers = parsed;
+    } catch (e) {
+        servers = [];
+    }
+
+    for (var i = 0; i < servers.length; i++) {
+        var srv = servers[i];
+        if (!srv || !srv.accessToken) continue;
+        var matched = false;
+        if (resolvedUrlsByServer && srv.name && resolvedUrlsByServer[srv.name]) {
+            if (extractOrigin(resolvedUrlsByServer[srv.name]) === origin) {
+                matched = true;
+            }
+        }
+        if (!matched && Array.isArray(srv.connections)) {
+            for (var j = 0; j < srv.connections.length; j++) {
+                var c = srv.connections[j];
+                if (!c) continue;
+                if (c.uri && extractOrigin(c.uri) === origin) {
+                    matched = true;
+                    break;
+                }
+                if (c.uri) {
+                    var sanitized = sanitizePlexDirectUrl(c.uri, c.address, c.port);
+                    if (sanitized !== "" && extractOrigin(sanitized) === origin) {
+                        matched = true;
+                        break;
+                    }
+                }
+                if (c.address) {
+                    var connPort = (c.port !== undefined && c.port !== null && c.port !== "") ? c.port : 32400;
+                    if ((c.address + ":" + connPort).toLowerCase() === hostPort) {
+                        matched = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if (matched) {
+            return replacePlexToken(s, srv.accessToken);
+        }
+    }
+
+    if (fallbackServerUrl && fallbackToken && extractOrigin(fallbackServerUrl) === origin) {
+        return replacePlexToken(s, fallbackToken);
+    }
+    return s;
+}

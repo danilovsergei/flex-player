@@ -1,5 +1,6 @@
 import QtQuick
 import flex.plex 1.0
+import "PlexUrlHelper.js" as PlexUrlHelper
 
 Item {
     id: root
@@ -101,14 +102,26 @@ Item {
             validLibraryIds[sName].push(libId.toString());
         }
         
+        var targets = [];
+        var primaryUrl = connectionManager ? connectionManager.activeUrl : "";
+        var primaryToken = appSettings ? appSettings.token : "";
         for (var i = 0; i < servers.length; i++) {
-            var rawServerUrl = servers[i].serverUrl;
-            var serverName = servers[i].serverName;
-            var serverUrl = rawServerUrl !== "" ? rawServerUrl : connectionManager.activeUrl;
-            if (serverUrl === "") continue; // Still unresolved, skip
-            
-            var targetUrl = serverUrl + "/hubs/search?query=" + encodeURIComponent(query);
-            var serverToken = servers[i].serverToken || appSettings.token;
+            var ep = PlexUrlHelper.resolveServerEndpoint(servers[i].serverUrl, servers[i].serverToken, primaryUrl, primaryToken);
+            if (!ep) continue; // Unresolved or missing non-primary token, skip
+            targets.push({
+                serverUrl: ep.url,
+                serverName: servers[i].serverName,
+                serverToken: ep.token
+            });
+        }
+        if (targets.length === 0) {
+            isSearching = false;
+            return;
+        }
+
+        for (var t = 0; t < targets.length; t++) {
+            var target = targets[t];
+            var targetUrl = target.serverUrl + "/hubs/search?query=" + encodeURIComponent(query);
             (function(url, name, token) {
                 connectionManager.fetchJson(targetUrl, token, function(responseText) {
                     completedRequests++;
@@ -161,11 +174,11 @@ Item {
                             }
                         } catch(e) { console.log("Search parse error: " + e); }
                     }
-                    if (reqId === currentSearchId && completedRequests === servers.length) {
+                    if (reqId === currentSearchId && completedRequests === targets.length) {
                         isSearching = false;
                     }
                 });
-            })(serverUrl, serverName, serverToken);
+            })(target.serverUrl, target.serverName, target.serverToken);
         }
     }
 
@@ -228,12 +241,27 @@ Item {
         }
     }
     
-    function setLibraryEnabled(id, enabled, type, title) {
+    function setLibraryEnabled(id, enabled, type, title, serverName) {
         var libs = parseEnabledLibraries()
+        var idStr = (id !== undefined && id !== null) ? id.toString() : ""
+        var resolvedServerName = serverName || ""
+        var resolvedId = idStr
+        if (resolvedServerName !== "" && idStr.indexOf(resolvedServerName + "_") === 0) {
+            resolvedId = idStr.substring(resolvedServerName.length + 1)
+        } else if (resolvedServerName === "") {
+            var sep = idStr.lastIndexOf("_")
+            if (sep !== -1) {
+                resolvedServerName = idStr.substring(0, sep)
+                resolvedId = idStr.substring(sep + 1)
+            }
+        }
+        var storageKey = (resolvedServerName !== "" && idStr.indexOf(resolvedServerName + "_") !== 0)
+            ? (resolvedServerName + "_" + idStr)
+            : idStr
         if (enabled) {
-            libs[id] = { type: type, title: title }
+            libs[storageKey] = { id: resolvedId, type: type, title: title, serverName: resolvedServerName }
         } else {
-            delete libs[id]
+            delete libs[storageKey]
         }
         appSettings.enabledLibraries = JSON.stringify(libs)
     }
@@ -250,14 +278,37 @@ Item {
             hdrCommandExecuted(cmd)
         }
     }
-
-    function deployHdrScript() {
-        console.log("GlobalController: performing legacy HDR script cleanup...")
-        if (m_continueWatchingModel) {
-            m_continueWatchingModel.deployHdrScript(false, "", "");
-        }
-    }
     
+    function resolveFreshMediaUrl(mediaUrl) {
+        var resolvedUrlsByServer = {};
+        if (connectionManager && appSettings && appSettings.serverList) {
+            try {
+                var servers = JSON.parse(appSettings.serverList || "[]");
+                if (Array.isArray(servers)) {
+                    for (var i = 0; i < servers.length; i++) {
+                        var s = servers[i];
+                        if (!s || !s.name) continue;
+                        var node = connectionManager.getServer(s.name);
+                        if (node && node.activeUrl && node.activeUrl !== "") {
+                            resolvedUrlsByServer[s.name] = node.activeUrl;
+                        }
+                    }
+                }
+            } catch (e) {
+                console.warn("GlobalController: Failed to inspect serverList for token refresh:", e);
+            }
+        }
+        var primaryUrl = (connectionManager ? connectionManager.activeUrl : "") || (appSettings ? appSettings.serverUrl : "");
+        var fallbackEp = PlexUrlHelper.resolveServerEndpoint(currentServerUrl, currentServerToken, primaryUrl, appSettings ? appSettings.token : "");
+        return PlexUrlHelper.refreshMediaUrlToken(
+            mediaUrl,
+            appSettings ? appSettings.serverList : "[]",
+            fallbackEp ? fallbackEp.url : "",
+            fallbackEp ? fallbackEp.token : "",
+            resolvedUrlsByServer
+        );
+    }
+
     function loadLibraryContent(id, title, type, serverUrl, uniqueId, serverToken, serverName) {
         console.warn("GlobalController loadLibraryContent -> id: " + id + " url: " + serverUrl + " token: " + (serverToken ? "provided" : "empty"));
         currentLibraryId = id
@@ -378,25 +429,12 @@ Item {
             var s = serverList[i];
             if (s.localUrl && s.localUrl.indexOf("plex.direct") !== -1) {
                 console.log("[Migration] Purging plex.direct from localUrl of " + s.name);
-                // Extract IP from hostname if possible
-                var match = s.localUrl.match(/(\d+-\d+-\d+-\d+)/);
-                if (match) {
-                    var ip = match[1].replace(/-/g, ".");
-                    s.localUrl = "http://" + ip + ":32400";
-                } else {
-                    s.localUrl = ""; // Force re-discovery
-                }
+                s.localUrl = PlexUrlHelper.sanitizePlexDirectUrl(s.localUrl, "", 32400);
                 needsSaving = true;
             }
             if (s.remoteUrl && s.remoteUrl.indexOf("plex.direct") !== -1) {
                 console.log("[Migration] Purging plex.direct from remoteUrl of " + s.name);
-                var matchR = s.remoteUrl.match(/(\d+-\d+-\d+-\d+)/);
-                if (matchR) {
-                    var ipR = matchR[1].replace(/-/g, ".");
-                    s.remoteUrl = "http://" + ipR + ":32400";
-                } else {
-                    s.remoteUrl = "";
-                }
+                s.remoteUrl = PlexUrlHelper.sanitizePlexDirectUrl(s.remoteUrl, "", 32400);
                 needsSaving = true;
             }
         }
@@ -421,7 +459,13 @@ Item {
         var enabledLibs = parseEnabledLibraries();
         var libArray = [];
         var enabledServerNames = [];
-        for (var k = 0; k < enabledServers.length; k++) { enabledServerNames.push(enabledServers[k].name); }
+        var serverTokensByName = {};
+        for (var k = 0; k < enabledServers.length; k++) {
+            enabledServerNames.push(enabledServers[k].name);
+            if (enabledServers[k].accessToken) {
+                serverTokensByName[enabledServers[k].name] = enabledServers[k].accessToken;
+            }
+        }
         console.warn("GlobalController: enabledServerNames -> " + JSON.stringify(enabledServerNames));
         console.warn("GlobalController: enabledLibs -> " + JSON.stringify(enabledLibs));
 
@@ -441,7 +485,7 @@ Item {
             if (sName === primary.name) {
                 sUrl = ""; // FORCE dynamic resolution for the primary server
             }
-            var sToken = lib.serverToken || appSettings.token;
+            var sToken = serverTokensByName[sName] || lib.serverToken || appSettings.token;
             if (!activeServersMap[sName]) activeServersMap[sName] = { url: sUrl, token: sToken };
             
             libArray.push({

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Theme.js" as Theme
 
 Item {
     implicitWidth: 1280
@@ -123,7 +124,7 @@ Item {
             background: Rectangle { color: "transparent" }
             contentItem: Text {
                 text: parent.text
-                color: parent.hovered ? "#E5A00D" : "white"
+                color: parent.hovered ? Theme.accent : "white"
                 font.pixelSize: 18
                 font.bold: true
             }

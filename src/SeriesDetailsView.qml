@@ -2,6 +2,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Effects
+import "PlexDetailsHelper.js" as PlexDetailsHelper
+import "Theme.js" as Theme
 
 Item {
     implicitWidth: 1280
@@ -41,51 +43,33 @@ Item {
     }
 
     function fetchSeasons() {
-        if (!detailsData || !rootApp) return;
-        var req = new XMLHttpRequest();
-        var url = (rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerUrl !== "" ? rootApp.controller.detailsModel.currentServerUrl : (rootApp ? rootApp.serverUrl : "")) + "/library/metadata/" + detailsData.ratingKey + "/children?X-Plex-Token=" + rootApp.token;
-        req.open("GET", url, true);
-        req.setRequestHeader("Accept", "application/json");
-        req.onreadystatechange = function() {
-            if (req.readyState === XMLHttpRequest.DONE) {
-                if (req.status === 200) {
-                    try {
-                        var data = JSON.parse(req.responseText);
-                        if (data && data.MediaContainer && data.MediaContainer.Metadata) {
-                            seasonsData = data.MediaContainer.Metadata;
-                        }
-                    } catch(e) {}
-                }
+        if (!detailsData || !detailsData.ratingKey || !rootApp) return;
+        var key = detailsData.ratingKey;
+        PlexDetailsHelper.fetchMetadataList(
+            rootApp,
+            "/library/metadata/" + encodeURIComponent(key) + "/children",
+            "SeriesDetailsView.fetchSeasons",
+            function(items) {
+                if (!detailsData || detailsData.ratingKey !== key) return;
+                seasonsData = items;
             }
-        }
-        req.send();
+        );
     }
 
     function fetchEpisodes() {
-        if (!detailsData || !rootApp) return;
-        var req = new XMLHttpRequest();
-        var url = (rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerUrl !== "" ? rootApp.controller.detailsModel.currentServerUrl : (rootApp ? rootApp.serverUrl : "")) + "/library/metadata/" + detailsData.ratingKey + "/allLeaves?X-Plex-Token=" + rootApp.token;
-        req.open("GET", url, true);
-        req.setRequestHeader("Accept", "application/json");
-        req.onreadystatechange = function() {
-            if (req.readyState === XMLHttpRequest.DONE && req.status === 200) {
-                try {
-                    var data = JSON.parse(req.responseText);
-                    if (data && data.MediaContainer && data.MediaContainer.Metadata && data.MediaContainer.Metadata.length > 0) {
-                        var eps = data.MediaContainer.Metadata;
-                        var targetEp = eps[0];
-                        for (var i = 0; i < eps.length; i++) {
-                            if (!eps[i].viewCount || eps[i].viewCount === 0 || eps[i].viewOffset > 0) {
-                                targetEp = eps[i];
-                                break;
-                            }
-                        }
-                        epToPlay = targetEp;
-                    }
-                } catch(e) {}
+        if (!detailsData || !detailsData.ratingKey || !rootApp) return;
+        var key = detailsData.ratingKey;
+        PlexDetailsHelper.fetchMetadataList(
+            rootApp,
+            "/library/metadata/" + encodeURIComponent(key) + "/allLeaves",
+            "SeriesDetailsView.fetchEpisodes",
+            function(eps) {
+                if (!detailsData || detailsData.ratingKey !== key) return;
+                if (eps.length > 0) {
+                    epToPlay = PlexDetailsHelper.pickNextEpisode(eps);
+                }
             }
-        }
-        req.send();
+        );
     }
 
 
@@ -108,7 +92,7 @@ Item {
                 contentItem: Text {
                     text: backBtn.text
                     font: backBtn.font
-                    color: backBtn.hovered ? "#E5A00D" : "white"
+                    color: backBtn.hovered ? Theme.accent : "white"
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -288,7 +272,7 @@ Item {
                             width: 20
                             height: 20
                             radius: 10
-                            color: "#E5A00D"
+                            color: Theme.accent
                             visible: modelData.leafCount !== undefined && modelData.leafCount > 0 && modelData.viewedLeafCount === modelData.leafCount
                             
                             Text {
@@ -304,7 +288,7 @@ Item {
                         Rectangle {
                             anchors.fill: parent
                             color: "transparent"
-                            border.color: "#E5A00D"
+                            border.color: Theme.accent
                             border.width: 3
                             visible: seasonHover.hovered
                             radius: 4

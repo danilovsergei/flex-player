@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import QtCore
 import flex.mpv 1.0
 import flex.plex 1.0
+import "Theme.js" as Theme
 
 ApplicationWindow {
     id: mainWindow
@@ -15,16 +16,47 @@ ApplicationWindow {
     color: "#1e1e1e"
     objectName: "mainWindow"
 
-    palette.text: "#E5A00D"
-    palette.windowText: "#E5A00D"
+    palette.text: Theme.accent
+    palette.windowText: Theme.accent
     palette.highlightedText: "#000000"
-    palette.highlight: "#E5A00D"
-    palette.buttonText: "#E5A00D"
+    palette.highlight: Theme.accent
+    palette.buttonText: Theme.accent
     palette.base: "#111111"
     palette.window: "#111111"
 
     property bool isTestMode: false
     property int previousTab: 0
+    property var tabHistory: []
+
+    function pushTabHistory(fromTab) {
+        if (fromTab === undefined || fromTab === null) return;
+        var next = tabHistory.slice();
+        if (next.length === 0 || next[next.length - 1] !== fromTab) {
+            next.push(fromTab);
+            if (next.length > 50) next.shift();
+        }
+        tabHistory = next;
+        previousTab = fromTab;
+    }
+
+    function navigateBack(fallbackTab) {
+        var next = tabHistory.slice();
+        while (next.length > 0) {
+            var prev = next.pop();
+            if (prev !== currentTab) {
+                tabHistory = next;
+                previousTab = next.length > 0 ? next[next.length - 1] : 0;
+                currentTab = prev;
+                Qt.callLater(mainWindow.syncPosterScrollFocus);
+                return;
+            }
+        }
+        tabHistory = [];
+        var target = (previousTab !== currentTab) ? previousTab : (fallbackTab !== undefined ? fallbackTab : 0);
+        previousTab = 0;
+        currentTab = target;
+        Qt.callLater(mainWindow.syncPosterScrollFocus);
+    }
 
         PlexConnectionManager {
         id: connectionManager
@@ -69,6 +101,10 @@ ApplicationWindow {
     
     onCurrentTabChanged: {
         mainWindow.syncPosterScrollFocus();
+        if (currentTab === 0 || currentTab === 1 || currentTab === 7) {
+            mainWindow.tabHistory = [];
+            mainWindow.previousTab = 0;
+        }
         if (currentTab !== 7 && _autoCollapsedForMusic) {
             mainWindow.sidebarCollapsed = false;
             _autoCollapsedForMusic = false;
@@ -84,12 +120,24 @@ ApplicationWindow {
     property bool manualFullScreen: false
     property bool isFullScreenMode: manualFullScreen || mainWindow.visibility === Window.FullScreen || mainWindow.visibility === Window.AutomaticVisibility
 
-    readonly property color plexOrange: "#E5A00D"
+    readonly property color plexOrange: Theme.accent
+    readonly property bool authTokenExpired: settingsWindow.authTokenExpired
+    readonly property string authErrorMessage: settingsWindow.authErrorMessage
+
+    function recheckAuthToken() {
+        settingsWindow.recheckAuthToken();
+    }
     property var _pendingMatchPreThumbs: ({})
     property int _sseDetailsGen: 0
 
     function clearPendingSseDetailsRefresh() {
         _sseDetailsGen++;
+    }
+
+    function clearSupersededSseRefresh() {
+        if (controller && controller.notificationListener) {
+            controller.notificationListener.clearPendingRefresh();
+        }
     }
 
     function sseTabMatchesType(sseTab, type) {
@@ -273,6 +321,7 @@ ApplicationWindow {
             return;
         }
         posterMutationTracker.markMutationAwaitingRefresh(serverUrl, ratingKey);
+        clearSupersededSseRefresh();
         if (isCurrentItem) {
             clearPendingSseDetailsRefresh();
             controller.detailsModel.fetchItemDetails(serverUrl, token, ratingKey);
@@ -305,6 +354,7 @@ ApplicationWindow {
             return;
         }
         posterMutationTracker.markMutationAwaitingRefresh(serverUrl, ratingKey);
+        clearSupersededSseRefresh();
         if (isCurrentItem) {
             clearPendingSseDetailsRefresh();
             controller.detailsModel.fetchItemDetails(serverUrl, token, ratingKey);
@@ -356,7 +406,7 @@ ApplicationWindow {
     
     function openSearchResults() {
         if (mainWindow.currentTab !== 6) {
-            mainWindow.previousTab = mainWindow.currentTab;
+            mainWindow.pushTabHistory(mainWindow.currentTab);
             mainWindow.currentTab = 6;
         }
         Qt.callLater(mainWindow.syncPosterScrollFocus);
@@ -367,8 +417,8 @@ ApplicationWindow {
     property string currentCollectionServerToken: ""
 
     function openCollection(ratingKey, itemServerUrl, itemServerToken) {
-        if (mainWindow.currentTab === 0 || mainWindow.currentTab === 1) {
-            mainWindow.previousTab = mainWindow.currentTab;
+        if (mainWindow.currentTab !== 2) {
+            mainWindow.pushTabHistory(mainWindow.currentTab);
         }
         currentCollectionId = ratingKey;
         currentCollectionServerUrl = itemServerUrl;
@@ -382,9 +432,6 @@ ApplicationWindow {
     }
     function openPlaylist(ratingKey, itemServerUrl, itemServerToken) {
         clearPendingSseDetailsRefresh();
-        if (mainWindow.currentTab === 0 || mainWindow.currentTab === 1 || mainWindow.currentTab === 7) {
-            mainWindow.previousTab = mainWindow.currentTab;
-        }
         var url = (itemServerUrl && itemServerUrl !== "") ? itemServerUrl : (controller.currentServerUrl !== "" ? controller.currentServerUrl : controller.connectionManager.activeUrl);
         controller.detailsModel.fetchItemDetails(url, (itemServerToken && itemServerToken !== "") ? itemServerToken : appSettings.token, ratingKey);
     }
@@ -404,9 +451,6 @@ ApplicationWindow {
     function openArtist(ratingKey, itemServerUrl, itemServerToken) {
         clearPendingSseDetailsRefresh();
         if (mainWindow.currentTab !== 8) {
-            if (mainWindow.currentTab === 0 || mainWindow.currentTab === 1 || mainWindow.currentTab === 7) {
-                mainWindow.previousTab = mainWindow.currentTab;
-            }
             artistDetailsView.historyStack = [];
         } else {
             var newStack = artistDetailsView.historyStack.slice();
@@ -420,9 +464,6 @@ ApplicationWindow {
     function openAlbum(ratingKey, itemServerUrl, itemServerToken) {
         clearPendingSseDetailsRefresh();
         if (mainWindow.currentTab !== 9) {
-            if (mainWindow.currentTab === 0 || mainWindow.currentTab === 1 || mainWindow.currentTab === 7 || mainWindow.currentTab === 8) {
-                mainWindow.previousTab = mainWindow.currentTab;
-            }
             albumDetailsView.historyStack = [];
         } else {
             var newStackAlbum = albumDetailsView.historyStack.slice();
@@ -432,7 +473,7 @@ ApplicationWindow {
         var url = (itemServerUrl && itemServerUrl !== "") ? itemServerUrl : (controller.currentServerUrl !== "" ? controller.currentServerUrl : controller.connectionManager.activeUrl);
         controller.detailsModel.fetchItemDetails(url, (itemServerToken && itemServerToken !== "") ? itemServerToken : appSettings.token, ratingKey);
     }
-    function setLibraryEnabled(id, enabled, type, title) { controller.setLibraryEnabled(id, enabled, type, title) }
+    function setLibraryEnabled(id, enabled, type, title, serverName) { controller.setLibraryEnabled(id, enabled, type, title, serverName) }
     function runHdrCommand(cmd) { controller.runHdrCommand(cmd) }
     function closeSettings() { controller.closeSettings() }
 
@@ -566,6 +607,7 @@ ApplicationWindow {
 
     function refreshPage() {
         clearPendingSseDetailsRefresh();
+        clearSupersededSseRefresh();
         console.warn("Global refresh triggered for tab:", currentTab);
         globalRefreshTriggered();
         refreshToast.show();
@@ -644,7 +686,7 @@ ApplicationWindow {
                 controller.detailsModel.fetchItemDetails(url, (itemServerToken && itemServerToken !== "") ? itemServerToken : appSettings.token, ratingKey);
             }
             onPlayMedia: function(title, mediaUrl, viewOffset, ratingKey, duration) {
-                console.log("Starting embedded playback for: " + title + " | mediaUrl: " + mediaUrl)
+                console.log("Starting embedded playback for: " + title + " | mediaUrl: " + playerView.sanitizeUrlForLog(mediaUrl))
                 rootLayout.visible = false
                 playerView.visible = true
                 playerView.playMedia(mediaUrl, viewOffset, ratingKey, duration, "auto", "no", [])
@@ -686,8 +728,7 @@ ApplicationWindow {
                 console.warn("Editing smart collection (caught): " + ratingKey);
                 mainWindow.currentTab = 1; // Switch to LibraryRecommendView/LibraryBrowserView
                 
-                // Using QML object tree navigation instead of findChild since findChild is not natively available in QML JS
-                var recommendView = rootLayout.children[1].children[1].children[1]; // libraryView (LibraryRecommendView)
+                var recommendView = libraryView;
                 
                 if (recommendView) {
                     recommendView.libraryTab = 2; // 2 is LibraryBrowserView
@@ -757,6 +798,67 @@ ApplicationWindow {
             onSidebarToggleRequested: mainWindow.sidebarCollapsed = !mainWindow.sidebarCollapsed
         }
 
+        Rectangle {
+            id: authErrorBanner
+            objectName: "authErrorBanner"
+            Layout.fillWidth: true
+            Layout.preferredHeight: visible ? Math.max(48, authBannerRow.implicitHeight + 16) : 0
+            visible: mainWindow.authTokenExpired
+            color: "#2A1414"
+            Accessible.role: Accessible.AlertMessage
+            Accessible.name: visible ? authBannerText.text : ""
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: 1
+                color: Theme.danger
+            }
+
+            RowLayout {
+                id: authBannerRow
+                anchors.fill: parent
+                anchors.leftMargin: 20
+                anchors.rightMargin: 20
+                spacing: 12
+
+                Image {
+                    Layout.preferredWidth: 18
+                    Layout.preferredHeight: 18
+                    sourceSize.width: 18
+                    sourceSize.height: 18
+                    fillMode: Image.PreserveAspectFit
+                    source: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23FF6B6B' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='10'></circle><line x1='12' y1='8' x2='12' y2='12'></line><line x1='12' y1='16' x2='12.01' y2='16'></line></svg>"
+                }
+
+                Text {
+                    id: authBannerText
+                    Layout.fillWidth: true
+                    text: mainWindow.authErrorMessage !== ""
+                        ? mainWindow.authErrorMessage
+                        : "Cannot log in to Plex: your session token is expired or invalid. Please sign in again."
+                    textFormat: Text.PlainText
+                    color: "#FFFFFF"
+                    font.pixelSize: 14
+                    font.bold: true
+                    wrapMode: Text.WordWrap
+                }
+
+                FlexButton {
+                    id: authBannerLoginButton
+                    objectName: "authBannerLoginButton"
+                    variant: "primary"
+                    text: "Sign In"
+                    minWidth: 100
+                    implicitHeight: 34
+                    font.pixelSize: 14
+                    buttonRadius: 6
+                    onClicked: settingsWindow.openTab(0)
+                }
+            }
+        }
+
         RowLayout {
             id: mainLayout
             Layout.fillWidth: true
@@ -812,14 +914,14 @@ ApplicationWindow {
                     appSettings: mainWindow.appSettings
                     collectionMoviesModel: controller.collectionMoviesModel
                     movieDelegate: movieDelegate
-                    onBackToCollections: currentTab = mainWindow.previousTab
+                    onBackToCollections: mainWindow.navigateBack()
                 }
 
 
                 MovieDetailsView {
                     id: movieDetailsView
                     rootApp: mainWindow
-                    onBackRequested: currentTab = mainWindow.previousTab
+                    onBackRequested: mainWindow.navigateBack()
                     onPlayMediaRequested: function(title, mediaUrl, viewOffset, ratingKey, duration, audioId, subId, streams) {
                         rootLayout.visible = false
                         playerView.visible = true
@@ -840,7 +942,7 @@ ApplicationWindow {
                 SeriesDetailsView {
                     id: seriesDetailsView
                     rootApp: mainWindow
-                    onBackRequested: currentTab = mainWindow.previousTab
+                    onBackRequested: mainWindow.navigateBack()
                     onPlayMediaRequested: function(title, mediaUrl, viewOffset, ratingKey, duration, audioId, subId, streams) {
                         rootLayout.visible = false
                         playerView.visible = true
@@ -858,7 +960,7 @@ ApplicationWindow {
                 SeasonDetailsView {
                     id: seasonDetailsView
                     rootApp: mainWindow
-                    onBackRequested: currentTab = 4
+                    onBackRequested: mainWindow.navigateBack(4)
                     onPlayMediaRequested: function(title, mediaUrl, viewOffset, ratingKey, duration, audioId, subId, streams) {
                         rootLayout.visible = false
                         playerView.visible = true
@@ -879,19 +981,19 @@ ApplicationWindow {
                 ArtistDetailsView {
                     id: artistDetailsView
                     rootApp: mainWindow
-                    onBackRequested: currentTab = mainWindow.previousTab
+                    onBackRequested: mainWindow.navigateBack()
                 }
 
                 AlbumDetailsView {
                     id: albumDetailsView
                     rootApp: mainWindow
-                    onBackRequested: currentTab = mainWindow.previousTab
+                    onBackRequested: mainWindow.navigateBack()
                 }
 
                 PlaylistDetailsView {
                     id: playlistDetailsView
                     rootApp: mainWindow
-                    onBackRequested: currentTab = mainWindow.previousTab
+                    onBackRequested: mainWindow.navigateBack()
                 }
             }
             
@@ -899,6 +1001,7 @@ ApplicationWindow {
             Connections {
                 target: controller.detailsModel
                 function onItemDetailsLoaded(jsonString) {
+                    mainWindow.clearPendingSseDetailsRefresh();
                     try {
                         var parsed = JSON.parse(jsonString);
                         var meta = parsed.MediaContainer.Metadata[0];
@@ -906,39 +1009,40 @@ ApplicationWindow {
                         console.warn("onItemDetailsLoaded: got type " + type);
 
                         if (meta && meta.ratingKey) {
+                            mainWindow.clearSupersededSseRefresh();
                             posterMutationTracker.clearAwaitingRefreshForKey(mainWindow.resolveDetailsServerUrl(), meta.ratingKey);
                             if (posterMutationTracker.observeDetailsMetadata(mainWindow.resolveDetailsServerUrl(), meta)) {
                                 movieDetailsView.mediaRefreshNonce++;
                             }
                         }
                         
-                        if (mainWindow.currentTab === 0 || mainWindow.currentTab === 1 || mainWindow.currentTab === 2 || mainWindow.currentTab === 7) {
-                            mainWindow.previousTab = mainWindow.currentTab;
-                        }
-
+                        var targetTab = 3;
                         if (type === "show") {
                             seriesDetailsView.rawJson = jsonString;
-                            mainWindow.currentTab = 4;
+                            targetTab = 4;
                         } else if (type === "season") {
                             seasonDetailsView.rawJson = jsonString;
-                            mainWindow.currentTab = 5;
+                            targetTab = 5;
                         } else if (type === "artist") {
                             artistDetailsView.rawJson = jsonString;
-                            mainWindow.currentTab = 8;
+                            targetTab = 8;
                         } else if (type === "album") {
                             albumDetailsView.rawJson = jsonString;
-                            mainWindow.currentTab = 9;
+                            targetTab = 9;
                         } else if (type === "playlist") {
                             playlistDetailsView.rawJson = jsonString;
-                            mainWindow.currentTab = 10;
+                            targetTab = 10;
                         } else {
                             if (movieDetailsView.rawJson === jsonString) movieDetailsView.resetUnmatchState();
                             movieDetailsView.rawJson = jsonString;
-                            mainWindow.currentTab = 3;
                         }
+                        if (mainWindow.currentTab !== targetTab) {
+                            mainWindow.pushTabHistory(mainWindow.currentTab);
+                        }
+                        mainWindow.currentTab = targetTab;
                     } catch(e) {
-                        if (mainWindow.currentTab === 0 || mainWindow.currentTab === 1 || mainWindow.currentTab === 2 || mainWindow.currentTab === 7) {
-                            mainWindow.previousTab = mainWindow.currentTab;
+                        if (mainWindow.currentTab !== 3) {
+                            mainWindow.pushTabHistory(mainWindow.currentTab);
                         }
                         if (movieDetailsView.rawJson === jsonString) movieDetailsView.resetUnmatchState();
                         movieDetailsView.rawJson = jsonString;
@@ -977,18 +1081,23 @@ ApplicationWindow {
                 controller.globalDeckModel.updateTimeline(appSettings.serverUrl, appSettings.token, playerView.currentRatingKey, state, timeMs, playerView.currentDuration)
             }
         }
+        onOpenLoginSettingsRequested: settingsWindow.openTab(0)
         onPlaybackStopped: function(finalTimeMs) {
-            if (playerView.currentRatingKey !== "") {
-                controller.globalDeckModel.updateTimeline(appSettings.serverUrl, appSettings.token, playerView.currentRatingKey, "stopped", finalTimeMs, playerView.currentDuration);
-                
-                var mToken = controller.detailsModel.currentServerToken !== "" ? controller.detailsModel.currentServerToken : appSettings.token;
-                var mUrl = controller.detailsModel.currentServerUrl !== "" ? controller.detailsModel.currentServerUrl : appSettings.serverUrl;
-                clearPendingSseDetailsRefresh();
-                controller.detailsModel.fetchItemDetails(mUrl, mToken, playerView.currentRatingKey);
-                
+            if (finalTimeMs >= 0) {
+                if (playerView.currentRatingKey !== "") {
+                    controller.globalDeckModel.updateTimeline(appSettings.serverUrl, appSettings.token, playerView.currentRatingKey, "stopped", finalTimeMs, playerView.currentDuration);
+                    
+                    var mToken = controller.detailsModel.currentServerToken !== "" ? controller.detailsModel.currentServerToken : appSettings.token;
+                    var mUrl = controller.detailsModel.currentServerUrl !== "" ? controller.detailsModel.currentServerUrl : appSettings.serverUrl;
+                    clearPendingSseDetailsRefresh();
+                    controller.detailsModel.fetchItemDetails(mUrl, mToken, playerView.currentRatingKey);
+                    
+                    playerView.currentRatingKey = "";
+                }
+                controller.refreshAllContent();
+            } else {
                 playerView.currentRatingKey = "";
             }
-            controller.refreshAllContent();
             rootLayout.visible = true
         }
     }
@@ -1019,6 +1128,9 @@ ApplicationWindow {
         id: settingsWindow
         allLibrariesModel: controller.allLibrariesModel
         collectionsModel: controller.collectionsModel
+        onAuthLoginFailed: function(message) {
+            mainWindow.showActionErrorToast(message)
+        }
         onVisibleChanged: {
             if (settingsWindow.visible) posterScrollController.stop()
             else Qt.callLater(mainWindow.syncPosterScrollFocus)

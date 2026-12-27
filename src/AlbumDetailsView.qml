@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Effects
+import "Theme.js" as Theme
 
 Item {
     implicitWidth: 1280
@@ -163,7 +164,7 @@ Item {
             background: Rectangle { color: "transparent" }
             contentItem: Text {
                 text: parent.text
-                color: parent.hovered ? "#E5A00D" : "white"
+                color: parent.hovered ? Theme.accent : "white"
                 font.pixelSize: 18
                 font.bold: true
             }
@@ -236,7 +237,7 @@ Item {
                     Text {
                         id: albumArtistText
                         text: detailsData && detailsData.parentTitle ? detailsData.parentTitle : "Unknown Artist"
-                        color: "#E5A00D"
+                        color: Theme.accent
                         font.pixelSize: 24
                         font.bold: true
                         wrapMode: Text.Wrap
@@ -362,7 +363,7 @@ Item {
                                     clip: true
                                     Text {
                                         text: "★★★★★"
-                                        color: "#E5A00D"
+                                        color: Theme.accent
                                         font.pixelSize: 18
                                     }
                                 }

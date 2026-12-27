@@ -5,6 +5,7 @@ import QtQuick.Window
 import QtQuick.Effects
 import flex.mpv 1.0
 import flex.plex 1.0
+import "Theme.js" as Theme
 
 Item {
     id: playerView
@@ -26,10 +27,40 @@ Item {
 
 
     property bool hdrWasEnabledByApp: false
+    property bool hasPlaybackError: false
+    property bool _playbackActive: false
+    property bool _isAudioPlayback: false
+    readonly property string playbackErrorMessage: (playerView.rootApp && playerView.rootApp.authTokenExpired)
+        ? "Cannot play video: Plex login failed (your session token is expired or invalid).\nPlease sign in again in Settings → Login Configuration."
+        : "Cannot play video.\nThe Plex server could not stream this item. Check your Plex login or server connection."
 
     signal playbackStopped(int finalTimeMs)
     signal timelineUpdateRequested(string state, int timeMs)
     signal mediaEnded()
+    signal openLoginSettingsRequested()
+
+    function exitPlayer() {
+        console.log("PlayerView: Exiting player. hdrWasEnabledByApp=" + playerView.hdrWasEnabledByApp)
+        var hadError = playerView.hasPlaybackError
+        revealTimer.stop()
+        playerView._playbackActive = false
+        playerView._isAudioPlayback = false
+        playerView.currentMediaUrl = ""
+        playerView.hasPlaybackError = false
+        if (playerView.hdrWasEnabledByApp && playerView.rootApp) {
+            console.log("PlayerView: Disabling system HDR on exit...")
+            playerView.rootApp.runHdrCommand(playerView.rootApp.appSettings.hdrDisableCommand)
+            playerView.hdrWasEnabledByApp = false
+        }
+        var finalPosMs = hadError ? -1 : Math.max(0, Math.floor(mpvObject.position * 1000))
+        videoBlackout.visible = true
+        mpvObject.command(["stop"])
+        playerView.visible = false
+        playbackStopped(finalPosMs)
+        if (playerView.isFullScreenMode && playerView.rootApp) {
+            playerView.rootApp.showNormal()
+        }
+    }
 
     function getCurrentAudioName() {
         if (!playerView.mediaStreams) return "Unknown";
@@ -71,18 +102,25 @@ Item {
     }
 
 
+    function sanitizeUrlForLog(u) {
+        return u ? u.toString().replace(/([?&]X-Plex-Token=)[^&#]*/ig, "$1<redacted>") : "";
+    }
+
     property string currentMediaUrl: ""
 
     function playMedia(url, offset, ratingKey, duration, audioId, subId, streams) {
-        currentMediaUrl = url;
+        var resolvedUrl = (playerView.rootApp && playerView.rootApp.controller && typeof playerView.rootApp.controller.resolveFreshMediaUrl === "function")
+            ? playerView.rootApp.controller.resolveFreshMediaUrl(url)
+            : url;
+        currentMediaUrl = resolvedUrl;
         currentRatingKey = ratingKey !== undefined ? ratingKey : ""
         currentDuration = duration !== undefined ? duration : 0
         playerView.mediaStreams = streams || []
         currentAudioId = audioId !== undefined ? audioId : "auto"
-        currentSubId = subId !== undefined ? subId : "no"
+        currentSubId = (subId !== undefined && subId !== "" && subId !== "none") ? subId : "no"
 
         console.log("==========================================");
-        console.log("PlayerView attempting to play video URL: " + url);
+        console.log("PlayerView attempting to play video URL: " + sanitizeUrlForLog(resolvedUrl));
         console.log("==========================================");
         console.log("PlayerView playMedia called with " + (playerView.mediaStreams ? playerView.mediaStreams.length : 0) + " streams");
 
@@ -90,10 +128,11 @@ Item {
             var req = new XMLHttpRequest();
             var sUrl = playerView.rootApp ? (playerView.rootApp && playerView.rootApp.controller && playerView.rootApp.controller.detailsModel && playerView.rootApp.controller.detailsModel.currentServerUrl !== "" ? playerView.rootApp.controller.detailsModel.currentServerUrl : (playerView.rootApp ? playerView.rootApp.serverUrl : "")) : "";
             var tok = playerView.rootApp ? (playerView.rootApp.controller.detailsModel.currentServerToken !== "" ? playerView.rootApp.controller.detailsModel.currentServerToken : playerView.rootApp.token) : "";
-            var metadataUrl = sUrl + "/library/metadata/" + currentRatingKey + "?X-Plex-Token=" + tok;
+            var metadataUrl = sUrl + "/library/metadata/" + currentRatingKey;
             console.log("PlayerView fetching dynamic streams from: " + metadataUrl);
             req.open("GET", metadataUrl, true);
             req.setRequestHeader("Accept", "application/json");
+            req.setRequestHeader("X-Plex-Token", tok);
             req.onreadystatechange = function() {
                 if (req.readyState === XMLHttpRequest.DONE) {
                     if (req.status === 200) {
@@ -115,6 +154,10 @@ Item {
             req.send();
         }
 
+        revealTimer.stop();
+        playerView.hasPlaybackError = false;
+        playerView._playbackActive = true;
+        playerView._isAudioPlayback = !playerView.visible;
         videoBlackout.visible = true;
         mpvObject.command(["stop"]);
         
@@ -126,14 +169,14 @@ Item {
         } else {
             mpvObject.setProperty("start", "0")
         }
-        mpvObject.command(["loadfile", url])
+        mpvObject.command(["loadfile", resolvedUrl])
         mpvObject.paused = false
     }
 
 
     Shortcut {
         sequence: (rootApp && rootApp.appSettings) ? rootApp.appSettings.playPauseHotkey : ""
-        enabled: playerView.visible
+        enabled: playerView.visible && !playerView.hasPlaybackError
         onActivated: {
             mpvObject.paused = !mpvObject.paused;
         }
@@ -141,7 +184,7 @@ Item {
     
     Shortcut {
         sequence: (rootApp && rootApp.appSettings) ? rootApp.appSettings.volumeUpHotkey : ""
-        enabled: playerView.visible
+        enabled: playerView.visible && !playerView.hasPlaybackError
         onActivated: {
             mpvObject.volume = Math.min(100, mpvObject.volume + 5);
         }
@@ -149,7 +192,7 @@ Item {
     
     Shortcut {
         sequence: (rootApp && rootApp.appSettings) ? rootApp.appSettings.volumeDownHotkey : ""
-        enabled: playerView.visible
+        enabled: playerView.visible && !playerView.hasPlaybackError
         onActivated: {
             mpvObject.volume = Math.max(0, mpvObject.volume - 5);
         }
@@ -157,7 +200,7 @@ Item {
 
     Shortcut {
         sequence: (rootApp && rootApp.appSettings) ? rootApp.appSettings.seekForwardHotkey : ""
-        enabled: playerView.visible
+        enabled: playerView.visible && !playerView.hasPlaybackError
         onActivated: {
             if (rootApp && rootApp.controller) rootApp.controller.throttleSeek(1);
         }
@@ -165,17 +208,24 @@ Item {
     
     Shortcut {
         sequence: (rootApp && rootApp.appSettings) ? rootApp.appSettings.seekBackwardHotkey : ""
-        enabled: playerView.visible
+        enabled: playerView.visible && !playerView.hasPlaybackError
         onActivated: {
             if (rootApp && rootApp.controller) rootApp.controller.throttleSeek(-1);
         }
+    }
+
+    Shortcut {
+        objectName: "playerErrorEscapeShortcut"
+        sequence: "Escape"
+        enabled: playerView.visible && playerView.hasPlaybackError
+        onActivated: playerView.exitPlayer()
     }
 
     Timer {
         id: timelineTimer
         objectName: "timelineTimer"
         interval: 10000
-        running: playerView.visible && playerView.currentRatingKey !== "" && !mpvObject.paused
+        running: playerView.visible && playerView.currentRatingKey !== "" && !mpvObject.paused && !playerView.hasPlaybackError
         repeat: true
         onTriggered: {
             console.log("DEBUG: hideControlsTimer triggered");
@@ -186,8 +236,9 @@ Item {
 
     Timer {
         id: hideControlsTimer
+        objectName: "hideControlsTimer"
         interval: (rootApp && (typeof rootApp !== "undefined" && rootApp && rootApp.isTestMode)) ? 2000 : 5000
-        running: playerView.isFullScreenMode && playerView.visible && !mpvObject.paused
+        running: playerView.isFullScreenMode && playerView.visible && !mpvObject.paused && !playerView.hasPlaybackError
         onRunningChanged: console.log("DEBUG: hideControlsTimer running: " + running + " interval: " + interval + " fs: " + playerView.isFullScreenMode + " vis: " + playerView.visible + " paused: " + mpvObject.paused)
         onTriggered: {
             console.log("DEBUG: hideControlsTimer triggered");
@@ -202,7 +253,7 @@ Item {
     ScreenSaverInhibitor {
         id: screensaverInhibitor
         objectName: "screensaverInhibitor"
-        active: playerView.visible && !mpvObject.paused
+        active: playerView.visible && !mpvObject.paused && !playerView.hasPlaybackError
     }
 
     Connections {
@@ -222,6 +273,7 @@ Item {
         interval: 200
         repeat: false
         onTriggered: {
+            if (playerView.hasPlaybackError || !playerView.visible) return;
             console.log(">>> Lifting blackout shield.");
             videoBlackout.visible = false;
         }
@@ -233,18 +285,32 @@ Item {
         anchors.fill: parent
         
         onFileLoaded: {
-            console.log(">>> SUCCESS: MPV successfully started fetching and loaded URL: " + playerView.currentMediaUrl);
+            playerView.hasPlaybackError = false;
+            console.log(">>> SUCCESS: MPV successfully started fetching and loaded URL: " + playerView.sanitizeUrlForLog(playerView.currentMediaUrl));
         }
         
         onVideoReconfig: {
+            if (playerView.hasPlaybackError || !playerView.visible) return;
             console.log(">>> MPV video configured. Starting reveal timer.");
             revealTimer.start();
         }
         
         onEndFile: function(reason) {
             console.log(">>> MPV endFile triggered. Reason: " + reason);
+            if (!playerView._playbackActive && !playerView.visible) {
+                return;
+            }
             if (reason === "error") {
-                console.log(">>> ERROR: MPV encountered an error fetching or playing URL: " + playerView.currentMediaUrl);
+                console.log(">>> ERROR: MPV encountered an error fetching or playing URL: " + playerView.sanitizeUrlForLog(playerView.currentMediaUrl));
+                revealTimer.stop();
+                videoBlackout.visible = true;
+                playerView.hasPlaybackError = true;
+                if (playerView.rootApp && !playerView.rootApp.authTokenExpired && !playerView.rootApp.isTestMode && typeof playerView.rootApp.recheckAuthToken === "function") {
+                    playerView.rootApp.recheckAuthToken();
+                }
+                if (playerView._isAudioPlayback && !playerView.visible && playerView.rootApp && !playerView.rootApp.authTokenExpired && typeof playerView.rootApp.showActionErrorToast === "function") {
+                    playerView.rootApp.showActionErrorToast("Cannot play audio track. Check your Plex login or server connection.");
+                }
             } else if (reason === "eof") {
                 console.log(">>> MPV reached EOF, emitting mediaEnded()");
                 playerView.mediaEnded();
@@ -262,7 +328,7 @@ Item {
             }
         }
         onPausedChanged: {
-            if (playerView.currentRatingKey !== "" && playerView.visible) {
+            if (playerView.currentRatingKey !== "" && playerView.visible && !playerView.hasPlaybackError) {
                 var state = paused ? "paused" : "playing";
                 var timeMs = Math.floor(mpvObject.position * 1000);
                 playerView.timelineUpdateRequested(state, timeMs);
@@ -285,7 +351,7 @@ Item {
         anchors.centerIn: parent
         width: 80
         height: 80
-        running: mpvObject.buffering && playerView.visible
+        running: mpvObject.buffering && playerView.visible && !playerView.hasPlaybackError
         visible: running
         
         contentItem: Item {
@@ -298,7 +364,7 @@ Item {
                 onPaint: {
                     var ctx = getContext("2d");
                     ctx.reset();
-                    ctx.strokeStyle = playerView.rootApp ? playerView.rootApp.plexOrange : "#E5A00D";
+                    ctx.strokeStyle = playerView.rootApp ? playerView.rootApp.plexOrange : Theme.accent;
                     ctx.lineWidth = 6;
                     ctx.beginPath();
                     ctx.arc(40, 40, 30, 0, Math.PI * 1.5);
@@ -317,15 +383,105 @@ Item {
         }
     }
 
+    Rectangle {
+        id: playerErrorOverlay
+        objectName: "playerErrorOverlay"
+        anchors.centerIn: parent
+        z: 50
+        visible: playerView.hasPlaybackError
+        width: Math.min(Math.max(0, parent.width - 80), 560)
+        implicitHeight: errorCol.implicitHeight + 48
+        radius: 10
+        color: "#1A1A1A"
+        border.width: 1
+        border.color: Theme.danger
+        Accessible.role: Accessible.AlertMessage
+        Accessible.name: visible ? playerErrorMessage.text : ""
+
+        MouseArea {
+            anchors.fill: parent
+            hoverEnabled: true
+        }
+
+        ColumnLayout {
+            id: errorCol
+            anchors.fill: parent
+            anchors.margins: 24
+            spacing: 16
+
+            Text {
+                text: "Playback Failed"
+                color: Theme.danger
+                font.pixelSize: 22
+                font.bold: true
+                Layout.fillWidth: true
+            }
+
+            Text {
+                id: playerErrorMessage
+                objectName: "playerErrorMessage"
+                text: playerView.playbackErrorMessage
+                textFormat: Text.PlainText
+                color: "#FFFFFF"
+                font.pixelSize: 15
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: 8
+                spacing: 12
+
+                Item { Layout.fillWidth: true }
+
+                FlexButton {
+                    id: playerErrorBackButton
+                    objectName: "playerErrorBackButton"
+                    visible: !!(playerView.rootApp && playerView.rootApp.authTokenExpired)
+                    variant: "secondary"
+                    text: "Back"
+                    minWidth: 110
+                    onClicked: playerView.exitPlayer()
+                }
+
+                FlexButton {
+                    id: playerErrorLoginButton
+                    objectName: "playerErrorLoginButton"
+                    variant: (playerView.rootApp && playerView.rootApp.authTokenExpired) ? "primary" : "secondary"
+                    text: "Open Login Settings"
+                    minWidth: 180
+                    onClicked: {
+                        playerView.exitPlayer()
+                        playerView.openLoginSettingsRequested()
+                    }
+                }
+
+                FlexButton {
+                    id: playerErrorPrimaryBackButton
+                    objectName: "playerErrorPrimaryBackButton"
+                    visible: !(playerView.rootApp && playerView.rootApp.authTokenExpired)
+                    variant: "primary"
+                    text: "Back"
+                    minWidth: 110
+                    onClicked: playerView.exitPlayer()
+                }
+            }
+        }
+    }
+
     MouseArea {
         id: playerMouseArea
         objectName: "playerMouseArea"
         anchors.fill: parent
         hoverEnabled: true
 
-        cursorShape: (playerView.isFullScreenMode && !playerView.fullScreenControlsVisible && !mpvObject.paused) ? Qt.BlankCursor : Qt.ArrowCursor
+        cursorShape: (playerView.isFullScreenMode && !playerView.fullScreenControlsVisible && !mpvObject.paused && !playerView.hasPlaybackError) ? Qt.BlankCursor : Qt.ArrowCursor
 
         onPositionChanged: {
+            if (playerView.hasPlaybackError) {
+                return
+            }
             playerView.fullScreenControlsVisible = true
             if (playerView.isFullScreenMode && !mpvObject.paused) {
                 hideControlsTimer.restart()
@@ -336,12 +492,14 @@ Item {
             id: singleClickTimer
             interval: 250
             onTriggered: {
-            console.log("DEBUG: hideControlsTimer triggered");
-                mpvObject.paused = !mpvObject.paused
+                if (!playerView.hasPlaybackError) {
+                    mpvObject.paused = !mpvObject.paused
+                }
             }
         }
 
         onClicked: {
+            if (playerView.hasPlaybackError) return;
             playerView.fullScreenControlsVisible = true
             if (playerView.isFullScreenMode && !mpvObject.paused) {
                 hideControlsTimer.restart()
@@ -353,6 +511,7 @@ Item {
         }
         
         onDoubleClicked: {
+            if (playerView.hasPlaybackError) return;
             singleClickTimer.stop()
             if (mainWindow) mainWindow.toggleFullScreen()
         }
@@ -367,7 +526,7 @@ Item {
         anchors.top: parent.top
         height: 60
         color: "#B3000000"
-        visible: mpvObject.paused || (rootApp && (typeof rootApp !== "undefined" && rootApp && rootApp.isTestMode) ? playerView.fullScreenControlsVisible : (playerView.isFullScreenMode ? playerView.fullScreenControlsVisible : playerHover.hovered))
+        visible: playerView.hasPlaybackError || mpvObject.paused || (rootApp && (typeof rootApp !== "undefined" && rootApp && rootApp.isTestMode) ? playerView.fullScreenControlsVisible : (playerView.isFullScreenMode ? playerView.fullScreenControlsVisible : playerHover.hovered))
 
         MouseArea {
             objectName: "topControlShield"
@@ -393,34 +552,19 @@ Item {
             background: Rectangle {
                 color: "transparent"
             }
-            onClicked: {
-                console.log("PlayerView: Back button clicked. hdrWasEnabledByApp=" + playerView.hdrWasEnabledByApp)
-                if (playerView.hdrWasEnabledByApp && playerView.rootApp) {
-                    console.log("PlayerView: Disabling system HDR on exit...")
-                    playerView.rootApp.runHdrCommand(playerView.rootApp.appSettings.hdrDisableCommand)
-                    playerView.hdrWasEnabledByApp = false
-                }
-                
-                var finalPosMs = Math.floor(mpvObject.position * 1000)
-                videoBlackout.visible = true
-                mpvObject.command(["stop"])
-                playerView.visible = false
-                playbackStopped(finalPosMs)
-                if (playerView.isFullScreenMode && playerView.rootApp) {
-                    playerView.rootApp.showNormal()
-                }
-            }
+            onClicked: playerView.exitPlayer()
         }
     }
 
 
     Rectangle {
+        objectName: "bottomControls"
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         height: 80
         color: "#B3000000"
-        visible: mpvObject.paused || (rootApp && (typeof rootApp !== "undefined" && rootApp && rootApp.isTestMode) ? playerView.fullScreenControlsVisible : (playerView.isFullScreenMode ? playerView.fullScreenControlsVisible : playerHover.hovered))
+        visible: !playerView.hasPlaybackError && (mpvObject.paused || (rootApp && (typeof rootApp !== "undefined" && rootApp && rootApp.isTestMode) ? playerView.fullScreenControlsVisible : (playerView.isFullScreenMode ? playerView.fullScreenControlsVisible : playerHover.hovered)))
 
         MouseArea {
             objectName: "bottomControlShield"
@@ -468,7 +612,7 @@ Item {
                         anchors.fill: playerPlayPauseIcon
                         source: playerPlayPauseIcon
                         colorization: playPauseButton.hovered ? 1.0 : 0.0
-                        colorizationColor: playerView.rootApp ? playerView.rootApp.plexOrange : "#E5A00D"
+                        colorizationColor: playerView.rootApp ? playerView.rootApp.plexOrange : Theme.accent
                     }
                 }
                 background: Rectangle {
@@ -526,7 +670,7 @@ Item {
                             text: (playerView.currentAudioId === (index + 1).toString() ? "✓ " : "") + (modelData.extendedDisplayTitle || modelData.displayTitle || modelData.title || modelData.language)
                             contentItem: Text {
                                 text: parent.text
-                                color: (playerView.currentAudioId === (index + 1).toString()) ? "#4CAF50" : "white"
+                                color: (playerView.currentAudioId === (index + 1).toString()) ? Theme.success : "white"
                                 font.pixelSize: 16
                                 font.bold: playerView.currentAudioId === (index + 1).toString()
                                 verticalAlignment: Text.AlignVCenter
@@ -579,7 +723,7 @@ Item {
                         anchors.fill: playerSubtitleIcon
                         source: playerSubtitleIcon
                         colorization: (playerSubtitleButton.hovered || playerSubtitleMenu.opened) ? 1.0 : 0.0
-                        colorizationColor: playerView.rootApp ? playerView.rootApp.plexOrange : "#E5A00D"
+                        colorizationColor: playerView.rootApp ? playerView.rootApp.plexOrange : Theme.accent
                     }
                 }
                 background: Rectangle {
@@ -598,7 +742,7 @@ Item {
                         text: (playerView.currentSubId === "no" ? "✓ " : "") + "None"
                         contentItem: Text {
                             text: parent.text
-                            color: (playerView.currentSubId === "no") ? "#4CAF50" : "white"
+                            color: (playerView.currentSubId === "no") ? Theme.success : "white"
                             font.pixelSize: 16
                             font.bold: playerView.currentSubId === "no"
                             verticalAlignment: Text.AlignVCenter
@@ -632,7 +776,7 @@ Item {
                             }
                             contentItem: Text {
                                 text: parent.text
-                                color: (playerView.currentSubId === (index + 1).toString()) ? "#4CAF50" : "white"
+                                color: (playerView.currentSubId === (index + 1).toString()) ? Theme.success : "white"
                                 font.pixelSize: 16
                                 font.bold: playerView.currentSubId === (index + 1).toString()
                                 verticalAlignment: Text.AlignVCenter
@@ -810,7 +954,13 @@ Item {
     }
 
     function stopPlayback() {
-        var finalPosMs = Math.floor(mpvObject.position * 1000)
+        var hadError = playerView.hasPlaybackError
+        revealTimer.stop()
+        playerView._playbackActive = false
+        playerView._isAudioPlayback = false
+        playerView.currentMediaUrl = ""
+        playerView.hasPlaybackError = false
+        var finalPosMs = hadError ? -1 : Math.max(0, Math.floor(mpvObject.position * 1000))
         mpvObject.command(["stop"])
         playerView.visible = false
         playbackStopped(finalPosMs)

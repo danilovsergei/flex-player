@@ -2,6 +2,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Effects
+import "PlexDetailsHelper.js" as PlexDetailsHelper
+import "Theme.js" as Theme
 
 Item {
     implicitWidth: 1280
@@ -47,31 +49,20 @@ Item {
     }
 
     function fetchEpisodes() {
-        if (!detailsData || !rootApp) return;
-        var req = new XMLHttpRequest();
-        var url = (rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerUrl !== "" ? rootApp.controller.detailsModel.currentServerUrl : (rootApp ? rootApp.serverUrl : "")) + "/library/metadata/" + detailsData.ratingKey + "/children?X-Plex-Token=" + rootApp.token;
-        req.open("GET", url, true);
-        req.setRequestHeader("Accept", "application/json");
-        req.onreadystatechange = function() {
-            if (req.readyState === XMLHttpRequest.DONE && req.status === 200) {
-                try {
-                    var data = JSON.parse(req.responseText);
-                    if (data && data.MediaContainer && data.MediaContainer.Metadata && data.MediaContainer.Metadata.length > 0) {
-                        var eps = data.MediaContainer.Metadata;
-                        episodesData = eps;
-                        var targetEp = eps[0];
-                        for (var i = 0; i < eps.length; i++) {
-                            if (!eps[i].viewCount || eps[i].viewCount === 0 || eps[i].viewOffset > 0) {
-                                targetEp = eps[i];
-                                break;
-                            }
-                        }
-                        epToPlay = targetEp;
-                    }
-                } catch(e) {}
+        if (!detailsData || !detailsData.ratingKey || !rootApp) return;
+        var key = detailsData.ratingKey;
+        PlexDetailsHelper.fetchMetadataList(
+            rootApp,
+            "/library/metadata/" + encodeURIComponent(key) + "/children",
+            "SeasonDetailsView.fetchEpisodes",
+            function(eps) {
+                if (!detailsData || detailsData.ratingKey !== key) return;
+                if (eps.length > 0) {
+                    episodesData = eps;
+                    epToPlay = PlexDetailsHelper.pickNextEpisode(eps);
+                }
             }
-        }
-        req.send();
+        );
     }
 
 
@@ -94,7 +85,7 @@ Item {
                 contentItem: Text {
                     text: backBtn.text
                     font: backBtn.font
-                    color: backBtn.hovered ? "#E5A00D" : "white"
+                    color: backBtn.hovered ? Theme.accent : "white"
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -257,7 +248,7 @@ Item {
                         Rectangle {
                             width: modelData && modelData.duration ? (modelData.viewOffset / modelData.duration) * parent.width : 0
                             height: parent.height
-                            color: "#E5A00D"
+                            color: Theme.accent
                         }
                     }
                     
@@ -269,7 +260,7 @@ Item {
                         width: 24
                         height: 24
                         radius: 12
-                        color: "#E5A00D"
+                        color: Theme.accent
                         visible: modelData && modelData.viewCount > 0
                         
                         Text {
@@ -285,7 +276,7 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         color: "transparent"
-                        border.color: "#E5A00D"
+                        border.color: Theme.accent
                         border.width: 3
                         visible: epHover.hovered
                         radius: 8

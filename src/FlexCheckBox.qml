@@ -7,6 +7,7 @@
  */
 import QtQuick
 import QtQuick.Controls.Basic
+import "Theme.js" as Theme
 
 CheckBox {
     id: control
@@ -15,10 +16,10 @@ CheckBox {
     readonly property color uncheckedHoverFillColor: "#363636"
     readonly property color uncheckedPressedFillColor: "#1E1E1E"
     readonly property color uncheckedBorderColor: "#888888"
-    readonly property color checkedFillColor: "#E5A00D"
-    readonly property color checkedHoverFillColor: "#F5B429"
-    readonly property color checkedPressedFillColor: "#CC8E0B"
-    readonly property color accentBorderColor: "#E5A00D"
+    readonly property color checkedFillColor: Theme.accent
+    readonly property color checkedHoverFillColor: Theme.accentHover
+    readonly property color checkedPressedFillColor: Theme.accentPressed
+    readonly property color accentBorderColor: Theme.accent
     readonly property color checkedMarkColor: "black"
     readonly property color disabledFillColor: "#1E1E1E"
     readonly property color disabledCheckedFillColor: "#3A3A3A"

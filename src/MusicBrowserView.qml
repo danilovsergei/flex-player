@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import flex.plex 1.0
+import "Theme.js" as Theme
 
 Item {
     id: root
@@ -53,72 +54,37 @@ Item {
                             border.color: "#757575"
                             border.width: 1
                         }
-                        MenuItem {
+                        FlexMenuItem {
                             text: "Add to Queue"
-                            contentItem: Text {
-                                text: parent.text
-                                color: "#E5A00D"
-                                font.pixelSize: 16
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 root.getPlayerView().playlistModel.append({"title": trackContextMenu.trackTitle, "album": trackContextMenu.trackAlbum, "artist": trackContextMenu.trackArtist, "mediaUrl": trackContextMenu.trackMediaUrl, "duration": trackContextMenu.trackDuration, "isSelected": false});
                             }
                         }
-                        MenuItem {
+                        FlexMenuItem {
                             objectName: "trackAppendLatestContextMenuBtn"
                             visible: root.getPlayerView().latestPlaylistId !== ""
                             text: "Add to \"" + root.getPlayerView().latestPlaylistTitle + "\" Playlist"
-                            contentItem: Text {
-                                text: parent.text
-                                color: "#E5A00D"
-                                font.pixelSize: 16
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 root.getPlayerView().appendQueueToPlaylist(root.getPlayerView().latestPlaylistId, trackContextMenu.trackId);
                             }
                         }
-                        MenuItem {
+                        FlexMenuItem {
                             objectName: "trackAppendContextMenuBtn"
                             text: "Add to Playlist"
-                            contentItem: Text {
-                                text: parent.text
-                                color: "#E5A00D"
-                                font.pixelSize: 16
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 root.getPlayerView().openSaveQueueDialogForItems(trackContextMenu.trackId);
                             }
                         }
-                        MenuItem {
+                        FlexMenuItem {
                             objectName: "trackDetailsContextMenuBtn"
                             text: "Details"
-                            contentItem: Text {
-                                text: parent.text
-                                color: "#E5A00D"
-                                font.pixelSize: 16
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 root.getPlayerView().openTrackDetails(trackContextMenu.trackId, trackContextMenu.x, trackContextMenu.y);
                             }
                         }
-                        MenuItem {
+                        FlexMenuItem {
                             objectName: "trackCopyTitleMenuItem"
                             text: "Copy Title"
-                            contentItem: Text {
-                                text: parent.text
-                                color: "#E5A00D"
-                                font.pixelSize: 16
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.copyToClipboard) {
                                     mainWindow.copyToClipboard(trackContextMenu.trackTitle);
@@ -145,58 +111,30 @@ Item {
                             border.color: "#757575"
                             border.width: 1
                         }
-                        MenuItem {
+                        FlexMenuItem {
                             text: "Add to Queue"
-                            contentItem: Text {
-                                text: parent.text
-                                color: "#E5A00D"
-                                font.pixelSize: 16
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 root.recursivelyAddFolder(contextMenu.folderId, root.getPlayerView().playlistModel.count);
                             }
                         }
-                        MenuItem {
+                        FlexMenuItem {
                             objectName: "folderAppendLatestContextMenuBtn"
                             visible: root.getPlayerView().latestPlaylistId !== ""
                             text: "Add to \"" + root.getPlayerView().latestPlaylistTitle + "\" Playlist"
-                            contentItem: Text {
-                                text: parent.text
-                                color: "#E5A00D"
-                                font.pixelSize: 16
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 root.getPlayerView().appendQueueToPlaylist(root.getPlayerView().latestPlaylistId, contextMenu.folderId);
                             }
                         }
-                        MenuItem {
+                        FlexMenuItem {
                             objectName: "folderAppendContextMenuBtn"
                             text: "Add to Playlist"
-                            contentItem: Text {
-                                text: parent.text
-                                color: "#E5A00D"
-                                font.pixelSize: 16
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 root.getPlayerView().openSaveQueueDialogForItems(contextMenu.folderId);
                             }
                         }
-                        MenuItem {
+                        FlexMenuItem {
                             objectName: "folderCopyTitleMenuItem"
                             text: "Copy Title"
-                            contentItem: Text {
-                                text: parent.text
-                                color: "#E5A00D"
-                                font.pixelSize: 16
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.copyToClipboard) {
                                     mainWindow.copyToClipboard(contextMenu.folderTitle);
@@ -217,30 +155,16 @@ Item {
                             border.color: "#757575"
                             border.width: 1
                         }
-                        MenuItem {
+                        FlexMenuItem {
                             objectName: "plContextMenuAdd"
                             text: "Add to Queue"
-                            contentItem: Text {
-                                text: parent.text
-                                color: "#E5A00D"
-                                font.pixelSize: 16
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 root.addPlexPlaylist(plContextMenu.playlistId, root.getPlayerView().playlistModel.count);
                             }
                         }
-                        MenuItem {
+                        FlexMenuItem {
                             objectName: "plContextMenuDetails"
                             text: "Details"
-                            contentItem: Text {
-                                text: parent.text
-                                color: "#E5A00D"
-                                font.pixelSize: 16
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 var url = root.appCtrl && root.appCtrl.currentServerUrl !== "" ? root.appCtrl.currentServerUrl : (root.appCtrl ? root.appCtrl.connectionManager.activeUrl : "");
                                 var token = root.appCtrl && root.appCtrl.currentServerToken ? root.appCtrl.currentServerToken : "dummy";
@@ -249,32 +173,19 @@ Item {
                                 }
                             }
                         }
-                        MenuItem {
+                        FlexMenuItem {
                             objectName: "plContextMenuCopyTitle"
                             text: "Copy Title"
-                            contentItem: Text {
-                                text: parent.text
-                                color: "#E5A00D"
-                                font.pixelSize: 16
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
                             onTriggered: {
                                 if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.copyToClipboard) {
                                     mainWindow.copyToClipboard(plContextMenu.playlistTitle);
                                 }
                             }
                         }
-                        MenuItem {
+                        FlexMenuItem {
                             objectName: "plContextMenuDelete"
                             text: "Delete Playlist"
-                            contentItem: Text {
-                                text: parent.text
-                                color: "#FF6B6B"
-                                font.pixelSize: 16
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle { color: parent.highlighted ? "#333333" : "transparent"; radius: 4 }
+                            danger: true
                             onTriggered: {
                                 root.getPlayerView().deletePlexPlaylist(plContextMenu.playlistId);
                             }
@@ -285,7 +196,7 @@ Item {
     property var appSettings: typeof mainWindow !== "undefined" ? mainWindow.appSettings : null
     
     property var activeRequests: []
-    property color plexOrange: "#E5A00D"
+    property color plexOrange: Theme.accent
     property int libraryTab: 0
 
     ListModel { id: treeModel }
@@ -343,7 +254,7 @@ Item {
                 console.warn("DEBUG fetchAsync endpoint: " + endpoint + " status: " + req.status);
                 var res = null;
                 if (req.status === 200) {
-                    try { res = JSON.parse(req.responseText); } catch (e) {}
+                    try { res = JSON.parse(req.responseText); } catch (e) { console.warn("MusicBrowserView fetchAsync JSON parse error:", endpoint, e); }
                 }
                 
                 var arr2 = root.activeRequests;
@@ -864,7 +775,8 @@ Item {
                             
                             onDoubleClicked: function(mouse) {
                                 if (mouse.button !== Qt.RightButton && !model.isFolder) {
-                                    playlistQueue.playlistModel.append({"title": model.title, "album": model.album !== undefined ? model.album : "", "artist": model.artist !== undefined ? model.artist : "", "mediaUrl": model.mediaUrl, "duration": model.duration, "isSelected": false});
+                                    var playUrl = (root.appCtrl && typeof root.appCtrl.resolveFreshMediaUrl === "function") ? root.appCtrl.resolveFreshMediaUrl(model.mediaUrl) : model.mediaUrl;
+                                    playlistQueue.playlistModel.append({"title": model.title, "album": model.album !== undefined ? model.album : "", "artist": model.artist !== undefined ? model.artist : "", "mediaUrl": playUrl, "duration": model.duration, "isSelected": false});
                                     
                                     var pw = null;
                                     if (typeof mainWindow !== "undefined" && mainWindow.playerView) pw = mainWindow.playerView;
@@ -872,7 +784,7 @@ Item {
                                     
                                     if (pw) {
                                         var streams = [{"id": 0, "streamType": 2, "codec": "mp3", "displayTitle": "Audio"}];
-                                        pw.playMedia(model.mediaUrl, 0, "", model.duration, "auto", "none", streams);
+                                        pw.playMedia(playUrl, 0, "", model.duration, "auto", "no", streams);
                                     }
                                 }
                             }
@@ -904,7 +816,8 @@ Item {
                                         }
                                     } else {
                                         if (root.appSettings && root.appSettings.singleClickToPlaylist) {
-                                            playlistQueue.playlistModel.append({"title": model.title, "album": model.album !== undefined ? model.album : "", "artist": model.artist !== undefined ? model.artist : "", "mediaUrl": model.mediaUrl, "duration": model.duration, "isSelected": false});
+                                            var playUrl = (root.appCtrl && typeof root.appCtrl.resolveFreshMediaUrl === "function") ? root.appCtrl.resolveFreshMediaUrl(model.mediaUrl) : model.mediaUrl;
+                                            playlistQueue.playlistModel.append({"title": model.title, "album": model.album !== undefined ? model.album : "", "artist": model.artist !== undefined ? model.artist : "", "mediaUrl": playUrl, "duration": model.duration, "isSelected": false});
                                             
                                             var pw = null;
                                             if (typeof mainWindow !== "undefined" && mainWindow.playerView) pw = mainWindow.playerView;
@@ -912,7 +825,7 @@ Item {
                                             
                                             if (pw) {
                                                 var streams = [{"id": 0, "streamType": 2, "codec": "mp3", "displayTitle": "Audio"}];
-                                                pw.playMedia(model.mediaUrl, 0, "", model.duration, "auto", "none", streams);
+                                                pw.playMedia(playUrl, 0, "", model.duration, "auto", "no", streams);
                                             }
                                         }
                                     }

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Theme.js" as Theme
 
 Item {
     implicitWidth: 1280
@@ -135,7 +136,7 @@ Item {
                 contentItem: Text {
                     text: backBtn.text
                     font: backBtn.font
-                    color: backBtn.hovered ? "#E5A00D" : "white"
+                    color: backBtn.hovered ? Theme.accent : "white"
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -195,7 +196,7 @@ Item {
                         width: 30
                         height: 30
                         radius: 15
-                        color: "#E5A00D"
+                        color: Theme.accent
                         border.width: 1
                         border.color: "#33000000"
                         visible: root.isWatched
@@ -212,7 +213,7 @@ Item {
                             text: "Watched"
                             contentItem: Text {
                                 text: "Watched"
-                                color: "#E5A00D"
+                                color: Theme.accent
                                 font.pixelSize: 13
                             }
                             background: Rectangle {
@@ -257,7 +258,7 @@ Item {
                     Rectangle {
                         width: detailsData && detailsData.duration ? (detailsData.viewOffset / detailsData.duration) * parent.width : 0
                         height: parent.height
-                        color: "#E5A00D"
+                        color: Theme.accent
                         radius: 3
                     }
                 }
@@ -369,7 +370,7 @@ Item {
                                         text: ratingText.tooltipText
                                         contentItem: Text {
                                             text: ratingTip.text
-                                            color: "#E5A00D"
+                                            color: Theme.accent
                                             font.pixelSize: 14
                                         }
                                         background: Rectangle {
@@ -583,7 +584,7 @@ Item {
                     objectName: "detailsUnmatchError"
                     visible: root.unmatchError !== ""
                     text: root.unmatchError
-                    color: "#ff6b6b"
+                    color: Theme.danger
                     font.pixelSize: 14
                     wrapMode: Text.WordWrap
                     Layout.fillWidth: true

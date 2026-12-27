@@ -44,7 +44,7 @@ If you want the test server to boot up using the exact live database, configurat
    ```bash
    ./start_gentoo_plex_server.sh
    ```
-   *This script runs via `sudo` under the hood to ensure it has read/write access to `/var/lib/plexmediaserver/...`. It automatically binds the native configuration directory, the `/home/geonix/Movies` directory, and the `/home/geonix/Series` directory directly to the container.*
+   *This script runs via `sudo` under the hood to ensure it has read/write access to `/var/lib/plexmediaserver/...`. It automatically binds the native configuration directory, the `$HOME/Movies` directory, and the `$HOME/Series` directory directly to the container.*
 
 3. **Access the Web UI:**
    Navigate to `http://<your-host-ip>:32400/web`. It should appear identically to your primary server.

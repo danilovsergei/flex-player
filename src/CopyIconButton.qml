@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Window
+import "Theme.js" as Theme
 
 Button {
     id: control
@@ -42,8 +43,8 @@ Button {
         border.color: {
             if (control.visualFocus) return "white";
             if (!control.enabled) return "#333333";
-            if (control.copied) return "#4CAF50";
-            return control.hovered ? "#E5A00D" : "#757575";
+            if (control.copied) return Theme.success;
+            return control.hovered ? Theme.accent : "#757575";
         }
     }
 
@@ -97,7 +98,7 @@ Button {
         contentItem: Text {
             objectName: "passiveToolTipContent"
             text: copyTip.text
-            color: control.copied ? "#4CAF50" : "#E5A00D"
+            color: control.copied ? Theme.success : Theme.accent
             font.pixelSize: 13
             font.bold: true
         }

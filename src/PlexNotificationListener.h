@@ -31,6 +31,7 @@ public:
 
     Q_INVOKABLE void connectToServer(const QString &serverUrl, const QString &token);
     Q_INVOKABLE void disconnectFromServer();
+    Q_INVOKABLE void clearPendingRefresh();
 
 signals:
     void connectedChanged();

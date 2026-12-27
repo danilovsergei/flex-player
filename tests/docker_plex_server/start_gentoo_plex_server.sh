@@ -6,8 +6,8 @@
 PORT=32401
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 CONFIG_DIR="$SCRIPT_DIR/config"
-MOVIES_DIR="/home/geonix/Movies"
-SERIES_DIR="/home/geonix/Series"
+MOVIES_DIR="${MOVIES_DIR:-${HOME}/Movies}"
+SERIES_DIR="${SERIES_DIR:-${HOME}/Series}"
 
 echo "Starting Gentoo-cloned Plex Server via Docker..."
 echo "Ensure you have copied your Gentoo config to: $CONFIG_DIR"

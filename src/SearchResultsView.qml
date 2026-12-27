@@ -95,7 +95,10 @@ Item {
                         font: parent.font
                         verticalAlignment: Text.AlignVCenter
                     }
-                    onClicked: rootApp.currentTab = rootApp.previousTab
+                    onClicked: {
+                        if (typeof rootApp.navigateBack === "function") rootApp.navigateBack();
+                        else rootApp.currentTab = rootApp.previousTab;
+                    }
                 }
 
                 Text {
