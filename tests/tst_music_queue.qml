@@ -1130,5 +1130,39 @@ FlexMainTestCase {
         console.warn("test_97c_queue_repeat_one complete");
     }
 
+    function test_music_tree_enqueue_and_play_syncs_queue_and_rating_key() {
+        mainWindow.currentTab = 7;
+        var musicView = findChild(mainWindow, "musicBrowserView");
+        var playlistQueueView = findChild(musicView, "playlistQueueView");
+        var playlistView = findChild(playlistQueueView, "musicPlaylistView");
+        var playlistModel = playlistView.model;
+        var playerView = findChild(mainWindow, "playerView");
+        verify(musicView !== null && playlistQueueView !== null && playlistView !== null && playerView !== null);
+
+        var mpvObject = findChild(playerView, "mpvObject");
+        try {
+            musicView._isLoadingPlaylist = true;
+            playlistModel.clear();
+            musicView._isLoadingPlaylist = false;
+
+            musicView.enqueueAndPlayTreeTrack({
+                nodeId: "rk_tree_42",
+                title: "Tree Track 42",
+                album: "Tree Album",
+                artist: "Tree Artist",
+                mediaUrl: "/app/tests/dummy1.mkv",
+                duration: 60000
+            });
+
+            compare(playlistModel.count, 1, "enqueueAndPlayTreeTrack must append track to queue");
+            compare(playlistModel.get(0).ratingKey, "rk_tree_42", "Queue entry must preserve ratingKey");
+            compare(playlistQueueView.currentlyPlayingIndex, 0, "currentlyPlayingIndex must sync to appended row");
+            compare(playlistView.currentIndex, 0, "playlistView.currentIndex must sync to appended row");
+            compare(playlistQueueView.currentlyPlayingMediaUrl, "/app/tests/dummy1.mkv", "currentlyPlayingMediaUrl must sync");
+            compare(playerView.currentRatingKey, "rk_tree_42", "playerView.currentRatingKey must receive track ratingKey");
+        } finally {
+            if (mpvObject) mpvObject.command(["stop"]);
+        }
+    }
 
 }

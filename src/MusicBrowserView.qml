@@ -55,7 +55,7 @@ Item {
         FlexMenuItem {
             text: "Add to Queue"
             onTriggered: {
-                root.getPlayerView().playlistModel.append({"title": trackContextMenu.trackTitle, "album": trackContextMenu.trackAlbum, "artist": trackContextMenu.trackArtist, "mediaUrl": trackContextMenu.trackMediaUrl, "duration": trackContextMenu.trackDuration, "isSelected": false});
+                root.getPlayerView().playlistModel.append({"title": trackContextMenu.trackTitle, "album": trackContextMenu.trackAlbum, "artist": trackContextMenu.trackArtist, "mediaUrl": trackContextMenu.trackMediaUrl, "duration": trackContextMenu.trackDuration, "isSelected": false, "ratingKey": trackContextMenu.trackId});
             }
         }
         FlexMenuItem {
@@ -152,10 +152,9 @@ Item {
             objectName: "plContextMenuDetails"
             text: "Details"
             onTriggered: {
-                var url = root.appCtrl && root.appCtrl.currentServerUrl !== "" ? root.appCtrl.currentServerUrl : (root.appCtrl ? root.appCtrl.connectionManager.activeUrl : "");
-                var token = root.appCtrl && root.appCtrl.currentServerToken ? root.appCtrl.currentServerToken : "dummy";
-                if (root.rootApp) {
-                    root.rootApp.openPlaylist(plContextMenu.playlistId, url, token);
+                var ep = PlexDetailsHelper.resolveLibraryEndpoint(root.appCtrl, root.appSettings);
+                if (ep && root.rootApp) {
+                    root.rootApp.openPlaylist(plContextMenu.playlistId, ep.url, ep.token);
                 }
             }
         }
@@ -398,6 +397,22 @@ Item {
     function appendQueueToPlaylist(id) { playlistQueue.appendQueueToPlaylist(id); }
     
     function getPlayerView() { return playlistQueue; }
+
+    function enqueueAndPlayTreeTrack(node) {
+        var playUrl = (root.appCtrl && typeof root.appCtrl.resolveFreshMediaUrl === "function")
+            ? root.appCtrl.resolveFreshMediaUrl(node.mediaUrl)
+            : node.mediaUrl;
+        playlistQueue.playlistModel.append({
+            "title": node.title,
+            "album": node.album !== undefined ? node.album : "",
+            "artist": node.artist !== undefined ? node.artist : "",
+            "mediaUrl": playUrl,
+            "duration": node.duration,
+            "isSelected": false,
+            "ratingKey": node.nodeId || ""
+        });
+        playlistQueue.playTrackAtIndex(playlistQueue.playlistModel.count - 1);
+    }
     onVisibleChanged: {
         if (visible) {
             if (treeModel.count === 0 && appCtrl && appCtrl.currentLibraryId !== "") {
@@ -720,15 +735,7 @@ Item {
                             
                             onDoubleClicked: function(mouse) {
                                 if (mouse.button !== Qt.RightButton && !model.isFolder) {
-                                    var playUrl = (root.appCtrl && typeof root.appCtrl.resolveFreshMediaUrl === "function") ? root.appCtrl.resolveFreshMediaUrl(model.mediaUrl) : model.mediaUrl;
-                                    playlistQueue.playlistModel.append({"title": model.title, "album": model.album !== undefined ? model.album : "", "artist": model.artist !== undefined ? model.artist : "", "mediaUrl": playUrl, "duration": model.duration, "isSelected": false});
-                                    
-                                    var pw = (root.rootApp && root.rootApp.playerView) ? root.rootApp.playerView : ((typeof app !== "undefined" && app.playerView) ? app.playerView : null);
-                                    
-                                    if (pw) {
-                                        var streams = [{"id": 0, "streamType": 2, "codec": "mp3", "displayTitle": "Audio"}];
-                                        pw.playMedia(playUrl, 0, "", model.duration, "auto", "no", streams);
-                                    }
+                                    root.enqueueAndPlayTreeTrack(model);
                                 }
                             }
                             
@@ -758,15 +765,7 @@ Item {
                                         }
                                     } else {
                                         if (root.appSettings && root.appSettings.singleClickToPlaylist) {
-                                            var playUrl = (root.appCtrl && typeof root.appCtrl.resolveFreshMediaUrl === "function") ? root.appCtrl.resolveFreshMediaUrl(model.mediaUrl) : model.mediaUrl;
-                                            playlistQueue.playlistModel.append({"title": model.title, "album": model.album !== undefined ? model.album : "", "artist": model.artist !== undefined ? model.artist : "", "mediaUrl": playUrl, "duration": model.duration, "isSelected": false});
-                                            
-                                            var pw = (root.rootApp && root.rootApp.playerView) ? root.rootApp.playerView : ((typeof app !== "undefined" && app.playerView) ? app.playerView : null);
-                                            
-                                            if (pw) {
-                                                var streams = [{"id": 0, "streamType": 2, "codec": "mp3", "displayTitle": "Audio"}];
-                                                pw.playMedia(playUrl, 0, "", model.duration, "auto", "no", streams);
-                                            }
+                                            root.enqueueAndPlayTreeTrack(model);
                                         }
                                     }
                                 }

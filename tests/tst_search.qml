@@ -25,7 +25,10 @@ FlexMainTestCase {
             "server2_2": { "id": "1", "type": "movie", "title": "Movies S2", "serverName": "Server 2", "serverUrl": "https://127.0.0.1:32401" }
         };
         mainWindow.appSettings.enabledLibraries = JSON.stringify(fakeEnabled);
-        mainWindow.appSettings.serverList = JSON.stringify([{name: "Server 1", enabled: true, connections: [{address: "127.0.0.1", port: 32400, local: true}]}, {name: "Server 2", enabled: true, connections: [{address: "127.0.0.1", port: 32401, local: true}]}]);
+        mainWindow.appSettings.serverList = JSON.stringify([
+            {name: "Server 1", enabled: true, accessToken: "mocktoken", connections: [{address: "127.0.0.1", port: 32400, local: true}]},
+            {name: "Server 2", enabled: true, accessToken: "server2-token", connections: [{address: "127.0.0.1", port: 32401, local: true}]}
+        ]);
         mainWindow.startupLogic();
         wait(500);
 
@@ -52,25 +55,36 @@ FlexMainTestCase {
         
         tryVerify(function() { console.log("Search count: " + searchPopupList.count); return searchPopupList.count === 12; }, 5000, "Search popup should show 12 results from 2 servers");
 
-        // Click first item
-        var delegateRect = searchPopupList.contentItem.children[0];
-        verify(delegateRect !== null, "Search popup delegate should exist");
-        
-        // Find the mouse area inside delegate
-        var delegateMouse = null;
-        for (var i = 0; i < delegateRect.children.length; i++) {
-            if (delegateRect.children[i].toString().indexOf("MouseArea") !== -1 || delegateRect.children[i].objectName === "searchDelegateMouse") {
-                delegateMouse = delegateRect.children[i];
+        // Click an actual Server 2 movie delegate and verify its distinct serverToken flows end-to-end
+        var searchModel = mainWindow.controller.searchResultsModel;
+        var secIdx = -1;
+        for (var j = 0; j < searchModel.count; j++) {
+            var row = searchModel.get(j);
+            if (row.serverUrl === "https://127.0.0.1:32401" && row.type === "movie") {
+                secIdx = j;
                 break;
             }
         }
-        
-        // Simulate click by calling the function directly or clicking
-        searchPopup.resultClicked("search_1", "https://127.0.0.1:32400", "movie", "Search Result Movie: Test");
-        wait(500);
+        verify(secIdx >= 0, "Expected at least one movie result from Server 2");
 
-        verify(mainWindow.currentTab === 3, "App should switch to Movie Details tab");
-        verify(mainWindow.controller.detailsModel.currentServerUrl === "https://127.0.0.1:32400", "Details model should route correctly");
+        searchPopupList.positionViewAtIndex(secIdx, ListView.Beginning);
+        waitForRendering(searchPopupList);
+        var targetDelegate = searchPopupList.itemAtIndex(secIdx);
+        verify(targetDelegate !== null, "Server 2 delegate item should be realized");
+        var targetMouse = findChild(targetDelegate, "searchDelegateMouse");
+        verify(targetMouse !== null, "searchDelegateMouse should exist on delegate");
+        targetMouse.clicked(null);
+
+        tryCompare(mainWindow, "currentTab", 3, 5000, "App should switch to Movie Details tab");
+        tryCompare(mainWindow.controller.detailsModel, "currentServerUrl", "https://127.0.0.1:32401", 5000, "Details model should route to Server 2");
+        compare(mainWindow.controller.detailsModel.currentServerToken, "server2-token", "Details model must receive Server 2's distinct token");
+
+        // Multi-server token isolation: secondary server with no token must never inherit primary token
+        compare(mainWindow.resolveNavigationEndpoint("https://secondary.invalid:32400", ""), null, "Secondary server without token must return null");
+        var secEp = mainWindow.resolveNavigationEndpoint("https://secondary.invalid:32400", "sec-tok");
+        verify(secEp !== null);
+        compare(secEp.url, "https://secondary.invalid:32400");
+        compare(secEp.token, "sec-tok");
 
         // Cleanup
         mainWindow.appSettings.enabledLibraries = "{}";
@@ -83,7 +97,10 @@ FlexMainTestCase {
             "server2_2": { "id": "1", "type": "movie", "title": "Movies S2", "serverName": "Server 2", "serverUrl": "https://127.0.0.1:32401" }
         };
         mainWindow.appSettings.enabledLibraries = JSON.stringify(fakeEnabled);
-        mainWindow.appSettings.serverList = JSON.stringify([{name: "Server 1", enabled: true, connections: [{address: "127.0.0.1", port: 32400, local: true}]}, {name: "Server 2", enabled: true, connections: [{address: "127.0.0.1", port: 32401, local: true}]}]);
+        mainWindow.appSettings.serverList = JSON.stringify([
+            {name: "Server 1", enabled: true, accessToken: "mocktoken", connections: [{address: "127.0.0.1", port: 32400, local: true}]},
+            {name: "Server 2", enabled: true, accessToken: "server2-token", connections: [{address: "127.0.0.1", port: 32401, local: true}]}
+        ]);
         mainWindow.startupLogic();
         wait(500);
 
@@ -131,7 +148,10 @@ FlexMainTestCase {
             "server2_2": { "id": "1", "type": "movie", "title": "Movies S2", "serverName": "Server 2", "serverUrl": "https://127.0.0.1:32401" }
         };
         mainWindow.appSettings.enabledLibraries = JSON.stringify(fakeEnabled);
-        mainWindow.appSettings.serverList = JSON.stringify([{name: "Server 1", enabled: true, connections: [{address: "127.0.0.1", port: 32400, local: true}]}, {name: "Server 2", enabled: true, connections: [{address: "127.0.0.1", port: 32401, local: true}]}]);
+        mainWindow.appSettings.serverList = JSON.stringify([
+            {name: "Server 1", enabled: true, accessToken: "mocktoken", connections: [{address: "127.0.0.1", port: 32400, local: true}]},
+            {name: "Server 2", enabled: true, accessToken: "server2-token", connections: [{address: "127.0.0.1", port: 32401, local: true}]}
+        ]);
         mainWindow.startupLogic();
         wait(500);
 
@@ -192,7 +212,10 @@ FlexMainTestCase {
             "server2_1": { "id": "1", "type": "movie", "title": "Movies S2", "serverName": "Server 2", "serverUrl": "https://127.0.0.1:32401" }
         };
         mainWindow.appSettings.enabledLibraries = JSON.stringify(fakeEnabled);
-        mainWindow.appSettings.serverList = JSON.stringify([{name: "Server 1", enabled: true, connections: [{address: "127.0.0.1", port: 32400, local: true}]}, {name: "Server 2", enabled: true, connections: [{address: "127.0.0.1", port: 32401, local: true}]}]);
+        mainWindow.appSettings.serverList = JSON.stringify([
+            {name: "Server 1", enabled: true, accessToken: "mocktoken", connections: [{address: "127.0.0.1", port: 32400, local: true}]},
+            {name: "Server 2", enabled: true, accessToken: "server2-token", connections: [{address: "127.0.0.1", port: 32401, local: true}]}
+        ]);
         mainWindow.startupLogic();
         wait(500);
 

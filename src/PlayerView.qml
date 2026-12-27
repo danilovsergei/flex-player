@@ -7,6 +7,7 @@ import flex.mpv 1.0
 import flex.plex 1.0
 import "Theme.js" as Theme
 import "PlexDetailsHelper.js" as PlexDetailsHelper
+import "PlexUrlHelper.js" as PlexUrlHelper
 
 Item {
     id: playerView
@@ -19,6 +20,8 @@ Item {
     
     property string currentRatingKey: ""
     property int currentDuration: 0
+    property string currentServerUrl: ""
+    property string currentServerToken: ""
     
     property var rootApp: null
     property var mediaStreams: []
@@ -41,21 +44,12 @@ Item {
     signal openLoginSettingsRequested()
 
     function exitPlayer() {
-        var hadError = playerView.hasPlaybackError
-        revealTimer.stop()
-        playerView._playbackActive = false
-        playerView._isAudioPlayback = false
-        playerView.currentMediaUrl = ""
-        playerView.hasPlaybackError = false
         if (playerView.hdrWasEnabledByApp && playerView.rootApp) {
             playerView.rootApp.runHdrCommand(playerView.rootApp.appSettings.hdrDisableCommand)
             playerView.hdrWasEnabledByApp = false
         }
-        var finalPosMs = hadError ? -1 : Math.max(0, Math.floor(mpvObject.position * 1000))
         videoBlackout.visible = true
-        mpvObject.command(["stop"])
-        playerView.visible = false
-        playbackStopped(finalPosMs)
+        playerView.stopPlayback()
         if (playerView.isFullScreenMode && playerView.rootApp) {
             playerView.rootApp.showNormal()
         }
@@ -114,6 +108,12 @@ Item {
         currentMediaUrl = resolvedUrl;
         currentRatingKey = ratingKey !== undefined ? ratingKey : ""
         currentDuration = duration !== undefined ? duration : 0
+        var isHttpUrl = PlexUrlHelper.extractOrigin(resolvedUrl) !== "";
+        var ep = isHttpUrl
+            ? PlexUrlHelper.extractEndpointFromMediaUrl(resolvedUrl)
+            : PlexDetailsHelper.resolveDetailsEndpoint(playerView.rootApp);
+        currentServerUrl = ep ? ep.url : ""
+        currentServerToken = ep ? ep.token : ""
         playerView.mediaStreams = streams || []
         currentAudioId = audioId !== undefined ? audioId : "auto"
         currentSubId = (subId !== undefined && subId !== "" && subId !== "none") ? subId : "no"
@@ -121,8 +121,7 @@ Item {
 
         if (playerView.mediaStreams.length === 0 && currentRatingKey !== "") {
             var requestedKey = currentRatingKey;
-            var ep = PlexDetailsHelper.resolveDetailsEndpoint(playerView.rootApp);
-            if (ep && playerView.rootApp.controller && playerView.rootApp.controller.connectionManager) {
+            if (ep && playerView.rootApp && playerView.rootApp.controller && playerView.rootApp.controller.connectionManager) {
                 var metadataUrl = ep.url + "/library/metadata/" + encodeURIComponent(requestedKey);
                 playerView.rootApp.controller.connectionManager.requestJson("GET", metadataUrl, ep.token, function(responseText, statusCode, errorString) {
                     if (playerView.currentRatingKey !== requestedKey) return;
@@ -560,6 +559,8 @@ Item {
         mpvObject.command(["stop"])
         playerView.visible = false
         playbackStopped(finalPosMs)
+        playerView.currentServerUrl = ""
+        playerView.currentServerToken = ""
     }
 }
 

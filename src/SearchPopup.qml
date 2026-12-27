@@ -15,7 +15,7 @@ Popup {
     exit: null
 
     property var rootApp
-    signal resultClicked(string ratingKey, string serverUrl, string type, string title)
+    signal resultClicked(string ratingKey, string serverUrl, string serverToken, string type, string title)
     signal moreResultsClicked(string query)
 
     background: Rectangle {
@@ -116,11 +116,12 @@ Popup {
                 
                 MouseArea {
                     id: searchDelegateMouse
+                    objectName: "searchDelegateMouse"
                     anchors.fill: parent
                     hoverEnabled: true
                     onClicked: {
                         root.close()
-                        root.resultClicked(model.ratingKey, model.serverUrl, model.type, model.title)
+                        root.resultClicked(model.ratingKey, model.serverUrl, model.serverToken || "", model.type, model.title)
                     }
                 }
             }

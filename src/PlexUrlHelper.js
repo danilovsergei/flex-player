@@ -49,6 +49,24 @@ function extractHostPort(origin) {
     return match ? match[1].toLowerCase() : "";
 }
 
+function extractEndpointFromMediaUrl(mediaUrl) {
+    if (!mediaUrl) return null;
+    var s = mediaUrl.toString();
+    var url = extractOrigin(s);
+    if (url === "") return null;
+    var tokenMatch = s.match(/[?&]X-Plex-Token=([^&#]+)/i);
+    if (!tokenMatch || !tokenMatch[1]) return null;
+    var token = tokenMatch[1];
+    try {
+        token = decodeURIComponent(token);
+    } catch (e) {
+        // Keep raw token fragment if malformed percent encoding
+    }
+    token = token.toString().trim();
+    if (token === "") return null;
+    return { url: url, token: token };
+}
+
 function replacePlexToken(mediaUrl, freshToken) {
     if (!mediaUrl || !freshToken) return mediaUrl;
     var s = mediaUrl.toString();

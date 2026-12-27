@@ -180,6 +180,21 @@ TestCase {
         var epCross = PlexUrlHelper.resolveServerEndpoint("http://other:32400", "", "http://primary:32400", "tok-prim");
         compare(epCross, null);
 
+        // extractEndpointFromMediaUrl
+        var epHttp = PlexUrlHelper.extractEndpointFromMediaUrl("http://192.0.2.5:32400/library/parts/1/file.mkv?X-Plex-Token=abc%2B123&other=1");
+        verify(epHttp !== null);
+        compare(epHttp.url, "http://192.0.2.5:32400");
+        compare(epHttp.token, "abc+123");
+
+        var epHttps = PlexUrlHelper.extractEndpointFromMediaUrl("https://plex.example:32400/music/track.mp3?foo=bar&x-plex-token=tok99");
+        verify(epHttps !== null);
+        compare(epHttps.url, "https://plex.example:32400");
+        compare(epHttps.token, "tok99");
+
+        compare(PlexUrlHelper.extractEndpointFromMediaUrl("/app/tests/dummy1.mkv"), null);
+        compare(PlexUrlHelper.extractEndpointFromMediaUrl("https://plex.example:32400/no-token.mkv"), null);
+        compare(PlexUrlHelper.extractEndpointFromMediaUrl(""), null);
+
         // Whitespace-only overrides should fall back to primary
         var epWhitespace = PlexUrlHelper.resolveServerEndpoint("   ", "   ", "http://primary:32400/", "tok-prim");
         verify(epWhitespace !== null);
@@ -499,5 +514,44 @@ TestCase {
         compare(fallback.title, "Track 2");
         compare(fallback.album, "Fallback Album");
         compare(fallback.artist, "Fallback Artist");
+    }
+
+    function test_save_smart_collection_dialog_no_duplicate_or_param() {
+        var capturedQuery = "";
+        var dlgComponent = Qt.createComponent("../src/SaveSmartCollectionDialog.qml");
+        verify(dlgComponent.status === Component.Ready, "SaveSmartCollectionDialog should load");
+        var host = testRoot.Window.contentItem;
+        var dlg = createTemporaryObject(dlgComponent, host, {
+            appCtrl: {
+                currentServerUrl: "https://192.0.2.20:32400",
+                currentServerToken: "tok-s",
+                currentLibraryType: "movie",
+                currentLibraryId: "1",
+                connectionManager: { activeUrl: "" },
+                libraryAllModel: {
+                    createSmartCollection: function(url, token, title, typeStr, libId, qs) {
+                        capturedQuery = qs;
+                    }
+                }
+            },
+            appSet: mockAppSet,
+            buildFilterParamsFn: function() { return ["or=1", "type=1"]; }
+        });
+        verify(dlg !== null);
+        dlg.open();
+        tryCompare(dlg, "opened", true, 3000);
+        var nameInput = findByObjectName(dlg, "smartCollectionNameInput");
+        var saveBtn = findByObjectName(dlg, "saveSmartBtn");
+        verify(nameInput !== null && saveBtn !== null);
+        nameInput.text = "Any Match Smart";
+        waitForRendering(testRoot);
+        mouseClick(saveBtn);
+        tryCompare(dlg, "opened", false, 3000);
+        var parts = capturedQuery.split("&");
+        var orCount = 0;
+        for (var i = 0; i < parts.length; i++) {
+            if (parts[i] === "or=1") orCount++;
+        }
+        compare(orCount, 1, "SaveSmartCollectionDialog must not duplicate or=1: " + capturedQuery);
     }
 }

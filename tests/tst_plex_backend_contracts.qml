@@ -261,4 +261,41 @@ TestCase {
         compare(libEp.url, "http://live-lib:32400")
         compare(libEp.token, "lib-tok")
     }
+
+    function test_connection_manager_respects_http_protocol() {
+        testConnManager.setIsTestMode(true)
+        testConnManager.setMockResponse("http://192.0.2.10:32400", true)
+        testConnManager.setMockResponse("https://192.0.2.10:32400", false)
+        testConnManager.setMockResponse("https://192.0.2.11:32400", true)
+        testConnManager.setMockResponse("https://192.0.2.12:32400", true)
+
+        testConnManager.startExhaustiveProbe([
+            { protocol: "http", address: "192.0.2.10", port: 32400, local: true }
+        ])
+        compare(testConnManager.activeUrl, "http://192.0.2.10:32400", "HTTP-only server connection must preserve http:// protocol")
+
+        testConnManager.startExhaustiveProbe([
+            { address: "192.0.2.11", port: 32400, local: true }
+        ])
+        compare(testConnManager.activeUrl, "https://192.0.2.11:32400", "Missing protocol must default to https://")
+
+        testConnManager.startExhaustiveProbe([
+            { protocol: "ftp", address: "192.0.2.12", port: 32400, local: true }
+        ])
+        compare(testConnManager.activeUrl, "https://192.0.2.12:32400", "Unsupported protocol must default safely to https://")
+
+        testConnManager.setMockResponse("http://[2001:db8::1]:32400", true)
+        testConnManager.startExhaustiveProbe([
+            { protocol: "http", address: "2001:db8::1", port: 32400, local: true }
+        ])
+        compare(testConnManager.activeUrl, "http://[2001:db8::1]:32400", "IPv6 literal addresses must be bracketed")
+
+        testConnManager.setMockResponse("http://192.0.2.13:70000", true)
+        testConnManager.setMockResponse("http://192.0.2.14:32400", true)
+        testConnManager.startExhaustiveProbe([
+            { protocol: "http", address: "192.0.2.13", port: 70000, local: true },
+            { protocol: "http", address: "192.0.2.14", port: 32400, local: false }
+        ])
+        compare(testConnManager.activeUrl, "http://192.0.2.14:32400", "Out-of-range port (>65535) must be skipped")
+    }
 }

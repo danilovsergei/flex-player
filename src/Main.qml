@@ -7,6 +7,8 @@ import flex.mpv 1.0
 import flex.plex 1.0
 import "Theme.js" as Theme
 import "AppTabs.js" as AppTabs
+import "PlexUrlHelper.js" as PlexUrlHelper
+import "PlexDetailsHelper.js" as PlexDetailsHelper
 
 ApplicationWindow {
     id: mainWindow
@@ -363,12 +365,25 @@ ApplicationWindow {
         mainWindow.refreshAllViewsAfterMutation();
     }
 
+    function resolveNavigationEndpoint(itemServerUrl, itemServerToken) {
+        var cmUrl = (controller && controller.connectionManager) ? controller.connectionManager.activeUrl : "";
+        var primaryUrl = cmUrl !== "" ? cmUrl : appSettings.serverUrl;
+        var primaryToken = appSettings.token;
+        var trimmedItemUrl = (itemServerUrl || "").toString().trim();
+        var hasExplicitUrl = trimmedItemUrl !== "";
+        var overrideUrl = hasExplicitUrl ? trimmedItemUrl : controller.currentServerUrl;
+        var overrideToken = (itemServerToken && itemServerToken !== "") ? itemServerToken : (hasExplicitUrl ? "" : controller.currentServerToken);
+        return PlexUrlHelper.resolveServerEndpoint(overrideUrl, overrideToken, primaryUrl, primaryToken);
+    }
+
     function resolveDetailsServerUrl() {
-        return controller.detailsModel.currentServerUrl !== "" ? controller.detailsModel.currentServerUrl : appSettings.serverUrl;
+        var ep = PlexDetailsHelper.resolveDetailsEndpoint(mainWindow);
+        return ep ? ep.url : "";
     }
 
     function resolveDetailsServerToken() {
-        return controller.detailsModel.currentServerToken !== "" ? controller.detailsModel.currentServerToken : appSettings.token;
+        var ep = PlexDetailsHelper.resolveDetailsEndpoint(mainWindow);
+        return ep ? ep.token : "";
     }
 
     function refreshAllViewsAfterMutation() {
@@ -380,9 +395,10 @@ ApplicationWindow {
         }
 
         if (mainWindow.currentCollectionId !== "") {
-            var colUrl = (currentCollectionServerUrl && currentCollectionServerUrl !== "") ? currentCollectionServerUrl : (controller.currentServerUrl !== "" ? controller.currentServerUrl : controller.connectionManager.activeUrl);
-            var colToken = (currentCollectionServerToken && currentCollectionServerToken !== "") ? currentCollectionServerToken : appSettings.token;
-            controller.collectionMoviesModel.fetchEndpoint(colUrl, colToken, "/library/collections/" + mainWindow.currentCollectionId + "/children");
+            var colEp = resolveNavigationEndpoint(currentCollectionServerUrl, currentCollectionServerToken);
+            if (colEp) {
+                controller.collectionMoviesModel.fetchEndpoint(colEp.url, colEp.token, "/library/collections/" + mainWindow.currentCollectionId + "/children");
+            }
         }
 
         if (controller.lastSearchQuery !== "") {
@@ -416,37 +432,44 @@ ApplicationWindow {
     property string currentCollectionServerToken: ""
 
     function openCollection(ratingKey, itemServerUrl, itemServerToken) {
+        var ep = resolveNavigationEndpoint(itemServerUrl, itemServerToken);
+        if (itemServerUrl && itemServerUrl !== "" && !ep) return;
         if (mainWindow.currentTab !== AppTabs.Collection) {
             mainWindow.pushTabHistory(mainWindow.currentTab);
         }
         currentCollectionId = ratingKey;
-        currentCollectionServerUrl = itemServerUrl;
-        currentCollectionServerToken = itemServerToken;
-        var url = (itemServerUrl && itemServerUrl !== "") ? itemServerUrl : (controller.currentServerUrl !== "" ? controller.currentServerUrl : controller.connectionManager.activeUrl);
-        var token = (itemServerToken && itemServerToken !== "") ? itemServerToken : appSettings.token;
-        controller.collectionMoviesModel.fetchEndpoint(url, token, "/library/collections/" + ratingKey + "/children");
+        currentCollectionServerUrl = ep ? ep.url : "";
+        currentCollectionServerToken = ep ? ep.token : "";
+        if (ep) {
+            controller.collectionMoviesModel.fetchEndpoint(ep.url, ep.token, "/library/collections/" + ratingKey + "/children");
+        }
         mainWindow.currentTab = AppTabs.Collection;
         Qt.callLater(mainWindow.syncPosterScrollFocus);
     }
     function openPlaylist(ratingKey, itemServerUrl, itemServerToken) {
+        var ep = resolveNavigationEndpoint(itemServerUrl, itemServerToken);
+        if (!ep) return;
         clearPendingSseDetailsRefresh();
-        var url = (itemServerUrl && itemServerUrl !== "") ? itemServerUrl : (controller.currentServerUrl !== "" ? controller.currentServerUrl : controller.connectionManager.activeUrl);
-        controller.detailsModel.fetchItemDetails(url, (itemServerToken && itemServerToken !== "") ? itemServerToken : appSettings.token, ratingKey);
+        controller.detailsModel.fetchItemDetails(ep.url, ep.token, ratingKey);
     }
 
     function openShow(ratingKey, itemServerUrl, itemServerToken) {
+        var ep = resolveNavigationEndpoint(itemServerUrl, itemServerToken);
+        if (!ep) return;
         clearPendingSseDetailsRefresh();
-        var url = (itemServerUrl && itemServerUrl !== "") ? itemServerUrl : (controller.currentServerUrl !== "" ? controller.currentServerUrl : controller.connectionManager.activeUrl);
-        controller.detailsModel.fetchItemDetails(url, (itemServerToken && itemServerToken !== "") ? itemServerToken : appSettings.token, ratingKey);
+        controller.detailsModel.fetchItemDetails(ep.url, ep.token, ratingKey);
     }
 
     function openDetails(ratingKey, itemServerUrl, itemServerToken) {
+        var ep = resolveNavigationEndpoint(itemServerUrl, itemServerToken);
+        if (!ep) return;
         clearPendingSseDetailsRefresh();
-        var url = (itemServerUrl && itemServerUrl !== "") ? itemServerUrl : (controller.currentServerUrl !== "" ? controller.currentServerUrl : controller.connectionManager.activeUrl);
-        controller.detailsModel.fetchItemDetails(url, (itemServerToken && itemServerToken !== "") ? itemServerToken : appSettings.token, ratingKey);
+        controller.detailsModel.fetchItemDetails(ep.url, ep.token, ratingKey);
     }
 
     function openArtist(ratingKey, itemServerUrl, itemServerToken) {
+        var ep = resolveNavigationEndpoint(itemServerUrl, itemServerToken);
+        if (itemServerUrl && itemServerUrl !== "" && !ep) return;
         clearPendingSseDetailsRefresh();
         if (mainWindow.currentTab !== AppTabs.ArtistDetails) {
             artistDetailsView.historyStack = [];
@@ -455,11 +478,14 @@ ApplicationWindow {
             newStack.push(artistDetailsView.rawJson);
             artistDetailsView.historyStack = newStack;
         }
-        var url = (itemServerUrl && itemServerUrl !== "") ? itemServerUrl : (controller.currentServerUrl !== "" ? controller.currentServerUrl : controller.connectionManager.activeUrl);
-        controller.detailsModel.fetchItemDetails(url, (itemServerToken && itemServerToken !== "") ? itemServerToken : appSettings.token, ratingKey);
+        if (ep) {
+            controller.detailsModel.fetchItemDetails(ep.url, ep.token, ratingKey);
+        }
     }
 
     function openAlbum(ratingKey, itemServerUrl, itemServerToken) {
+        var ep = resolveNavigationEndpoint(itemServerUrl, itemServerToken);
+        if (itemServerUrl && itemServerUrl !== "" && !ep) return;
         clearPendingSseDetailsRefresh();
         if (mainWindow.currentTab !== AppTabs.AlbumDetails) {
             albumDetailsView.historyStack = [];
@@ -468,8 +494,9 @@ ApplicationWindow {
             newStackAlbum.push(albumDetailsView.rawJson);
             albumDetailsView.historyStack = newStackAlbum;
         }
-        var url = (itemServerUrl && itemServerUrl !== "") ? itemServerUrl : (controller.currentServerUrl !== "" ? controller.currentServerUrl : controller.connectionManager.activeUrl);
-        controller.detailsModel.fetchItemDetails(url, (itemServerToken && itemServerToken !== "") ? itemServerToken : appSettings.token, ratingKey);
+        if (ep) {
+            controller.detailsModel.fetchItemDetails(ep.url, ep.token, ratingKey);
+        }
     }
     function setLibraryEnabled(id, enabled, type, title, serverName) { controller.setLibraryEnabled(id, enabled, type, title, serverName) }
     function runHdrCommand(cmd) { controller.runHdrCommand(cmd) }
@@ -678,9 +705,7 @@ ApplicationWindow {
                 mainWindow.openCollection(ratingKey, itemServerUrl, itemServerToken);
             }
             onOpenShow: function(ratingKey, itemServerUrl, itemServerToken) {
-                mainWindow.clearPendingSseDetailsRefresh();
-                var url = (itemServerUrl && itemServerUrl !== "") ? itemServerUrl : (controller.currentServerUrl !== "" ? controller.currentServerUrl : controller.connectionManager.activeUrl);
-                controller.detailsModel.fetchItemDetails(url, (itemServerToken && itemServerToken !== "") ? itemServerToken : appSettings.token, ratingKey);
+                mainWindow.openShow(ratingKey, itemServerUrl, itemServerToken);
             }
             onPlayMedia: function(title, mediaUrl, viewOffset, ratingKey, duration) {
                 rootLayout.visible = false
@@ -688,9 +713,7 @@ ApplicationWindow {
                 playerView.playMedia(mediaUrl, viewOffset, ratingKey, duration, "auto", "no", [])
             }
             onOpenDetails: function(ratingKey, itemServerUrl, itemServerToken) {
-                mainWindow.clearPendingSseDetailsRefresh();
-                var url = (itemServerUrl && itemServerUrl !== "") ? itemServerUrl : (controller.currentServerUrl !== "" ? controller.currentServerUrl : controller.connectionManager.activeUrl);
-                controller.detailsModel.fetchItemDetails(url, (itemServerToken && itemServerToken !== "") ? itemServerToken : appSettings.token, ratingKey);
+                mainWindow.openDetails(ratingKey, itemServerUrl, itemServerToken);
             }
             onOpenAlbum: function(ratingKey, itemServerUrl, itemServerToken) {
                 mainWindow.openAlbum(ratingKey, itemServerUrl, itemServerToken);
@@ -711,9 +734,13 @@ ApplicationWindow {
                 posterMutationTracker.requestMatch(ratingKey, title, year, itemServerUrl, itemServerToken, thumbUrl);
             }
             onDeleteCollectionRequested: function(ratingKey, itemServerUrl) {
-                var url = (itemServerUrl && itemServerUrl !== "") ? itemServerUrl : (controller.currentServerUrl !== "" ? controller.currentServerUrl : controller.connectionManager.activeUrl);
-                var token = controller.currentServerToken !== "" ? controller.currentServerToken : appSettings.token;
-                controller.libraryAllModel.deleteEndpoint(url, token, "/library/collections/" + ratingKey);
+                var delUrl = (itemServerUrl && itemServerUrl !== "") ? itemServerUrl : controller.currentServerUrl;
+                var delToken = (itemServerUrl && itemServerUrl !== "" && PlexUrlHelper.normalizeUrl(itemServerUrl) !== PlexUrlHelper.normalizeUrl(controller.currentServerUrl))
+                    ? ""
+                    : controller.currentServerToken;
+                var delEp = mainWindow.resolveNavigationEndpoint(delUrl, delToken);
+                if (!delEp) return;
+                controller.libraryAllModel.deleteEndpoint(delEp.url, delEp.token, "/library/collections/" + ratingKey);
                 
                 // Refresh the current view
                 refreshCollectionsTimer.start();
@@ -763,9 +790,10 @@ ApplicationWindow {
         id: refreshCollectionsTimer
         interval: 1000
         onTriggered: {
-            var url = controller.currentServerUrl !== "" ? controller.currentServerUrl : controller.connectionManager.activeUrl;
-            if (controller.currentLibraryId !== "") {
-                controller.libraryCollectionsModel.fetchEndpoint(url, appSettings.token, "/library/sections/" + controller.currentLibraryId + "/collections")
+            if (controller.currentLibraryId === "") return;
+            var ep = PlexDetailsHelper.resolveLibraryEndpoint(controller, appSettings);
+            if (ep) {
+                controller.libraryCollectionsModel.fetchEndpoint(ep.url, ep.token, "/library/sections/" + controller.currentLibraryId + "/collections")
             }
         }
     }
@@ -890,9 +918,11 @@ ApplicationWindow {
                         playerView.playMedia(mediaUrl, viewOffset, ratingKey, duration, audioId, subId, streams)
                     }
                     onOpenSeasonRequested: function(ratingKey) {
+                        var ep = PlexDetailsHelper.resolveDetailsEndpoint(mainWindow);
+                        if (!ep) return;
                         mainWindow.clearPendingSseDetailsRefresh();
                         seasonDetailsView.seriesData = seriesDetailsView.detailsData;
-                        controller.detailsModel.fetchItemDetails(appSettings.serverUrl, appSettings.token, ratingKey);
+                        controller.detailsModel.fetchItemDetails(ep.url, ep.token, ratingKey);
                     }
                 }
                 
@@ -1018,19 +1048,26 @@ ApplicationWindow {
         isFullScreenMode: mainWindow.isFullScreenMode
         onTimelineUpdateRequested: function(state, timeMs) {
             if (playerView.currentRatingKey !== "") {
-                controller.globalDeckModel.updateTimeline(appSettings.serverUrl, appSettings.token, playerView.currentRatingKey, state, timeMs, playerView.currentDuration)
+                var ep = playerView.currentServerUrl !== ""
+                    ? { url: playerView.currentServerUrl, token: playerView.currentServerToken }
+                    : PlexDetailsHelper.resolveDetailsEndpoint(mainWindow);
+                if (ep && ep.url !== "" && ep.token !== "") {
+                    controller.globalDeckModel.updateTimeline(ep.url, ep.token, playerView.currentRatingKey, state, timeMs, playerView.currentDuration)
+                }
             }
         }
         onOpenLoginSettingsRequested: settingsWindow.openTab(0)
         onPlaybackStopped: function(finalTimeMs) {
             if (finalTimeMs >= 0) {
                 if (playerView.currentRatingKey !== "") {
-                    controller.globalDeckModel.updateTimeline(appSettings.serverUrl, appSettings.token, playerView.currentRatingKey, "stopped", finalTimeMs, playerView.currentDuration);
-                    
-                    var mToken = controller.detailsModel.currentServerToken !== "" ? controller.detailsModel.currentServerToken : appSettings.token;
-                    var mUrl = controller.detailsModel.currentServerUrl !== "" ? controller.detailsModel.currentServerUrl : appSettings.serverUrl;
-                    clearPendingSseDetailsRefresh();
-                    controller.detailsModel.fetchItemDetails(mUrl, mToken, playerView.currentRatingKey);
+                    var ep = playerView.currentServerUrl !== ""
+                        ? { url: playerView.currentServerUrl, token: playerView.currentServerToken }
+                        : PlexDetailsHelper.resolveDetailsEndpoint(mainWindow);
+                    if (ep && ep.url !== "" && ep.token !== "") {
+                        controller.globalDeckModel.updateTimeline(ep.url, ep.token, playerView.currentRatingKey, "stopped", finalTimeMs, playerView.currentDuration);
+                        clearPendingSseDetailsRefresh();
+                        controller.detailsModel.fetchItemDetails(ep.url, ep.token, playerView.currentRatingKey);
+                    }
                     
                     playerView.currentRatingKey = "";
                 }

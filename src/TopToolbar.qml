@@ -116,17 +116,17 @@ Rectangle {
                 objectName: "searchPopup"
                 y: searchField.height + 5
                 rootApp: root.rootApp
-                onResultClicked: function(ratingKey, serverUrl, type, title) {
+                onResultClicked: function(ratingKey, serverUrl, serverToken, type, title) {
                     if (type === "collection") {
-                        rootApp.openCollection(ratingKey, serverUrl);
+                        rootApp.openCollection(ratingKey, serverUrl, serverToken);
                     } else if (type === "show" || type === "season") {
-                        rootApp.openShow(ratingKey, serverUrl);
+                        rootApp.openShow(ratingKey, serverUrl, serverToken);
                     } else if (type === "artist") {
-                        rootApp.openArtist(ratingKey, serverUrl);
+                        rootApp.openArtist(ratingKey, serverUrl, serverToken);
                     } else if (type === "album") {
-                        rootApp.openAlbum(ratingKey, serverUrl);
+                        rootApp.openAlbum(ratingKey, serverUrl, serverToken);
                     } else {
-                        rootApp.openDetails(ratingKey, serverUrl);
+                        rootApp.openDetails(ratingKey, serverUrl, serverToken);
                     }
                 }
                 onMoreResultsClicked: function(query) {

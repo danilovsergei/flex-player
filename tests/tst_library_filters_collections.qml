@@ -803,16 +803,27 @@ FlexMainTestCase {
         var textElem = saveAsBtn.children[0].children[0]
         verify(textElem.text === "Update Collection", "Button should be Update Collection")
         
-        // Let's click Update Collection to make sure it PUTs
+        // Let's click Update Collection and verify smartCollectionUpdated fires (no ReferenceError)
         var saveMouse = findChild(browserView, "saveAsMouse")
         verify(saveMouse !== null, "Save As MouseArea should exist")
-        saveMouse.clicked(null)
-        wait(1000)
-        
-        // Check logs to see if PUT was sent
-        var p = Qt.createQmlObject('import flex.plex 1.0; PlexModel { }', mainWindow, "p")
-        p.executeSystemCommand("cat /app/tests/mock_server_requests.log > /app/tests/test_90_debug.log")
-        wait(500)
+        browserView.advancedMatchAny = true
+        var params = browserView.buildFilterParams()
+        var orCount = 0
+        for (var pi = 0; pi < params.length; pi++) {
+            if (params[pi] === "or=1") orCount++
+        }
+        compare(orCount, 1, "buildFilterParams must emit or=1 exactly once when advancedMatchAny is true")
+
+        var updateSpy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "smartCollectionUpdated" }', mainWindow, "updateColSpy")
+        updateSpy.target = mainWindow.controller.libraryAllModel
+        try {
+            saveMouse.clicked(null)
+            tryCompare(updateSpy, "count", 1, 5000, "Updating smart collection must emit smartCollectionUpdated (no ReferenceError)")
+            compare(browserView.editingCollectionId, "", "Editing mode should clear after updating smart collection")
+            compare(textElem.text, "Save As", "Button label should revert to Save As after updating")
+        } finally {
+            updateSpy.destroy()
+        }
     }
 
 }

@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import flex.plex 1.0
 import "PlexUrlHelper.js" as PlexUrlHelper
+import "PlexDetailsHelper.js" as PlexDetailsHelper
 import "Theme.js" as Theme
 import "AppTabs.js" as AppTabs
 import "LibraryFilterHelper.js" as LibraryFilterHelper
@@ -508,9 +509,12 @@ ColumnLayout {
                         onClicked: {
                             if (root.editingCollectionId !== "") {
                                 // Update collection directly
-                                var url = root.appCtrl.currentServerUrl !== "" ? root.appCtrl.currentServerUrl : root.appCtrl.connectionManager.activeUrl;
-                                var q = buildQueryString();
-                                root.appCtrl.libraryAllModel.updateSmartCollection(url, root.appCtrl.currentServerToken !== "" ? root.appCtrl.currentServerToken : appSet.token, root.editingCollectionId, root.appCtrl.currentLibraryId, q);
+                                var ep = PlexDetailsHelper.resolveLibraryEndpoint(root.appCtrl, root.appSet);
+                                if (!ep) return;
+                                var params = root.buildFilterParams();
+                                params.push("sort=addedAt:desc");
+                                var q = params.join("&");
+                                root.appCtrl.libraryAllModel.updateSmartCollection(ep.url, ep.token, root.editingCollectionId, root.appCtrl.currentLibraryId, q);
                                 // Exit editing mode
                                 root.editingCollectionId = "";
                                 root.editingCollectionTitle = "";
@@ -790,7 +794,6 @@ ColumnLayout {
         anchors.centerIn: parent
         appCtrl: root.appCtrl
         appSet: root.appSet
-        advancedMatchAny: root.advancedMatchAny
         buildFilterParamsFn: root.buildFilterParams
     }
 

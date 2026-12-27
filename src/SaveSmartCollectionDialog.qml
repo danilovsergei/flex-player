@@ -10,7 +10,6 @@ Popup {
 
     property var appCtrl: null
     property var appSet: null
-    property bool advancedMatchAny: false
     property var buildFilterParamsFn: null
 
     width: 400
@@ -88,9 +87,6 @@ Popup {
 
                 var params = dialogRoot.buildFilterParamsFn ? dialogRoot.buildFilterParamsFn() : [];
                 params.push("sort=addedAt:desc");
-                if (dialogRoot.advancedMatchAny) {
-                    params.push("or=1");
-                }
 
                 var typeStr = dialogRoot.appCtrl.currentLibraryType === "show" ? "2" : "1";
                 var queryString = params.join("&");

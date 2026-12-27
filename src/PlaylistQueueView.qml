@@ -283,11 +283,7 @@ Item {
                     if (pw.currentMediaUrl === freshUrl && root.currentlyPlayingIndex === playlistView.currentIndex) {
                         pw.mpvObject.paused = !pw.mpvObject.paused;
                     } else {
-                        var streams = [{"id": 0, "streamType": 2, "codec": "mp3", "displayTitle": "Audio"}];
-                        pw.playMedia(freshUrl, 0, "", modelItem.duration, "auto", "no", streams);
-                        root.currentlyPlayingMediaUrl = freshUrl;
-                        root.currentlyPlayingIndex = playlistView.currentIndex;
-                        root.boundPlayerView = pw;
+                        root.playTrackAtIndex(playlistView.currentIndex);
                     }
                 }
             }
@@ -872,8 +868,17 @@ Item {
         var url = ep.url;
         var token = ep.token;
         var state = { currentIndex: insertIndex !== undefined ? insertIndex : playlistModel.count };
-        
-        function fetchDir(pId) {
+        var pendingFolders = [folderId];
+        var visited = {};
+
+        function processNext() {
+            if (pendingFolders.length === 0) return;
+            var pId = pendingFolders.shift();
+            if (visited[pId]) {
+                processNext();
+                return;
+            }
+            visited[pId] = true;
             var endpoint = "/library/sections/" + encodeURIComponent(libId) + "/folder";
             if (pId !== "") endpoint += "?parent=" + encodeURIComponent(pId);
             appCtrl.connectionManager.requestJson("GET", url + endpoint, token, function(responseText, statusCode, errorString) {
@@ -883,12 +888,14 @@ Item {
                         json = JSON.parse(responseText);
                     } catch (e) {
                         console.error("Error parsing folder items", e);
+                        processNext();
                         return;
                     }
                     var items = [];
                     if (json.MediaContainer && json.MediaContainer.Metadata) items = json.MediaContainer.Metadata;
                     else if (json.MediaContainer && json.MediaContainer.Directory) items = json.MediaContainer.Directory;
-                    
+
+                    var childFolders = [];
                     for (var i = 0; i < items.length; i++) {
                         var item = items[i];
                         var isDir = (item.type === undefined || item.type === "folder" || item.type === "artist" || item.type === "album");
@@ -899,7 +906,7 @@ Item {
                                 var pMatch = itemKey.match(/parent=(\d+)/);
                                 childPId = pMatch ? pMatch[1] : itemKey;
                             }
-                            if (childPId !== "") fetchDir(childPId);
+                            if (childPId !== "") childFolders.push(childPId);
                         } else if (item.type === "track") {
                             var trackUrl = "";
                             if (item.Media && item.Media.length > 0 && item.Media[0].Part && item.Media[0].Part.length > 0) {
@@ -916,11 +923,15 @@ Item {
                             state.currentIndex++;
                         }
                     }
+                    if (childFolders.length > 0) {
+                        pendingFolders = childFolders.concat(pendingFolders);
+                    }
                 }
+                processNext();
             });
         }
-        
-        fetchDir(folderId);
+
+        processNext();
     }
 
     function getQueueRatingKeys() {

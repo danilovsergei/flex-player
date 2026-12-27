@@ -27,11 +27,12 @@ FlexMainTestCase {
         compare(ctrl.consecutiveSeekCount, 2, "Second seek increments consecutiveSeekCount");
         compare(ctrl.isScrubbing, true, "Consecutive seek enters scrubbing mode");
         compare(ctrl.wasPausedBeforeScrub, false, "Stores prior paused state");
-        tryCompare(player.mpvObject, "paused", true, 1000, "Pauses playback while scrubbing");
 
-        // Rapid seek within 50ms debounce window is ignored
+        // Rapid seek within 50ms debounce window is ignored (check before async paused poll)
         ctrl.throttleSeek(1);
         compare(ctrl.consecutiveSeekCount, 2, "Seek within 50ms debounce window is throttled");
+
+        tryCompare(player.mpvObject, "paused", true, 1000, "Pauses playback while scrubbing");
 
         // Wait for scrubEndTimer (300ms) to finish and reset counters
         tryVerify(function() { return !ctrl.isScrubbing && ctrl.consecutiveSeekCount === 0; }, 2000, "scrubEndTimer resets scrubbing state and consecutiveSeekCount");
@@ -653,6 +654,19 @@ FlexMainTestCase {
         
         console.log("Home Page Refresh verified!");
         spy.destroy();
+    }
+
+    function test_player_exit_clears_server_credentials() {
+        var playerView = findChild(mainWindow, "playerView");
+        verify(playerView !== null, "playerView should exist");
+        playerView.visible = true;
+        playerView.playMedia("https://192.0.2.9:32400/library/parts/1/file.mkv?X-Plex-Token=sec-tok", 0, "100", 60000, "auto", "no", []);
+        compare(playerView.currentServerUrl, "https://192.0.2.9:32400");
+        compare(playerView.currentServerToken, "sec-tok");
+
+        playerView.exitPlayer();
+        compare(playerView.currentServerUrl, "", "exitPlayer must clear currentServerUrl");
+        compare(playerView.currentServerToken, "", "exitPlayer must clear currentServerToken");
     }
 
 }

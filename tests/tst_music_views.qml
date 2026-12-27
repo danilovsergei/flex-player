@@ -85,7 +85,7 @@ FlexMainTestCase {
         tryVerify(function() { return searchPopupList.count > 0; }, 5000, "Search popup should have results");
 
         // Simulate click on an artist result
-        searchPopup.resultClicked("ar1", "https://127.0.0.1:32400", "artist", "Artist: Nightwish");
+        searchPopup.resultClicked("ar1", "https://127.0.0.1:32400", "mocktoken", "artist", "Artist: Nightwish");
         
         tryVerify(function() { 
             console.log("Current tab is: " + mainWindow.currentTab);

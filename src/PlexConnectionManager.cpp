@@ -96,6 +96,20 @@ void PlexServerNode::stop() {
     m_remoteGraceTimer.stop();
 }
 
+static QString buildProbeUrl(const QVariantMap &conn) {
+    QString addr = conn.value("address").toString().trimmed();
+    const int port = conn.value("port").toInt();
+    if (addr.isEmpty() || port <= 0 || port > 65535) return QString();
+    if (addr.contains(QLatin1Char(':')) && !addr.startsWith(QLatin1Char('['))) {
+        addr = QStringLiteral("[%1]").arg(addr);
+    }
+    QString proto = conn.value("protocol").toString().trimmed().toLower();
+    if (proto != "http" && proto != "https") {
+        proto = QStringLiteral("https");
+    }
+    return QStringLiteral("%1://%2:%3").arg(proto, addr).arg(port);
+}
+
 void PlexServerNode::startProbe(const QVariantList &connections) {
     qDebug() << "[PlexServerNode]" << m_name << "startProbe called. m_isResolving:" << m_isResolving;
     if (m_isResolving) return;
@@ -113,7 +127,8 @@ void PlexServerNode::startProbe(const QVariantList &connections) {
         QString remoteCandidate;
         for (const QVariant &v : connections) {
             QVariantMap conn = v.toMap();
-            QString url = QString("https://%1:%2").arg(conn["address"].toString()).arg(conn["port"].toInt());
+            QString url = buildProbeUrl(conn);
+            if (url.isEmpty()) continue;
             bool success = m_mockResponses.contains(url) ? m_mockResponses.value(url) : true;
             if (success) {
                 if (conn["local"].toBool()) { localCandidate = url; break; }
@@ -141,11 +156,10 @@ void PlexServerNode::startProbe(const QVariantList &connections) {
 
     for (const QVariant &v : connections) {
         QVariantMap conn = v.toMap();
-        QString addr = conn["address"].toString();
-        int port = conn["port"].toInt();
+        QString url = buildProbeUrl(conn);
         bool local = conn["local"].toBool();
-        if (addr.isEmpty()) continue;
-        candidates.append({QString("https://%1:%2").arg(addr).arg(port), local});
+        if (url.isEmpty()) continue;
+        candidates.append({url, local});
     }
 
     for (const auto &c : candidates) {
