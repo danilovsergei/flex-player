@@ -36,7 +36,7 @@ docker build -t flex-player-test -f Dockerfile.test .
 
 **Run specific tests via Docker:**
 ```bash
-docker run --rm flex-player-test SidebarAndPlaybackTest::test_49_series_details_view
+docker run --rm flex-player-test DetailsViewsTest::test_49_series_details_view
 ```
 
 ---

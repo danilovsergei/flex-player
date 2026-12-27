@@ -4,7 +4,7 @@ import flex.plex 1.0
 import "../src/PlexDetailsHelper.js" as PlexDetailsHelper
 
 TestCase {
-    name: "Batch3CleanupTest"
+    name: "PlexBackendContractsTest"
     when: windowShown
     width: 800
     height: 600
@@ -35,7 +35,7 @@ TestCase {
             compare(spy.signalArguments[0][1], false, "Missing serverUrl must fail validation")
 
             spy.clear()
-            reqId = testModel.createAudioPlaylist("https://127.0.0.1:32400", "mocktoken", "Batch3 + Mix", "t1,t2")
+            reqId = testModel.createAudioPlaylist("https://127.0.0.1:32400", "mocktoken", "Contract + Mix", "t1,t2")
             tryVerify(function() { return spy.count === 1 }, 5000, "createAudioPlaylist should complete against mock server")
             compare(spy.signalArguments[0][0], reqId)
             compare(spy.signalArguments[0][1], true, "createAudioPlaylist should succeed: " + spy.signalArguments[0][2])
@@ -53,7 +53,7 @@ TestCase {
             compare(spy.signalArguments[0][1], true, "replacePlaylistItems should succeed: " + spy.signalArguments[0][2])
 
             spy.clear()
-            reqId = testModel.deletePlaylist("https://127.0.0.1:32400", "mocktoken", "p_batch3_temp")
+            reqId = testModel.deletePlaylist("https://127.0.0.1:32400", "mocktoken", "p_contract_temp")
             tryVerify(function() { return spy.count === 1 }, 5000, "deletePlaylist should complete against mock server")
             compare(spy.signalArguments[0][0], reqId)
             compare(spy.signalArguments[0][1], true, "deletePlaylist should succeed: " + spy.signalArguments[0][2])
@@ -147,5 +147,118 @@ TestCase {
         authA.cancelLogin()
         compare(authA.isPolling, false)
         compare(authA.pinCode, "")
+    }
+
+    function test_request_json_validation_and_verb_dispatch() {
+        var done = false
+        var gotBody = ""
+        var gotStatus = -1
+        var gotErr = ""
+
+        // Unsupported HTTP verb
+        testConnManager.requestJson("PATCH", "https://127.0.0.1:32400/library/sections", "tok", function(body, status, err) {
+            gotBody = body; gotStatus = status; gotErr = err; done = true
+        })
+        tryVerify(function() { return done }, 2000, "Unsupported verb should invoke callback asynchronously")
+        compare(gotBody, "")
+        compare(gotStatus, 0)
+        verify(gotErr.indexOf("Unsupported HTTP method") !== -1, "Error should describe unsupported verb: " + gotErr)
+
+        // Hostless URL
+        done = false; gotStatus = -1; gotErr = ""
+        testConnManager.requestJson("GET", "https://", "tok", function(body, status, err) {
+            gotBody = body; gotStatus = status; gotErr = err; done = true
+        })
+        tryVerify(function() { return done }, 2000, "Hostless URL should invoke callback asynchronously")
+        compare(gotStatus, 0)
+        verify(gotErr.indexOf("Invalid request URL") !== -1, "Error should describe invalid URL: " + gotErr)
+
+        // Disallowed scheme must not echo query token in errorString
+        done = false; gotStatus = -1; gotErr = ""
+        testConnManager.requestJson("GET", "ftp://example.com/path?X-Plex-Token=TOP_SECRET_123", "tok", function(body, status, err) {
+            gotBody = body; gotStatus = status; gotErr = err; done = true
+        })
+        tryVerify(function() { return done }, 2000, "Disallowed scheme should invoke callback asynchronously")
+        compare(gotStatus, 0)
+        verify(gotErr.indexOf("TOP_SECRET_123") === -1, "Invalid URL error must redact query token: " + gotErr)
+
+        // Live mock server GET
+        done = false; gotBody = ""; gotStatus = -1; gotErr = "unset"
+        testConnManager.requestJson("GET", "https://127.0.0.1:32400/library/sections", "mocktoken", function(body, status, err) {
+            gotBody = body; gotStatus = status; gotErr = err; done = true
+        })
+        tryVerify(function() { return done }, 5000, "GET /library/sections should succeed")
+        compare(gotStatus, 200)
+        compare(gotErr, "")
+        verify(gotBody.indexOf("MediaContainer") !== -1, "GET response should contain MediaContainer")
+
+        // Live mock server PUT
+        done = false; gotStatus = -1; gotErr = "unset"
+        testConnManager.requestJson("PUT", "https://127.0.0.1:32400/:/rate?key=100&identifier=com.plexapp.plugins.library&rating=8", "mocktoken", function(body, status, err) {
+            gotStatus = status; gotErr = err; done = true
+        })
+        tryVerify(function() { return done }, 5000, "PUT /:/rate should succeed")
+        compare(gotStatus, 200)
+        compare(gotErr, "")
+
+        // Non-200 HTTP error path (invalid identifier -> 400)
+        done = false; gotBody = "unset"; gotStatus = -1; gotErr = ""
+        testConnManager.requestJson("GET", "https://127.0.0.1:32400/:/scrobble?identifier=bad", "mocktoken", function(body, status, err) {
+            gotBody = body; gotStatus = status; gotErr = err; done = true
+        })
+        tryVerify(function() { return done }, 5000, "GET /:/scrobble?identifier=bad should return 400")
+        compare(gotStatus, 400)
+        compare(gotBody, "")
+        verify(gotErr !== "", "Non-200 HTTP response must populate errorString")
+
+        // Live mock server POST
+        done = false; gotStatus = -1; gotErr = "unset"
+        testConnManager.requestJson("POST", "https://127.0.0.1:32400/library/collections", "mocktoken", function(body, status, err) {
+            gotStatus = status; gotErr = err; done = true
+        })
+        tryVerify(function() { return done }, 5000, "POST /library/collections should succeed")
+        compare(gotStatus, 200)
+        compare(gotErr, "")
+
+        // Live mock server DELETE
+        done = false; gotStatus = -1; gotErr = "unset"
+        testConnManager.requestJson("DELETE", "https://127.0.0.1:32400/playlists/p_contract_temp", "mocktoken", function(body, status, err) {
+            gotStatus = status; gotErr = err; done = true
+        })
+        tryVerify(function() { return done }, 5000, "DELETE /playlists/p_contract_temp should succeed")
+        compare(gotStatus, 200)
+        compare(gotErr, "")
+    }
+
+    function test_plex_details_helper_endpoint_precedence() {
+        var fakeRoot = {
+            serverUrl: "http://stale-saved:32400",
+            token: "primary-tok",
+            controller: {
+                connectionManager: { activeUrl: "http://live-active:32400/" },
+                detailsModel: { currentServerUrl: "", currentServerToken: "" }
+            }
+        }
+        var ep = PlexDetailsHelper.resolveDetailsEndpoint(fakeRoot)
+        verify(ep !== null)
+        compare(ep.url, "http://live-active:32400", "resolveDetailsEndpoint must prefer live activeUrl over saved serverUrl")
+        compare(ep.token, "primary-tok")
+
+        // Secondary server without its own token must return null (never leak primary token)
+        fakeRoot.controller.detailsModel.currentServerUrl = "http://secondary:32400"
+        fakeRoot.controller.detailsModel.currentServerToken = ""
+        compare(PlexDetailsHelper.resolveDetailsEndpoint(fakeRoot), null)
+
+        // resolveLibraryEndpoint also prefers live activeUrl
+        var fakeCtrl = {
+            currentServerUrl: "",
+            currentServerToken: "",
+            connectionManager: { activeUrl: "http://live-lib:32400/" }
+        }
+        var fakeSettings = { serverUrl: "http://stale-lib:32400", token: "lib-tok" }
+        var libEp = PlexDetailsHelper.resolveLibraryEndpoint(fakeCtrl, fakeSettings)
+        verify(libEp !== null)
+        compare(libEp.url, "http://live-lib:32400")
+        compare(libEp.token, "lib-tok")
     }
 }

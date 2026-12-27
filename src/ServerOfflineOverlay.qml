@@ -25,6 +25,7 @@ Item {
 
     Rectangle {
         id: overlayRect
+        objectName: "serverOfflineOverlayRect"
         x: wrapper.parent ? -wrapper.x : 0
         y: wrapper.parent ? -wrapper.y : 0
         width: wrapper.parent ? wrapper.parent.width : 0

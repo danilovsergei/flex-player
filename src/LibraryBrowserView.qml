@@ -469,7 +469,7 @@ ColumnLayout {
                         }
                     }
                 }
-                // Kept as Rectangle so tst_playback.qml's saveAsBtn.children[0].children[0] and saveAsMouse continue to work
+                // Kept as Rectangle so tst_library_filters_collections.qml's saveAsBtn.children[0].children[0] and saveAsMouse continue to work
                 Rectangle {
                     id: saveAsBtn
                     objectName: "saveAsBtn"

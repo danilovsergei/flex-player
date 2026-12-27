@@ -144,6 +144,7 @@ ColumnLayout {
     }
 
     RowLayout {
+        objectName: "connectionStatusRow"
         Layout.fillWidth: true
         spacing: 10
         visible: root.connectionState !== 0
@@ -154,6 +155,7 @@ ColumnLayout {
             color: root.connectionState === 1 ? Theme.accent : (root.connectionState === 2 ? Theme.success : Theme.danger)
         }
         Text {
+            objectName: "connectionStatusText"
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: root.connectionState === 1

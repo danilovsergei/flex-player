@@ -1,13 +1,17 @@
 import QtQuick
 import QtQuick.Controls
 import QtTest
+import flex.plex 1.0
 import "../src"
 import "../src/Theme.js" as Theme
+import "../src/AppTabs.js" as AppTabs
+import "../src/LibraryFilterHelper.js" as LibraryFilterHelper
+import "../src/PlaylistQueueHelper.js" as PlaylistQueueHelper
 import "../src/PlexUrlHelper.js" as PlexUrlHelper
 
 TestCase {
     id: testRoot
-    name: "Batch4RefactorTest"
+    name: "UiPrimitivesTest"
     when: windowShown
     width: 1280
     height: 720
@@ -338,5 +342,162 @@ TestCase {
         dangerMenuItem.triggered();
         compare(defaultTriggerSpy.count, 1);
         compare(dangerTriggerSpy.count, 1);
+    }
+
+    FlexMenu {
+        id: testFlexMenu
+    }
+
+    PlexConnectionManager {
+        id: overlayConnManager
+    }
+
+    Component {
+        id: offlineOverlayComponent
+        ServerOfflineOverlay {
+            serverName: "Server A"
+            connectionManager: null
+        }
+    }
+
+    function test_app_tabs_helpers() {
+        verify(AppTabs.isRootTab(AppTabs.Home));
+        verify(AppTabs.isRootTab(AppTabs.Library));
+        verify(AppTabs.isRootTab(AppTabs.Music));
+        verify(!AppTabs.isRootTab(AppTabs.Collection));
+        verify(!AppTabs.isRootTab(AppTabs.MovieDetails));
+        verify(!AppTabs.isRootTab(AppTabs.SeriesDetails));
+        verify(!AppTabs.isRootTab(AppTabs.SeasonDetails));
+        verify(!AppTabs.isRootTab(AppTabs.Search));
+        verify(!AppTabs.isRootTab(AppTabs.ArtistDetails));
+        verify(!AppTabs.isRootTab(AppTabs.AlbumDetails));
+        verify(!AppTabs.isRootTab(AppTabs.PlaylistDetails));
+
+        verify(!AppTabs.isLibrarySectionTab(AppTabs.Home));
+        verify(AppTabs.isLibrarySectionTab(AppTabs.Library));
+        verify(AppTabs.isLibrarySectionTab(AppTabs.Collection));
+        verify(AppTabs.isLibrarySectionTab(AppTabs.MovieDetails));
+        verify(AppTabs.isLibrarySectionTab(AppTabs.SeriesDetails));
+        verify(AppTabs.isLibrarySectionTab(AppTabs.SeasonDetails));
+        verify(!AppTabs.isLibrarySectionTab(AppTabs.Search));
+        verify(AppTabs.isLibrarySectionTab(AppTabs.Music));
+        verify(!AppTabs.isLibrarySectionTab(AppTabs.ArtistDetails));
+        verify(!AppTabs.isLibrarySectionTab(AppTabs.AlbumDetails));
+        verify(!AppTabs.isLibrarySectionTab(AppTabs.PlaylistDetails));
+    }
+
+    function test_flex_menu_dynamic_bindings() {
+        compare(testFlexMenu.padding, 1);
+        compare(testFlexMenu.menuMinWidth, 200);
+        compare(testFlexMenu.background.implicitWidth, 200);
+        compare(testFlexMenu.background.border.color, Qt.color(Theme.borderStrong));
+        compare(testFlexMenu.background.color, Qt.color(Theme.bgElevated));
+
+        try {
+            testFlexMenu.menuMinWidth = 320;
+            compare(testFlexMenu.background.implicitWidth, 320);
+
+            testFlexMenu.menuMinWidth = 0;
+            compare(testFlexMenu.background.implicitWidth, 0);
+
+            testFlexMenu.menuMinWidth = -10;
+            compare(testFlexMenu.background.implicitWidth, 0);
+
+            testFlexMenu.borderColor = "#ff00aa";
+            compare(testFlexMenu.background.border.color, Qt.color("#ff00aa"));
+        } finally {
+            testFlexMenu.menuMinWidth = 200;
+            testFlexMenu.borderColor = Theme.borderStrong;
+        }
+    }
+
+    function test_server_offline_overlay_reactive_connection_manager() {
+        var testOfflineOverlay = createTemporaryObject(offlineOverlayComponent, testRoot.Window.contentItem);
+        verify(testOfflineOverlay !== null, "testOfflineOverlay should be created");
+        var overlayRect = findByObjectName(testOfflineOverlay, "serverOfflineOverlayRect");
+        verify(overlayRect !== null, "serverOfflineOverlayRect should exist");
+
+        testOfflineOverlay.connectionManager = null;
+        testOfflineOverlay.serverName = "Server A";
+        compare(testOfflineOverlay.serverNode, null, "No connectionManager means serverNode must stay null");
+        compare(overlayRect.visible, false, "Overlay must be hidden when connectionManager is null");
+
+        overlayConnManager.setIsTestMode(true);
+        overlayConnManager.setMockResponse("https://192.0.2.50:32400", false);
+        overlayConnManager.syncServers(JSON.stringify([{
+            name: "Server A",
+            enabled: true,
+            accessToken: "tok-a",
+            connections: [{ address: "192.0.2.50", port: 32400, local: true }]
+        }]), "global-tok");
+
+        testOfflineOverlay.connectionManager = overlayConnManager;
+        verify(testOfflineOverlay.serverNode !== null, "Assigning connectionManager must resolve serverNode reactively");
+        compare(testOfflineOverlay.serverNode.isOnline, false, "Offline server node should report isOnline=false");
+        compare(overlayRect.visible, true, "Overlay rectangle must be visible when bound to an offline server");
+
+        overlayConnManager.setMockResponse("https://192.0.2.50:32400", true);
+        overlayConnManager.syncServers(JSON.stringify([{
+            name: "Server A",
+            enabled: true,
+            accessToken: "tok-a",
+            connections: [{ address: "192.0.2.50", port: 32400, local: true }]
+        }]), "global-tok");
+        verify(testOfflineOverlay.serverNode !== null, "Online server node must remain resolved");
+        compare(testOfflineOverlay.serverNode.isOnline, true, "Online server node should report isOnline=true");
+        compare(overlayRect.visible, false, "Overlay rectangle must be hidden when server is online");
+
+        testOfflineOverlay.serverName = "";
+        compare(testOfflineOverlay.serverNode, null, "Clearing serverName must clear stale serverNode");
+        compare(overlayRect.visible, false, "Overlay rectangle must be hidden when serverName is cleared");
+    }
+
+    function test_library_filter_helper_parse_and_safe_decode() {
+        compare(LibraryFilterHelper.safeDecode("Sci%2520Fi"), "Sci Fi");
+        compare(LibraryFilterHelper.safeDecode("%E0%A4%A"), "%E0%A4%A");
+
+        var emptyParsed = LibraryFilterHelper.parseSmartCollectionUri("");
+        compare(emptyParsed.matchAny, false);
+        compare(emptyParsed.filters.length, 0);
+
+        var querylessParsed = LibraryFilterHelper.parseSmartCollectionUri("library://abc/directory");
+        compare(querylessParsed.matchAny, false);
+        compare(querylessParsed.filters.length, 0);
+
+        var parsed = LibraryFilterHelper.parseSmartCollectionUri("library://abc/directory?or=1&unwatched=1&hdr=1&genre=Sci%2520Fi&year>=2020&bad=%E0%A4%A");
+        compare(parsed.matchAny, true);
+        compare(parsed.filters.length, 4);
+        compare(parsed.filters[0].fieldKey, "unwatched");
+        compare(parsed.filters[0].operatorModifier, "=1");
+        compare(parsed.filters[1].fieldKey, "hdr");
+        compare(parsed.filters[2].fieldKey, "genre");
+        compare(parsed.filters[2].filterValue, "Sci Fi");
+        compare(parsed.filters[3].fieldKey, "year");
+        compare(parsed.filters[3].operatorModifier, ">=");
+        compare(parsed.filters[3].filterValue, "2020");
+    }
+
+    function test_playlist_queue_helper_parse_track_metadata() {
+        var direct = PlaylistQueueHelper.parseTrackMetadata({
+            title: "My Track",
+            parentTitle: "My Album",
+            grandparentTitle: "My Artist"
+        });
+        compare(direct.title, "My Track");
+        compare(direct.album, "My Album");
+        compare(direct.artist, "My Artist");
+
+        var derived = PlaylistQueueHelper.parseTrackMetadata({
+            title: "",
+            Media: [{ Part: [{ file: "/export/Storage/Music/TRANCENOVA/2026 - Live Mix!/01 - Opening Set.flac" }] }]
+        });
+        compare(derived.title, "01 - Opening Set");
+        compare(derived.album, "Live Mix");
+        compare(derived.artist, "Trancenova");
+
+        var fallback = PlaylistQueueHelper.parseTrackMetadata({ title: "Track 2" }, "Fallback Album", "Fallback Artist");
+        compare(fallback.title, "Track 2");
+        compare(fallback.album, "Fallback Album");
+        compare(fallback.artist, "Fallback Artist");
     }
 }
