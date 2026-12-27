@@ -150,9 +150,9 @@ Item {
 
                 RowLayout {
                     spacing: 20
-                    Text { text: detailsData && detailsData.year ? detailsData.year : ""; color: "#aaaaaa"; font.pixelSize: 18 }
-                    Text { text: detailsData && detailsData.childCount ? detailsData.childCount + " Seasons" : ""; color: "#aaaaaa"; font.pixelSize: 18 }
-                    Text { objectName: "seriesContentRating"; text: detailsData && detailsData.contentRating ? detailsData.contentRating : ""; color: "#aaaaaa"; font.pixelSize: 18 }
+                    Text { text: detailsData && detailsData.year ? detailsData.year : ""; color: Theme.textSecondary; font.pixelSize: 18 }
+                    Text { text: detailsData && detailsData.childCount ? detailsData.childCount + " Seasons" : ""; color: Theme.textSecondary; font.pixelSize: 18 }
+                    Text { objectName: "seriesContentRating"; text: detailsData && detailsData.contentRating ? detailsData.contentRating : ""; color: Theme.textSecondary; font.pixelSize: 18 }
                 }
 
                 Text {

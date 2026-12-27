@@ -85,15 +85,11 @@ Item {
     }
 
     function parseRawJson() {
-        console.log("rawJson string length:", rawJson ? rawJson.length : 0)
         if (rawJson !== "{}" && rawJson !== "undefined" && rawJson !== "") {
             try {
                 var parsed = JSON.parse(rawJson)
                 if (parsed.MediaContainer && parsed.MediaContainer.Metadata) {
                     detailsData = parsed.MediaContainer.Metadata[0]
-                    console.log("Assigned detailsData for:", detailsData ? detailsData.title : "null")
-                } else {
-                    console.log("No Metadata found in JSON!")
                 }
             } catch(e) {
                 console.log("Parse error details view:", e)
@@ -217,9 +213,9 @@ Item {
                                 font.pixelSize: 13
                             }
                             background: Rectangle {
-                                color: "#222222"
+                                color: Theme.bgElevated
                                 radius: 4
-                                border.color: "#444444"
+                                border.color: Theme.border
                                 border.width: 1
                             }
                         }
@@ -252,7 +248,7 @@ Item {
                 Rectangle {
                     Layout.preferredWidth: 300
                     Layout.preferredHeight: 6
-                    color: "#444444"
+                    color: Theme.bgSelected
                     radius: 3
                     visible: detailsData && detailsData.viewOffset > 0
                     Rectangle {
@@ -282,9 +278,9 @@ Item {
                 RowLayout {
                     spacing: 20
                     visible: detailsYearText.text !== "" || detailsDurationText.text !== "" || detailsContentRatingText.text !== "" || ratingsRepeater.count > 0
-                    Text { id: detailsYearText; objectName: "detailsYear"; text: detailsData && detailsData.year ? detailsData.year : ""; visible: text !== ""; color: "#aaaaaa"; font.pixelSize: 18 }
-                    Text { id: detailsDurationText; objectName: "detailsDuration"; text: detailsData && detailsData.duration ? formatMins(detailsData.duration) + " mins" : ""; visible: text !== ""; color: "#aaaaaa"; font.pixelSize: 18 }
-                    Text { id: detailsContentRatingText; objectName: "detailsContentRating"; text: detailsData && detailsData.contentRating ? detailsData.contentRating : ""; visible: text !== ""; color: "#aaaaaa"; font.pixelSize: 18 }
+                    Text { id: detailsYearText; objectName: "detailsYear"; text: detailsData && detailsData.year ? detailsData.year : ""; visible: text !== ""; color: Theme.textSecondary; font.pixelSize: 18 }
+                    Text { id: detailsDurationText; objectName: "detailsDuration"; text: detailsData && detailsData.duration ? formatMins(detailsData.duration) + " mins" : ""; visible: text !== ""; color: Theme.textSecondary; font.pixelSize: 18 }
+                    Text { id: detailsContentRatingText; objectName: "detailsContentRating"; text: detailsData && detailsData.contentRating ? detailsData.contentRating : ""; visible: text !== ""; color: Theme.textSecondary; font.pixelSize: 18 }
                     RowLayout {
                         spacing: 15
                         Repeater {
@@ -337,9 +333,9 @@ Item {
                                         }
                                         color: {
                                             var img = modelData.img;
-                                            if (!img) return "#aaaaaa";
-                                            if (img.indexOf("rottentomatoes") !== -1) return "white"; 
-                                            return "#aaaaaa"; 
+                                            if (!img) return Theme.textSecondary;
+                                            if (img.indexOf("rottentomatoes") !== -1) return "white";
+                                            return Theme.textSecondary;
                                         }
                                         font.pixelSize: 18
                                     }
@@ -349,7 +345,7 @@ Item {
                                     id: ratingText
                                     objectName: "detailsRating" + index
                                     text: modelData.val
-                                    color: "#aaaaaa"
+                                    color: Theme.textSecondary
                                     font.pixelSize: 18
                                     
                                     property string tooltipText: {
@@ -374,9 +370,9 @@ Item {
                                             font.pixelSize: 14
                                         }
                                         background: Rectangle {
-                                            color: "#222222"
+                                            color: Theme.bgElevated
                                             radius: 4
-                                            border.color: "#444444"
+                                            border.color: Theme.border
                                             border.width: 1
                                         }
                                     }
@@ -411,7 +407,7 @@ Item {
                     }
                     visible: text !== ""
                     copyEnabled: !showingUnmatchedNotice
-                    color: showingUnmatchedNotice ? "#aaaaaa" : "white"
+                    color: showingUnmatchedNotice ? Theme.textSecondary : "white"
                     font.italic: showingUnmatchedNotice
                     font.pixelSize: 16
                     wrapMode: TextEdit.WordWrap

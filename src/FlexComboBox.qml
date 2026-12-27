@@ -40,7 +40,7 @@ import "Theme.js" as Theme
 
 ComboBox {
     id: control
-    background: Rectangle { color: "#222222"; radius: 4 }
+    background: Rectangle { color: Theme.bgElevated; radius: 4 }
     
     contentItem: Text { 
         text: control.currentText; color: Theme.accent; font.pixelSize: 16; 
@@ -58,7 +58,7 @@ ComboBox {
         onPaint: {
             var context = getContext("2d");
             context.reset(); context.moveTo(0, 0); context.lineTo(width, 0); context.lineTo(width / 2, height); context.closePath();
-            context.fillStyle = control.pressed ? "#aaaaaa" : Theme.accent; context.fill();
+            context.fillStyle = control.pressed ? Theme.textSecondary : Theme.accent; context.fill();
         }
     }
     
@@ -68,7 +68,7 @@ ComboBox {
             clip: true; implicitHeight: contentHeight; model: control.delegateModel
             currentIndex: control.highlightedIndex; ScrollIndicator.vertical: ScrollIndicator { }
         }
-        background: Rectangle { color: "#111111"; border.color: "#444444"; radius: 4 }
+        background: Rectangle { color: Theme.bgBase; border.color: Theme.border; radius: 4 }
     }
     
     delegate: ItemDelegate {

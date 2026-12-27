@@ -8,7 +8,7 @@ Rectangle {
     objectName: "topToolbar"
     Layout.fillWidth: true
     Layout.preferredHeight: 60
-    color: "#1e1e1e"
+    color: Theme.bgSurface
     z: 2
     
     property var rootApp

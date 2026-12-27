@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import "Theme.js" as Theme
 
 Item {
     id: wrapper
@@ -58,7 +59,7 @@ Item {
             
             Text {
                 text: "This content is currently unavailable."
-                color: "#aaaaaa"
+                color: Theme.textSecondary
                 font.pixelSize: 18
                 anchors.horizontalCenter: parent.horizontalCenter
             }

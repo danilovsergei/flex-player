@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Theme.js" as Theme
 
 Popup {
     id: root
@@ -30,8 +31,8 @@ Popup {
     focus: true
     padding: 0
     background: Rectangle {
-        color: "#111"
-        border.color: "#444"
+        color: Theme.bgBase
+        border.color: Theme.border
         radius: 8
     }
 
@@ -50,9 +51,9 @@ Popup {
         Rectangle {
             Layout.fillWidth: true
             height: 40
-            color: "#222"
+            color: Theme.bgElevated
             radius: 4
-            border.color: "#444"
+            border.color: Theme.border
 
             TextInput {
                 id: playlistNameInput
@@ -73,7 +74,7 @@ Popup {
 
                 Text {
                     text: "Search or enter playlist name..."
-                    color: "#888"
+                    color: Theme.textMuted
                     font.pixelSize: 14
                     visible: parent.text === ""
                     anchors.verticalCenter: parent.verticalCenter
@@ -121,7 +122,7 @@ Popup {
                 }
 
                 background: Rectangle {
-                    color: root.selectedPlaylistId === model.ratingKey ? "#444" : (parent.hovered ? "#333" : "transparent")
+                    color: root.selectedPlaylistId === model.ratingKey ? Theme.bgSelected : (parent.hovered ? Theme.bgHover : "transparent")
                     radius: 4
                 }
 

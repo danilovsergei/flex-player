@@ -48,10 +48,7 @@ ColumnLayout {
         if (visible) {
             loadLocalLibraries();
             if (root.connectionManager && root.connectionManager.activeUrl !== "" && root.allLibrariesModel && root.appSettings) {
-                console.log("[Settings] Fetching libraries from active URL: " + root.connectionManager.activeUrl);
                 root.allLibrariesModel.fetchEndpoint(root.connectionManager.activeUrl, root.appSettings.token, "/library/sections");
-            } else {
-                console.log("[Settings] Cannot fetch libraries: activeUrl empty or model null");
             }
         }
     }
@@ -91,7 +88,6 @@ ColumnLayout {
             function updateServerUrl() {
                 var hasController = (root.rootApp !== null && root.rootApp !== undefined && root.rootApp.controller);
                 var hasConnManager = (root.connectionManager !== null && root.connectionManager !== undefined);
-                console.log("[Settings] updateServerUrl called for " + serverDelegateRoot.serverName + " activeServersList: " + (hasController && root.rootApp.controller.activeServersList ? root.rootApp.controller.activeServersList.length : "null") + " activeUrl: " + (hasConnManager ? root.connectionManager.activeUrl : "null"));
                 var knownUrl = "";
                 if (hasController && root.rootApp.controller.activeServersList) {
                     for (var j = 0; j < root.rootApp.controller.activeServersList.length; j++) {
@@ -135,7 +131,6 @@ ColumnLayout {
                     }
                 }
                 if (knownUrl !== "") {
-                    console.log("[Settings] updateServerUrl found knownUrl: " + knownUrl + " for " + serverDelegateRoot.serverName);
                     serverUrl = knownUrl;
                     return;
                 }
@@ -159,7 +154,7 @@ ColumnLayout {
 
             Text {
                 text: "📁 Server: " + serverDelegateRoot.serverName + (serverDelegateRoot.isOwned ? "" : " (Shared by " + serverDelegateRoot.sourceTitle + ")") + (serverDelegateRoot.isOffline ? " ❌" : "");
-                color: serverDelegateRoot.isOffline ? "#888" : Theme.accent;
+                color: serverDelegateRoot.isOffline ? Theme.textMuted : Theme.accent;
                 font.pixelSize: 22;
                 font.bold: true
             }
@@ -179,17 +174,11 @@ ColumnLayout {
 
                 function tryFetch() {
                     if (serverDelegateRoot.serverUrl !== "") {
-                        var isCustom = root.appSettings && serverDelegateRoot.serverToken !== root.appSettings.token;
-                        console.log("[Settings] serverLibrariesModel fetching for " + serverDelegateRoot.serverName + " with URL: " + serverDelegateRoot.serverUrl + " token: " + (isCustom ? "custom" : "global"));
                         fetchEndpoint(serverDelegateRoot.serverUrl, serverDelegateRoot.serverToken, "/library/sections");
                     }
                 }
 
                 Component.onCompleted: tryFetch()
-
-                onModelReset: {
-                    console.log("[Settings] serverLibrariesModel reset for " + serverDelegateRoot.serverName + ". Count: " + rowCount());
-                }
             }
 
             Connections {
@@ -240,7 +229,7 @@ ColumnLayout {
                     }
                 }
             }
-            Rectangle { Layout.fillWidth: true; height: 1; color: "#333333"; Layout.topMargin: 10 }
+            Rectangle { Layout.fillWidth: true; height: 1; color: Theme.borderSubtle; Layout.topMargin: 10 }
         }
     }
 

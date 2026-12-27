@@ -87,7 +87,6 @@ Item {
         
         isSearching = true;
         var servers = activeServersList;
-        console.log("performSearch called! servers length: " + servers.length);
         var completedRequests = 0;
         
         var enabledLibs = parseEnabledLibraries();
@@ -273,7 +272,6 @@ Item {
 
     function runHdrCommand(cmd) {
         if (m_continueWatchingModel && cmd !== "") {
-            console.log("GlobalController: Executing system command: " + cmd)
             m_continueWatchingModel.executeSystemCommand(cmd);
             hdrCommandExecuted(cmd)
         }
@@ -310,7 +308,6 @@ Item {
     }
 
     function loadLibraryContent(id, title, type, serverUrl, uniqueId, serverToken, serverName) {
-        console.warn("GlobalController loadLibraryContent -> id: " + id + " url: " + serverUrl + " token: " + (serverToken ? "provided" : "empty"));
         currentLibraryId = id
         currentLibraryUniqueId = uniqueId || id
         currentLibraryTitle = title
@@ -383,11 +380,9 @@ Item {
     }
 
     function refreshAllContent() {
-        console.log("GlobalController: Refreshing all content after playback");
         homeContentRefreshRequested();
         
         if (currentLibraryId !== "") {
-            console.log("GlobalController: Reloading current library content");
             loadLibraryContent(currentLibraryId, currentLibraryTitle, currentLibraryType, currentServerUrl, currentLibraryUniqueId, currentServerToken, currentServerName);
         }
     }
@@ -401,10 +396,8 @@ Item {
             // Force return to login state if no servers
             return;
         }
-        console.log("GlobalController: startupLogic running...");
         
                 if (mainWindow.isTestMode) {
-            console.log("Test mode detected, loading mock libraries but using real endpoints");
             homeLibrariesList = [
                 { id: "1", title: "Test Movies", type: "movie", serverName: "omv" },
                 { id: "2", title: "Test Series", type: "show", serverName: "omv" }
@@ -413,7 +406,6 @@ Item {
         }
 
         if (appSettings.token === "") {
-            console.log("Missing token, showing settings");
             openSettings();
             return;
         }
@@ -445,13 +437,11 @@ Item {
         var enabledServers = serverList.filter(function(s) { return s.enabled });
         
         if (enabledServers.length === 0) {
-            console.log("No enabled servers, showing settings");
             openSettings();
             return;
         }
 
         var primary = enabledServers[0];
-        console.log("GlobalController: Probing primary server: " + primary.name);
         connectionManager.token = primary.accessToken || appSettings.token;
         connectionManager.syncServers(appSettings.serverList, appSettings.token);
         connectionManager.startExhaustiveProbe(primary.connections || []);
@@ -466,8 +456,6 @@ Item {
                 serverTokensByName[enabledServers[k].name] = enabledServers[k].accessToken;
             }
         }
-        console.warn("GlobalController: enabledServerNames -> " + JSON.stringify(enabledServerNames));
-        console.warn("GlobalController: enabledLibs -> " + JSON.stringify(enabledLibs));
 
         var activeServersMap = {};
         var keys = Object.keys(enabledLibs);
@@ -508,7 +496,6 @@ Item {
         activeServersList = serverArray;
 
         // Fetching will happen in onResolutionFinished
-        console.log("GlobalController: Waiting for connection resolution...");
     }
 
     function formatTime(seconds) {
@@ -532,7 +519,6 @@ Item {
             root.syncNotificationListener();
         }
         function onResolutionFinished(success) {
-            console.log("GlobalController: Resolution finished, success=" + success + " activeUrl=" + connectionManager.activeUrl);
             if (success) {
                 var activeUrl = connectionManager.activeUrl;
                 var token = connectionManager.token || appSettings.token; // Use the connection manager's resolved primary token

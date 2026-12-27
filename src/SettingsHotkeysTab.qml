@@ -40,7 +40,7 @@ ScrollView {
             Layout.fillWidth: true
             Layout.maximumWidth: 800
             height: 1
-            color: "#444444"
+            color: Theme.border
         }
     }
 
@@ -57,7 +57,7 @@ ScrollView {
         spacing: 20
 
         Text { text: actionTitle; color: "white"; font.pixelSize: 16; Layout.preferredWidth: 200 }
-        Text { text: description; color: "#aaaaaa"; font.pixelSize: 14; Layout.fillWidth: true }
+        Text { text: description; color: Theme.textSecondary; font.pixelSize: 14; Layout.fillWidth: true }
         Text {
             objectName: valueObjectName
             text: hotkeyValue

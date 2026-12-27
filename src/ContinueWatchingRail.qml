@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import flex.plex 1.0
+import "Theme.js" as Theme
 
 ColumnLayout {
     id: cwRoot
@@ -116,7 +117,7 @@ ColumnLayout {
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             width: 50
-            color: delegateCwLeftHover.hovered ? "#CC000000" : "#80000000"
+            color: delegateCwLeftHover.hovered ? Theme.scrimDark : Theme.scrimMedium
             visible: delegateCwList.contentX > 0
             opacity: delegateCwHover.hovered ? 1.0 : 0.0
             Behavior on opacity { NumberAnimation { duration: 200 } }
@@ -141,7 +142,7 @@ ColumnLayout {
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             width: 50
-            color: delegateCwRightHover.hovered ? "#CC000000" : "#80000000"
+            color: delegateCwRightHover.hovered ? Theme.scrimDark : Theme.scrimMedium
             visible: delegateCwList.contentWidth > delegateCwList.width && delegateCwList.contentX < (delegateCwList.contentWidth - delegateCwList.width)
             opacity: delegateCwHover.hovered ? 1.0 : 0.0
             Behavior on opacity { NumberAnimation { duration: 200 } }

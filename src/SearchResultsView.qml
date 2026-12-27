@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Theme.js" as Theme
 
 Item {
     implicitWidth: 1280
@@ -78,7 +79,7 @@ Item {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 80
-            color: "#1e1e1e"
+            color: Theme.bgSurface
 
             RowLayout {
                 anchors.fill: parent
@@ -129,7 +130,7 @@ Item {
                         text: modelData
                         objectName: "filterBtn_" + modelData.replace(" ", "")
                         background: Rectangle {
-                            color: root.currentFilter === modelData ? rootApp.plexOrange : (parent.hovered ? "#444444" : "#2e2e2e")
+                            color: root.currentFilter === modelData ? rootApp.plexOrange : (parent.hovered ? Theme.bgSelected : "#2e2e2e")
                             radius: 15
                         }
                         contentItem: Text {

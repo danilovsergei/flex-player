@@ -2,6 +2,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import flex.plex 1.0
+import "AppTabs.js" as AppTabs
+import "Theme.js" as Theme
 
 Rectangle {
                 property var mainWindow
@@ -50,9 +52,9 @@ Rectangle {
                         HoverHandler { cursorShape: Qt.PointingHandCursor }
                         contentItem: Text {
                             text: homeTabButton.text
-                            color: mainWindow.currentTab === 0 ? mainWindow.plexOrange : "white"
+                            color: mainWindow.currentTab === AppTabs.Home ? mainWindow.plexOrange : "white"
                             font.pixelSize: 18
-                            font.bold: mainWindow.currentTab === 0
+                            font.bold: mainWindow.currentTab === AppTabs.Home
                             horizontalAlignment: mainWindow.sidebarCollapsed ? Text.AlignHCenter : Text.AlignLeft
                         }
                         background: Rectangle {
@@ -62,10 +64,10 @@ Rectangle {
                             radius: 4
                         }
                         onClicked: {
-                            if (mainWindow.currentTab === 0) {
+                            if (mainWindow.currentTab === AppTabs.Home) {
                                 mainWindow.refreshPage()
                             } else {
-                                mainWindow.currentTab = 0
+                                mainWindow.currentTab = AppTabs.Home
                             }
                         }
                     }
@@ -104,9 +106,9 @@ Rectangle {
                                     var offlineStr = isOffline ? " ❌" : "";
                                     return mainWindow.sidebarCollapsed ? mainWindow.getLibraryIcon(mType) : mainWindow.getLibraryIcon(mType) + " " + mTitle + sName + offlineStr;
                                 }
-                                color: isOffline ? "#888" : ((mainWindow.currentTab === 1 || mainWindow.currentTab === 2 || mainWindow.currentTab === 3 || mainWindow.currentTab === 4 || mainWindow.currentTab === 5 || mainWindow.currentTab === 7) && mainWindow.controller && mainWindow.controller.currentLibraryUniqueId && mainWindow.controller.currentLibraryUniqueId.toString() === mUniqueId.toString() ? mainWindow.plexOrange : "white")
+                                color: isOffline ? Theme.textMuted : (AppTabs.isLibrarySectionTab(mainWindow.currentTab) && mainWindow.controller && mainWindow.controller.currentLibraryUniqueId && mainWindow.controller.currentLibraryUniqueId.toString() === mUniqueId.toString() ? mainWindow.plexOrange : "white")
                                 font.pixelSize: 18
-                                font.bold: (mainWindow.currentTab === 1 || mainWindow.currentTab === 2 || mainWindow.currentTab === 3 || mainWindow.currentTab === 4 || mainWindow.currentTab === 5 || mainWindow.currentTab === 7) && mainWindow.controller && mainWindow.controller.currentLibraryUniqueId && mainWindow.controller.currentLibraryUniqueId.toString() === mUniqueId.toString()
+                                font.bold: AppTabs.isLibrarySectionTab(mainWindow.currentTab) && mainWindow.controller && mainWindow.controller.currentLibraryUniqueId && mainWindow.controller.currentLibraryUniqueId.toString() === mUniqueId.toString()
                                 horizontalAlignment: mainWindow.sidebarCollapsed ? Text.AlignHCenter : Text.AlignLeft
                             }
                             background: Rectangle { color: "transparent" }
@@ -114,9 +116,9 @@ Rectangle {
                                 if (isOffline) { if (serverNode) serverNode.forceProbe(); return; }
                                 mainWindow.loadLibraryContent(mId, mTitle, mType, mServerUrl, mUniqueId, mServerToken, mServerName)
                                 if (mType === "artist") {
-                                    mainWindow.currentTab = 7 // Switch to Music Browser view
+                                    mainWindow.currentTab = AppTabs.Music // Switch to Music Browser view
                                 } else {
-                                    mainWindow.currentTab = 1 // Switch to library Recommend view
+                                    mainWindow.currentTab = AppTabs.Library // Switch to library Recommend view
                                 }
                             }
                         }

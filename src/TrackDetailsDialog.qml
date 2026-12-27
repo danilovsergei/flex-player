@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Theme.js" as Theme
 
 Dialog {
     id: root
@@ -61,14 +62,9 @@ Dialog {
                     }
                 }
 
-                Menu {
+                FlexMenu {
                     id: copyMenu
-                    background: Rectangle {
-                        color: "#222"
-                        radius: 4
-                        border.color: "#444"
-                        border.width: 1
-                    }
+                    menuMinWidth: 0
                     FlexMenuItem {
                         text: "Copy"
                         onTriggered: {
@@ -153,7 +149,7 @@ Dialog {
 
         Text {
             text: "Track Details"
-            color: "#FFFFFF"
+            color: Theme.textPrimary
             font.pixelSize: 20
             font.bold: true
             Layout.fillWidth: true

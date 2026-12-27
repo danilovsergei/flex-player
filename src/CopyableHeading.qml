@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import "Theme.js" as Theme
 
 Item {
     id: root
@@ -39,8 +40,8 @@ Item {
         width: titleCopyEditor.width + 12
         height: titleCopyEditor.height + 8
         radius: 6
-        color: "#222222"
-        border.color: "#757575"
+        color: Theme.bgElevated
+        border.color: Theme.borderStrong
         border.width: 1
     }
 

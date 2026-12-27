@@ -8,7 +8,7 @@ MenuItem {
     property bool danger: false
     property bool isDimmed: false
     property color textColor: danger ? Theme.danger : Theme.accent
-    property color highlightColor: "#333333"
+    property color highlightColor: Theme.bgHover
 
     leftPadding: 12
     rightPadding: 12
@@ -22,14 +22,14 @@ MenuItem {
 
     contentItem: Text {
         text: control.text
-        color: control.isDimmed ? "#777777" : control.textColor
+        color: control.isDimmed ? Theme.textDisabled : control.textColor
         font: control.font
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
     }
 
     background: Rectangle {
-        color: (control.enabled && control.down) ? "#111111"
+        color: (control.enabled && control.down) ? Theme.bgBase
              : ((control.enabled && control.highlighted) ? control.highlightColor : "transparent")
         radius: 4
     }

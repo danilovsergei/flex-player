@@ -57,9 +57,7 @@ Item {
         req.setRequestHeader("X-Plex-Token", sToken);
         req.onreadystatechange = function() {
             if (req.readyState === XMLHttpRequest.DONE) {
-                if (req.status === 200) {
-                    console.log("Rating saved successfully to " + ratingValue);
-                } else {
+                if (req.status !== 200) {
                     console.error("Failed to save rating: " + req.status);
                 }
             }
@@ -115,7 +113,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: "#111111"
+        color: Theme.bgBase
     }
 
     Rectangle {
@@ -218,7 +216,7 @@ Item {
                             visible: detailsData && detailsData.Country && detailsData.Country.length > 0
                             Text {
                                 text: "Country:"
-                                color: "#888888"
+                                color: Theme.textMuted
                                 font.pixelSize: 16
                                 font.bold: true
                             }
@@ -237,7 +235,7 @@ Item {
                             visible: detailsData && detailsData.Style && detailsData.Style.length > 0
                             Text {
                                 text: "Style:"
-                                color: "#888888"
+                                color: Theme.textMuted
                                 font.pixelSize: 16
                                 font.bold: true
                                 Layout.alignment: Qt.AlignTop
@@ -260,7 +258,7 @@ Item {
                             
                             Text {
                                 text: "Rating:"
-                                color: "#888888"
+                                color: Theme.textMuted
                                 font.pixelSize: 16
                                 font.bold: true
                             }
@@ -357,7 +355,7 @@ Item {
                                 Rectangle {
                                     Layout.preferredWidth: 200
                                     Layout.preferredHeight: 200
-                                    color: "#333"
+                                    color: Theme.bgHover
                                     radius: 8
                                     clip: true
                                     Image {
@@ -381,7 +379,7 @@ Item {
                                 }
                                 Text {
                                     text: albumsData && albumsData[index] && albumsData[index].year ? albumsData[index].year : ""
-                                    color: "#888"
+                                    color: Theme.textMuted
                                     font.pixelSize: 12
                                     Layout.fillWidth: true
                                     elide: Text.ElideRight
@@ -437,7 +435,7 @@ Item {
                                 Rectangle {
                                     Layout.preferredWidth: 200
                                     Layout.preferredHeight: 200
-                                    color: "#333"
+                                    color: Theme.bgHover
                                     radius: 100
                                     clip: true
                                     

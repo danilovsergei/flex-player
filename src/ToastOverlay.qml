@@ -85,14 +85,14 @@ Item {
                     objectName: "passiveToolTipContent"
                     text: toastRoot.actionErrorToastMessage
                     textFormat: Text.PlainText
-                    color: "#FFFFFF"
+                    color: Theme.textPrimary
                     font.pixelSize: 13
                     wrapMode: Text.WordWrap
                     width: Math.min(implicitWidth, 520)
                 }
                 background: Rectangle {
                     color: "#1a1a1a"
-                    border.color: "#757575"
+                    border.color: Theme.borderStrong
                     border.width: 1
                     radius: 4
                 }
@@ -159,7 +159,7 @@ Item {
 
                     background: Rectangle {
                         radius: 4
-                        color: errorToastDismissBtn.down ? "#111111" : (errorToastDismissBtn.hovered ? "#333333" : "transparent")
+                        color: errorToastDismissBtn.down ? Theme.bgBase : (errorToastDismissBtn.hovered ? Theme.bgHover : "transparent")
                         border.color: errorToastDismissBtn.visualFocus ? Theme.accent : "transparent"
                         border.width: errorToastDismissBtn.visualFocus ? 2 : 0
                     }
@@ -171,12 +171,12 @@ Item {
                         contentItem: Text {
                             objectName: "passiveToolTipContent"
                             text: "Dismiss"
-                            color: "#FFFFFF"
+                            color: Theme.textPrimary
                             font.pixelSize: 12
                         }
                         background: Rectangle {
                             color: "#1a1a1a"
-                            border.color: "#757575"
+                            border.color: Theme.borderStrong
                             border.width: 1
                             radius: 4
                         }
@@ -194,7 +194,7 @@ Item {
             height: 38
             radius: 8
             color: "#1a1a1a"
-            border.color: "#757575"
+            border.color: Theme.borderStrong
             border.width: 1
             Accessible.role: Accessible.StaticText
             Accessible.name: copyToastTimer.running ? "Copied!" : ""

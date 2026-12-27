@@ -105,8 +105,8 @@ Popup {
     }
 
     background: Rectangle {
-        color: "#111"
-        border.color: "#444"
+        color: Theme.bgBase
+        border.color: Theme.border
         radius: 8
     }
 
@@ -169,7 +169,7 @@ Popup {
                     }
                 }
                 background: Rectangle {
-                    color: closeBtn.hovered ? "#333333" : "transparent"
+                    color: closeBtn.hovered ? Theme.bgHover : "transparent"
                     border.width: closeBtn.visualFocus ? 1.5 : 0
                     border.color: Theme.accent
                     radius: 4
@@ -185,9 +185,9 @@ Popup {
             Rectangle {
                 Layout.fillWidth: true
                 height: 40
-                color: "#222"
+                color: Theme.bgElevated
                 radius: 4
-                border.color: titleInput.activeFocus ? Theme.accent : "#444"
+                border.color: titleInput.activeFocus ? Theme.accent : Theme.border
 
                 TextInput {
                     id: titleInput
@@ -213,9 +213,9 @@ Popup {
             Rectangle {
                 Layout.preferredWidth: 100
                 height: 40
-                color: "#222"
+                color: Theme.bgElevated
                 radius: 4
-                border.color: yearInput.activeFocus ? Theme.accent : "#444"
+                border.color: yearInput.activeFocus ? Theme.accent : Theme.border
 
                 TextInput {
                     id: yearInput
@@ -256,7 +256,7 @@ Popup {
             Layout.fillWidth: true
             visible: matchDialog.isSearching || matchDialog.errorMessage !== ""
             text: matchDialog.isSearching ? "Searching..." : matchDialog.errorMessage
-            color: matchDialog.isSearching ? "#aaaaaa" : Theme.danger
+            color: matchDialog.isSearching ? Theme.textSecondary : Theme.danger
             font.pixelSize: 14
             wrapMode: Text.WordWrap
         }
@@ -277,8 +277,8 @@ Popup {
                 padding: 8
 
                 background: Rectangle {
-                    color: parent.hovered ? "#333" : "#1b1b1b"
-                    border.color: parent.hovered ? Theme.accent : "#333"
+                    color: parent.hovered ? Theme.bgHover : "#1b1b1b"
+                    border.color: parent.hovered ? Theme.accent : Theme.borderSubtle
                     radius: 6
                 }
 
@@ -325,7 +325,7 @@ Popup {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             text: modelData.summary ? modelData.summary.toString() : ""
-                            color: "#aaaaaa"
+                            color: Theme.textSecondary
                             font.pixelSize: 12
                             wrapMode: Text.WordWrap
                             maximumLineCount: 2

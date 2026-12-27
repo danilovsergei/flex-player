@@ -42,7 +42,6 @@ ScrollView {
     Connections {
         target: rootApp && rootApp.controller ? rootApp.controller : null
         function onHomeContentRefreshRequested() {
-            console.log("HomeView: Reloading rails");
             var pending = [];
             for (var i = 0; i < continueWatchingRepeater.count; i++) {
                 var cw = continueWatchingRepeater.itemAt(i);

@@ -102,7 +102,7 @@ Item {
 
                         Text {
                             text: modelData.role || ""
-                            color: "#aaaaaa"
+                            color: Theme.textSecondary
                             font.pixelSize: 12
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
@@ -123,7 +123,7 @@ Item {
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 width: 40
-                color: castLeftHover.hovered ? "#CC000000" : "#80000000"
+                color: castLeftHover.hovered ? Theme.scrimDark : Theme.scrimMedium
                 visible: detailsCastList.contentX > 0
                 opacity: castHover.hovered ? 1.0 : 0.0
                 Behavior on opacity { NumberAnimation { duration: 200 } }
@@ -138,7 +138,7 @@ Item {
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 width: 40
-                color: castRightHover.hovered ? "#CC000000" : "#80000000"
+                color: castRightHover.hovered ? Theme.scrimDark : Theme.scrimMedium
                 visible: detailsCastList.contentWidth > detailsCastList.width && detailsCastList.contentX < (detailsCastList.contentWidth - detailsCastList.width)
                 opacity: castHover.hovered ? 1.0 : 0.0
                 Behavior on opacity { NumberAnimation { duration: 200 } }

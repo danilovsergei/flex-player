@@ -185,7 +185,7 @@ Item {
                         HoverHandler { id: cwLibHover }
                         Rectangle {
                             anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom; width: 50
-                            color: cwLibLeftHover.hovered ? "#CC000000" : "#80000000"
+                            color: cwLibLeftHover.hovered ? Theme.scrimDark : Theme.scrimMedium
                             visible: continueWatchingListLib.contentX > 0
                             opacity: cwLibHover.hovered ? 1.0 : 0.0
                             Behavior on opacity { NumberAnimation { duration: 200 } }
@@ -195,7 +195,7 @@ Item {
                         }
                         Rectangle {
                             anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom; width: 50
-                            color: cwLibRightHover.hovered ? "#CC000000" : "#80000000"
+                            color: cwLibRightHover.hovered ? Theme.scrimDark : Theme.scrimMedium
                             visible: continueWatchingListLib.contentWidth > continueWatchingListLib.width && continueWatchingListLib.contentX < (continueWatchingListLib.contentWidth - continueWatchingListLib.width)
                             opacity: cwLibHover.hovered ? 1.0 : 0.0
                             Behavior on opacity { NumberAnimation { duration: 200 } }
@@ -243,7 +243,7 @@ Item {
                         HoverHandler { id: raLibHover }
                         Rectangle {
                             anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom; width: 50
-                            color: raLibLeftHover.hovered ? "#CC000000" : "#80000000"
+                            color: raLibLeftHover.hovered ? Theme.scrimDark : Theme.scrimMedium
                             visible: recentlyAddedListLib.contentX > 0
                             opacity: raLibHover.hovered ? 1.0 : 0.0
                             Behavior on opacity { NumberAnimation { duration: 200 } }
@@ -253,7 +253,7 @@ Item {
                         }
                         Rectangle {
                             anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom; width: 50
-                            color: raLibRightHover.hovered ? "#CC000000" : "#80000000"
+                            color: raLibRightHover.hovered ? Theme.scrimDark : Theme.scrimMedium
                             visible: recentlyAddedListLib.contentWidth > recentlyAddedListLib.width && recentlyAddedListLib.contentX < (recentlyAddedListLib.contentWidth - recentlyAddedListLib.width)
                             opacity: raLibHover.hovered ? 1.0 : 0.0
                             Behavior on opacity { NumberAnimation { duration: 200 } }

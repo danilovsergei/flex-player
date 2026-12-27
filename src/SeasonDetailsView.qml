@@ -143,8 +143,8 @@ Item {
 
                 RowLayout {
                     spacing: 20
-                    Text { text: detailsData && detailsData.year ? detailsData.year : ""; color: "#aaaaaa"; font.pixelSize: 18 }
-                    Text { text: detailsData && detailsData.leafCount ? detailsData.leafCount + " Episodes" : ""; color: "#aaaaaa"; font.pixelSize: 18 }
+                    Text { text: detailsData && detailsData.year ? detailsData.year : ""; color: Theme.textSecondary; font.pixelSize: 18 }
+                    Text { text: detailsData && detailsData.leafCount ? detailsData.leafCount + " Episodes" : ""; color: Theme.textSecondary; font.pixelSize: 18 }
                 }
 
                 CopyableText {
@@ -223,7 +223,7 @@ Item {
                         anchors.bottom: parent.bottom
                         width: parent.width
                         height: 40
-                        color: "#cc000000"
+                        color: Theme.scrimDark
                         
                         Text {
                             anchors.centerIn: parent
@@ -243,7 +243,7 @@ Item {
                         anchors.bottomMargin: 40
                         width: parent.width
                         height: 4
-                        color: "#444444"
+                        color: Theme.bgSelected
                         visible: modelData && modelData.viewOffset > 0
                         Rectangle {
                             width: modelData && modelData.duration ? (modelData.viewOffset / modelData.duration) * parent.width : 0

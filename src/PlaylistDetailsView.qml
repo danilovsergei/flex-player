@@ -101,7 +101,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: "#111111"
+        color: Theme.bgBase
     }
 
     Rectangle {

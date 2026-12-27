@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import flex.plex 1.0
+import "Theme.js" as Theme
 
 ColumnLayout {
     id: railRoot
@@ -34,18 +35,13 @@ ColumnLayout {
     PlexModel {
         id: delegateRecentModel
         objectName: "delegateRecentModel"
-        onModelReset: {
-            console.log("LibraryRail [" + libraryTitle + "]: model reset, count: " + rowCount());
-        }
         onEndpointLoaded: function(isLatest) {
             railRoot.railLoaded(isLatest);
         }
     }
 
     function refresh() {
-        console.log("LibraryRail refresh() called for " + libraryTitle + " id " + libraryId);
         if (!rootApp || !libraryId || libraryId === "" || libraryId === "undefined") {
-            console.log("LibraryRail returning early because rootApp or libraryId is missing");
             return false;
         }
         
@@ -66,11 +62,9 @@ ColumnLayout {
 
         var activeUrl = serverUrl !== "" ? serverUrl : (rootApp.controller.connectionManager ? rootApp.controller.connectionManager.activeUrl : "");
         if (activeUrl !== "") {
-            console.log("LibraryRail [" + libraryTitle + "] (Type: " + libraryType + "): Fetching from " + activeUrl + endpoint);
             delegateRecentModel.fetchEndpoint(activeUrl, serverToken !== "" ? serverToken : rootApp.appSettings.token, endpoint);
             return true;
         } else {
-            console.log("LibraryRail retryTimer.restart() for " + libraryTitle);
             retryTimer.restart();
         }
         return false;
@@ -132,7 +126,7 @@ ColumnLayout {
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             width: 50
-            color: delegateRecentLeftHover.hovered ? "#CC000000" : "#80000000"
+            color: delegateRecentLeftHover.hovered ? Theme.scrimDark : Theme.scrimMedium
             visible: delegateRecentList.contentX > 0
             opacity: delegateRecentHover.hovered ? 1.0 : 0.0
             Behavior on opacity { NumberAnimation { duration: 200 } }
@@ -157,7 +151,7 @@ ColumnLayout {
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             width: 50
-            color: delegateRecentRightHover.hovered ? "#CC000000" : "#80000000"
+            color: delegateRecentRightHover.hovered ? Theme.scrimDark : Theme.scrimMedium
             visible: delegateRecentList.contentWidth > delegateRecentList.width && delegateRecentList.contentX < (delegateRecentList.contentWidth - delegateRecentList.width)
             opacity: delegateRecentHover.hovered ? 1.0 : 0.0
             Behavior on opacity { NumberAnimation { duration: 200 } }

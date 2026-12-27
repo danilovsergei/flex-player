@@ -1,10 +1,11 @@
 import QtQuick
+import "AppTabs.js" as AppTabs
 
 Item {
     id: trackerRoot
     property var appController: null
     property var appSettings: null
-    property int currentTab: 0
+    property int currentTab: AppTabs.Home
     property int libraryTab: 0
 
     property var pendingPosterMutations: ({})
@@ -362,19 +363,19 @@ Item {
     Connections {
         target: trackerRoot.appController ? trackerRoot.appController.collectionMoviesModel : null
         function onEndpointLoaded(isLatest) {
-            if (isLatest && trackerRoot.currentTab === 2) trackerRoot.clearAwaitingRefreshMutations();
+            if (isLatest && trackerRoot.currentTab === AppTabs.Collection) trackerRoot.clearAwaitingRefreshMutations();
         }
     }
     Connections {
         target: trackerRoot.appController ? trackerRoot.appController.libraryAllModel : null
         function onEndpointLoaded(isLatest) {
-            if (isLatest && trackerRoot.currentTab === 1 && trackerRoot.libraryTab === 2) trackerRoot.clearAwaitingRefreshMutations();
+            if (isLatest && trackerRoot.currentTab === AppTabs.Library && trackerRoot.libraryTab === 2) trackerRoot.clearAwaitingRefreshMutations();
         }
     }
     Connections {
         target: trackerRoot.appController ? trackerRoot.appController.libraryRecentModel : null
         function onEndpointLoaded(isLatest) {
-            if (!isLatest || trackerRoot.currentTab !== 1 || trackerRoot.libraryTab !== 0) return;
+            if (!isLatest || trackerRoot.currentTab !== AppTabs.Library || trackerRoot.libraryTab !== 0) return;
             trackerRoot._libRecentLoaded = true;
             if (trackerRoot._libDeckLoaded) trackerRoot.clearAwaitingRefreshMutations();
         }
@@ -382,7 +383,7 @@ Item {
     Connections {
         target: trackerRoot.appController ? trackerRoot.appController.libraryDeckModel : null
         function onEndpointLoaded(isLatest) {
-            if (!isLatest || trackerRoot.currentTab !== 1 || trackerRoot.libraryTab !== 0) return;
+            if (!isLatest || trackerRoot.currentTab !== AppTabs.Library || trackerRoot.libraryTab !== 0) return;
             trackerRoot._libDeckLoaded = true;
             if (trackerRoot._libRecentLoaded) trackerRoot.clearAwaitingRefreshMutations();
         }
@@ -390,13 +391,13 @@ Item {
     Connections {
         target: trackerRoot.appController ? trackerRoot.appController.libraryCollectionsModel : null
         function onEndpointLoaded(isLatest) {
-            if (isLatest && trackerRoot.currentTab === 1 && trackerRoot.libraryTab === 1) trackerRoot.clearAwaitingRefreshMutations();
+            if (isLatest && trackerRoot.currentTab === AppTabs.Library && trackerRoot.libraryTab === 1) trackerRoot.clearAwaitingRefreshMutations();
         }
     }
     Connections {
         target: trackerRoot.appController
         function onIsSearchingChanged() {
-            if (trackerRoot.currentTab === 6 && trackerRoot.appController && !trackerRoot.appController.isSearching) {
+            if (trackerRoot.currentTab === AppTabs.Search && trackerRoot.appController && !trackerRoot.appController.isSearching) {
                 trackerRoot.clearAwaitingRefreshMutations();
             }
         }

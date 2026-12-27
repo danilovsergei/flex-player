@@ -108,7 +108,7 @@ Rectangle {
         height: Math.min(420, contentLayout.implicitHeight + 20)
         padding: 0
         background: Rectangle {
-            color: "#222"
+            color: Theme.bgElevated
             border.color: "#555"
             radius: 8
         }
@@ -157,7 +157,7 @@ Rectangle {
                     background: Rectangle {
                         width: ListView.view ? ListView.view.width : 0
                         height: 40
-                        color: parent.hovered ? "#444" : "transparent"
+                        color: parent.hovered ? Theme.bgSelected : "transparent"
                     }
                     onClicked: {
                         var val = model.ratingKey !== undefined ? model.ratingKey : ""

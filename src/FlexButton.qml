@@ -32,14 +32,14 @@ Button {
 
     readonly property color secondaryColor: "#262626"
     readonly property color secondaryHoverColor: "#363636"
-    readonly property color secondaryPressedColor: "#1E1E1E"
-    readonly property color secondaryDisabledColor: "#1E1E1E"
+    readonly property color secondaryPressedColor: Theme.bgSurface
+    readonly property color secondaryDisabledColor: Theme.bgSurface
     readonly property color secondaryBorderColor: "#666666"
     readonly property color secondaryHoverBorderColor: Theme.accent
-    readonly property color secondaryDisabledBorderColor: "#333333"
+    readonly property color secondaryDisabledBorderColor: Theme.borderSubtle
     readonly property color secondaryTextColor: "white"
 
-    readonly property color disabledTextColor: "#777777"
+    readonly property color disabledTextColor: Theme.textDisabled
 
     readonly property bool isPrimary: control.variant === "primary"
     readonly property bool hasIcon: control.iconSource.toString() !== ""

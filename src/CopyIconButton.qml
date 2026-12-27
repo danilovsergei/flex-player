@@ -35,16 +35,16 @@ Button {
     background: Rectangle {
         radius: 6
         color: {
-            if (!control.enabled) return "#1E1E1E";
-            if (control.pressed) return "#1E1E1E";
+            if (!control.enabled) return Theme.bgSurface;
+            if (control.pressed) return Theme.bgSurface;
             return control.hovered ? "#363636" : "#262626";
         }
         border.width: control.visualFocus ? 2 : 1
         border.color: {
             if (control.visualFocus) return "white";
-            if (!control.enabled) return "#333333";
+            if (!control.enabled) return Theme.borderSubtle;
             if (control.copied) return Theme.success;
-            return control.hovered ? Theme.accent : "#757575";
+            return control.hovered ? Theme.accent : Theme.borderStrong;
         }
     }
 
@@ -105,7 +105,7 @@ Button {
         background: Rectangle {
             color: "#1a1a1a"
             radius: 4
-            border.color: "#757575"
+            border.color: Theme.borderStrong
             border.width: 1
         }
     }

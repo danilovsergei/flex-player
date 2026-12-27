@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import flex.plex 1.0
+import "Theme.js" as Theme
 
 Rectangle {
     id: chipRoot
@@ -26,7 +27,7 @@ Rectangle {
     height: 40
     width: rowLayout.implicitWidth + 30
     radius: 20
-    color: "#444"
+    color: Theme.bgSelected
     border.color: "#555"
     border.width: 1
 
@@ -288,7 +289,7 @@ Rectangle {
                         background: Rectangle {
                             width: ListView.view ? ListView.view.width : 0
                             height: 35
-                            color: parent.hovered ? "#333" : "black"
+                            color: parent.hovered ? Theme.bgHover : "black"
                         }
                         onClicked: {
                             chipRoot.currentField = modelData.value
@@ -384,7 +385,7 @@ Rectangle {
                         background: Rectangle {
                             width: ListView.view ? ListView.view.width : 0
                             height: 35
-                            color: parent.hovered ? "#333" : "black"
+                            color: parent.hovered ? Theme.bgHover : "black"
                         }
                         onClicked: {
                             chipRoot.currentOp = modelData.value
@@ -409,7 +410,7 @@ Rectangle {
             objectName: "advValueInput"
             visible: !isDropdownField(chipRoot.currentField) && !chipRoot.isBoolean
             placeholderText: "Value..."
-            placeholderTextColor: "#aaa"
+            placeholderTextColor: Theme.textSecondary
             color: "white"
             font.pixelSize: 14
             font.bold: true
@@ -531,7 +532,7 @@ Rectangle {
                         background: Rectangle {
                             width: ListView.view ? ListView.view.width : 0
                             height: 35
-                            color: parent.hovered ? "#333" : "black"
+                            color: parent.hovered ? Theme.bgHover : "black"
                         }
                         onClicked: {
                             var val = model.ratingKey !== undefined ? model.ratingKey : ""

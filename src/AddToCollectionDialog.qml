@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "PlexUrlHelper.js" as PlexUrlHelper
+import "Theme.js" as Theme
 
 Popup {
     id: root
@@ -38,8 +39,8 @@ Popup {
     focus: true
     padding: 0
     background: Rectangle {
-        color: "#111"
-        border.color: "#444"
+        color: Theme.bgBase
+        border.color: Theme.border
         radius: 8
     }
 
@@ -63,9 +64,9 @@ Popup {
         Rectangle {
             Layout.fillWidth: true
             height: 40
-            color: "#222"
+            color: Theme.bgElevated
             radius: 4
-            border.color: "#444"
+            border.color: Theme.border
 
             TextInput {
                 id: collectionSearchInput
@@ -79,7 +80,7 @@ Popup {
 
                 Text {
                     text: "Search or create new..."
-                    color: "#888"
+                    color: Theme.textMuted
                     font.pixelSize: 14
                     visible: parent.text === ""
                     anchors.verticalCenter: parent.verticalCenter
@@ -111,7 +112,7 @@ Popup {
                     leftPadding: 10
                 }
                 background: Rectangle {
-                    color: parent.hovered ? "#333" : "transparent"
+                    color: parent.hovered ? Theme.bgHover : "transparent"
                     radius: 4
                 }
                 onClicked: {
@@ -159,11 +160,9 @@ Popup {
     Connections {
         target: root.appCtrl ? root.appCtrl.libraryAllModel : null
         function onSmartCollectionCreated() {
-            console.log("Smart collection created! Triggering immediate reload...")
             root.reloadCollections()
         }
         function onSmartCollectionUpdated() {
-            console.log("Smart collection updated! Triggering immediate reload...")
             root.reloadCollections()
         }
     }

@@ -30,7 +30,6 @@ Item {
     Connections {
         target: root.boundPlayerView
         function onMediaEnded() {
-            console.warn("PlaylistQueueView onMediaEnded triggered");
             root.mediaEndedHandler();
         }
     }
@@ -195,16 +194,13 @@ Item {
         req.setRequestHeader("Accept", "application/json");
         req.onreadystatechange = function() {
             if (req.readyState === XMLHttpRequest.DONE) {
-                console.warn("fetchLatestPlaylist DONE, status:", req.status);
                 if (req.status === 200) {
                     try {
                         var json = JSON.parse(req.responseText);
                         var items = (json.MediaContainer && json.MediaContainer.Metadata) ? json.MediaContainer.Metadata : [];
-                        console.warn("fetchLatestPlaylist items length:", items.length);
                         if (items.length > 0) {
                             root.latestPlaylistId = items[0].ratingKey;
                             root.latestPlaylistTitle = items[0].title;
-                            console.warn("Set latest to", root.latestPlaylistId, root.latestPlaylistTitle);
                         } else {
                             root.latestPlaylistId = "";
                             root.latestPlaylistTitle = "";
@@ -219,22 +215,16 @@ Item {
     }
 
     function loadPlexPlaylists() {
-        console.warn("loadPlexPlaylists called! appCtrl: " + !!appCtrl);
         if (!appCtrl) return;
         var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
         var token = appCtrl.currentServerToken || "dummy_token";
-        console.warn("loadPlexPlaylists url: " + url + " token: " + !!token);
         if (!url) return;
 
         var req = new XMLHttpRequest();
-        console.warn("Sending request to " + url + "/playlists");
         req.open("GET", url + "/playlists");
         req.setRequestHeader("X-Plex-Token", token);
         req.setRequestHeader("Accept", "application/json");
         req.onreadystatechange = function() {
-            if (req.readyState === XMLHttpRequest.DONE) {
-                console.warn("loadPlexPlaylists DONE, status: " + req.status);
-            }
             if (req.readyState === XMLHttpRequest.DONE) {
                 if (req.status === 200) {
                     try {
@@ -454,7 +444,7 @@ Item {
     Rectangle {
         id: playlistContainer
         anchors.fill: parent
-        color: "#111"
+        color: Theme.bgBase
         
         property real colTitleWidth: 0.40
         property real colAlbumWidth: 0.25
@@ -585,7 +575,7 @@ Item {
                         width: progressBar.availableWidth
                         height: implicitHeight
                         radius: 3
-                        color: "#444444"
+                        color: Theme.bgSelected
                         Rectangle {
                             width: progressBar.visualPosition * parent.width
                             height: parent.height
@@ -662,7 +652,7 @@ Item {
                         width: volumeSlider.availableWidth
                         height: implicitHeight
                         radius: 2
-                        color: "#444444"
+                        color: Theme.bgSelected
                         Rectangle {
                             width: volumeSlider.visualPosition * parent.width
                             height: parent.height
@@ -744,7 +734,7 @@ Item {
                     Text { text: "TITLE"; color: "#666"; font.pixelSize: 12; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
                     Rectangle {
                         width: 12; height: parent.height; anchors.right: parent.right; anchors.rightMargin: -6; color: "transparent"
-                        Rectangle { width: 1; height: 16; anchors.centerIn: parent; color: "#333" }
+                        Rectangle { width: 1; height: 16; anchors.centerIn: parent; color: Theme.borderSubtle }
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.SplitHCursor
@@ -784,7 +774,7 @@ Item {
                     Text { text: "ALBUM"; color: "#666"; font.pixelSize: 12; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
                     Rectangle {
                         width: 12; height: parent.height; anchors.right: parent.right; anchors.rightMargin: -6; color: "transparent"
-                        Rectangle { width: 1; height: 16; anchors.centerIn: parent; color: "#333" }
+                        Rectangle { width: 1; height: 16; anchors.centerIn: parent; color: Theme.borderSubtle }
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.SplitHCursor
@@ -824,7 +814,7 @@ Item {
                     Text { text: "ARTIST"; color: "#666"; font.pixelSize: 12; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
                     Rectangle {
                         width: 12; height: parent.height; anchors.right: parent.right; anchors.rightMargin: -6; color: "transparent"
-                        Rectangle { width: 1; height: 16; anchors.centerIn: parent; color: "#333" }
+                        Rectangle { width: 1; height: 16; anchors.centerIn: parent; color: Theme.borderSubtle }
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.SplitHCursor
@@ -868,7 +858,7 @@ Item {
             Rectangle {
                 Layout.fillWidth: true
                 height: 1
-                color: "#222"
+                color: "#222222"
                 Layout.leftMargin: 10
                 Layout.rightMargin: 10
             }
@@ -934,7 +924,7 @@ Item {
                         width: parent.width
                         height: 50
                         y: playlistView.hoveredDropIndex === index ? 40 : 0
-                        color: (isContextMenuOpen || model.isSelected || playlistView.currentIndex === index) ? "#444444" : (isPlayingTrack ? "#3d2200" : (index % 2 === 0 ? "#222" : "#1a1a1a"))
+                        color: (isContextMenuOpen || model.isSelected || playlistView.currentIndex === index) ? Theme.bgSelected : (isPlayingTrack ? "#3d2200" : (index % 2 === 0 ? Theme.bgElevated : "#1a1a1a"))
                         Behavior on y { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
                     }
                     
@@ -976,7 +966,7 @@ Item {
                         
                         Text {
                             text: (typeof mainWindow !== "undefined" && model.duration) ? mainWindow.formatTime(model.duration / 1000) : "00:00"
-                            color: "#aaa"
+                            color: Theme.textSecondary
                             Layout.preferredWidth: playlistContainer.width * playlistContainer.colTimeWidth
                             font.pixelSize: 14
                         }
@@ -1031,22 +1021,16 @@ Item {
                         }
                     }
                     
-                    Menu {
+                    FlexMenu {
                         id: playlistItemContextMenu
                         objectName: "playlistItemContextMenu"
+                        menuMinWidth: 220
                         property string trackRatingKey: ""
                         property string trackTitle: ""
                         property real clickX: 0
                         property real clickY: 0
                         onClosed: {
                             isContextMenuOpen = false;
-                        }
-                        background: Rectangle {
-                            implicitWidth: 220
-                            color: "#222"
-                            radius: 4
-                            border.color: "#757575"
-                            border.width: 1
                         }
                         FlexMenuItem {
                             objectName: "showInTreeMenuItem"
@@ -1197,7 +1181,6 @@ Item {
     }
 
     function addPlexPlaylist(playlistId, insertIndex) {
-        console.warn("addPlexPlaylist called with playlistId: " + playlistId);
         var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : appCtrl.connectionManager.activeUrl;
         var token = appCtrl.currentServerToken || "dummy";
         if (!url) return;
@@ -1206,17 +1189,14 @@ Item {
         var req = new XMLHttpRequest();
         var arr = root.activeRequests; arr.push(req); root.activeRequests = arr;
         var endpoint = "/playlists/" + playlistId + "/items";
-        console.warn("addPlexPlaylist fetching: " + url + endpoint);
         req.open("GET", url + endpoint);
         req.setRequestHeader("X-Plex-Token", token);
         req.setRequestHeader("Accept", "application/json");
         req.onreadystatechange = function() {
             if (req.readyState === XMLHttpRequest.DONE && req.status === 200) {
-                console.warn("addPlexPlaylist DONE status 200");
                 try {
                     var json = JSON.parse(req.responseText);
                     var items = (json.MediaContainer && json.MediaContainer.Metadata) ? json.MediaContainer.Metadata : [];
-                    console.warn("Found " + items.length + " items in playlist");
                     for (var i = 0; i < items.length; i++) {
                         var item = items[i];
                         if (item.type === "track") {
@@ -1258,7 +1238,6 @@ Item {
             if (pId !== "") endpoint += "?parent=" + pId;
             var req = new XMLHttpRequest();
             var arr = root.activeRequests; arr.push(req); root.activeRequests = arr;
-            console.warn("fetchDir fetching: " + endpoint);
             req.open("GET", url + endpoint);
             req.setRequestHeader("X-Plex-Token", token);
             req.setRequestHeader("Accept", "application/json");

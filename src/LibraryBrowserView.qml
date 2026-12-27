@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import flex.plex 1.0
 import "PlexUrlHelper.js" as PlexUrlHelper
 import "Theme.js" as Theme
+import "AppTabs.js" as AppTabs
 
 ColumnLayout {
     id: root
@@ -95,8 +96,7 @@ ColumnLayout {
     Connections {
         target: mainWindow
         function onGlobalRefreshTriggered() {
-            if (mainWindow.currentTab === 1) {
-                console.warn("LibraryBrowserView: Responding to global refresh via F5");
+            if (mainWindow.currentTab === AppTabs.Library) {
                 applyFilters();
             }
         }
@@ -222,7 +222,7 @@ ColumnLayout {
                         height: Math.min(420, addFilterContentLayout.implicitHeight + 20)
                         padding: 0
                         background: Rectangle {
-                            color: "#222"
+                            color: Theme.bgElevated
                             border.color: "#555"
                             radius: 8
                         }
@@ -282,7 +282,7 @@ ColumnLayout {
                                         background: Rectangle {
                                             width: ListView.view ? ListView.view.width : 0
                                             height: visible ? 40 : 0
-                                            color: parent.hovered ? "#444" : "transparent"
+                                            color: parent.hovered ? Theme.bgSelected : "transparent"
                                         }
                                         onClicked: {
                                             root[model.propKey + "FilterAdded"] = true;
@@ -385,7 +385,7 @@ ColumnLayout {
                     height: 32
                     width: matchToggleRow.implicitWidth + 20
                     radius: 16
-                    color: matchToggleMouse.containsMouse ? "#444" : "#333"
+                    color: matchToggleMouse.containsMouse ? Theme.bgSelected : Theme.bgHover
                     visible: true
                     
                     RowLayout {
@@ -418,40 +418,27 @@ ColumnLayout {
                             matchMenu.popup(matchToggleBtn, 0, matchToggleBtn.height)
                         }
                     }
-                    Menu {
+                    FlexMenu {
                         id: matchMenu
                         objectName: "matchMenu"
-                        background: Rectangle {
-                            color: "#222"
-                            radius: 4
-                            border.color: "#444"
-                            border.width: 1
-                        }
-                        MenuItem {
+                        menuMinWidth: 0
+                        FlexMenuItem {
                             text: "All"
                             objectName: "matchAllOption"
-                            contentItem: Text {
-                                text: "All"
-                                color: !root.advancedMatchAny ? Theme.accent : "white"
-                                font.bold: !root.advancedMatchAny
-                                font.pixelSize: 16
-                            }
-                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            textColor: !root.advancedMatchAny ? Theme.accent : Theme.textPrimary
+                            font.bold: !root.advancedMatchAny
+                            highlightColor: Theme.bgSelected
                             onTriggered: {
                                 root.advancedMatchAny = false;
                                 advancedFilterRow.requestApply();
                             }
                         }
-                        MenuItem {
+                        FlexMenuItem {
                             text: "Any"
                             objectName: "matchAnyOption"
-                            contentItem: Text {
-                                text: "Any"
-                                color: root.advancedMatchAny ? Theme.accent : "white"
-                                font.bold: root.advancedMatchAny
-                                font.pixelSize: 16
-                            }
-                            background: Rectangle { color: parent.highlighted ? "#444" : "transparent"; radius: 4 }
+                            textColor: root.advancedMatchAny ? Theme.accent : Theme.textPrimary
+                            font.bold: root.advancedMatchAny
+                            highlightColor: Theme.bgSelected
                             onTriggered: {
                                 root.advancedMatchAny = true;
                                 advancedFilterRow.requestApply();
@@ -539,7 +526,7 @@ ColumnLayout {
                         height: 80
                         padding: 0
                         background: Rectangle {
-                            color: "#222"
+                            color: Theme.bgElevated
                             border.color: "#555"
                             radius: 8
                         }
@@ -559,7 +546,7 @@ ColumnLayout {
                                 leftPadding: 10
                             }
                             background: Rectangle {
-                                color: parent.hovered ? "#444" : "transparent"
+                                color: parent.hovered ? Theme.bgSelected : "transparent"
                                 radius: 8
                             }
                             onClicked: {
@@ -580,7 +567,7 @@ ColumnLayout {
                                 leftPadding: 10
                             }
                             background: Rectangle {
-                                color: parent.hovered ? "#444" : "transparent"
+                                color: parent.hovered ? Theme.bgSelected : "transparent"
                                 radius: 8
                             }
                             onClicked: {
@@ -734,7 +721,6 @@ ColumnLayout {
                     var k = decodeURIComponent(match[1]);
                     var op = match[2];
                     var v = decodeURIComponent(match[3]);
-                    console.warn("Parsed key: " + k + " op: " + op + " val: " + v);
                     
                     if (k === "or" && v === "1") advancedMatchAny = true;
                     else if (k === "unwatched") advancedFiltersModel.append({"fieldKey": "unwatched", "operatorModifier": op + v, "label": "Unwatched", "filterValue": ""});
@@ -768,7 +754,6 @@ ColumnLayout {
             }
         }
         
-        console.warn("advancedFiltersModel count is now: " + advancedFiltersModel.count);
 
         applyFilters();
     }
@@ -866,8 +851,8 @@ ColumnLayout {
         focus: true
         padding: 0
         background: Rectangle {
-            color: "#111"
-            border.color: "#444"
+            color: Theme.bgBase
+            border.color: Theme.border
             radius: 8
         }
         
@@ -886,9 +871,9 @@ ColumnLayout {
             Rectangle {
                 Layout.fillWidth: true
                 height: 40
-                color: "#222"
+                color: Theme.bgElevated
                 radius: 4
-                border.color: "#444"
+                border.color: Theme.border
                 
                 TextInput {
                     id: smartCollectionNameInput
@@ -902,7 +887,7 @@ ColumnLayout {
                     
                     Text {
                         text: "Smart Collection Name..."
-                        color: "#888"
+                        color: Theme.textMuted
                         font.pixelSize: 14
                         visible: parent.text === ""
                         anchors.verticalCenter: parent.verticalCenter
@@ -955,7 +940,6 @@ ColumnLayout {
         var params = root.buildFilterParams()
         params.push("sort=addedAt:desc")
         
-        console.warn("LibraryBrowserView applyFilters -> url: " + appCtrl.currentServerUrl + " token: " + (appCtrl.currentServerToken ? "provided" : "empty"));
 
         if (params.length > 0) {
             fullEndpoint += "?" + params.join("&")

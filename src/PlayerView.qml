@@ -40,7 +40,6 @@ Item {
     signal openLoginSettingsRequested()
 
     function exitPlayer() {
-        console.log("PlayerView: Exiting player. hdrWasEnabledByApp=" + playerView.hdrWasEnabledByApp)
         var hadError = playerView.hasPlaybackError
         revealTimer.stop()
         playerView._playbackActive = false
@@ -48,7 +47,6 @@ Item {
         playerView.currentMediaUrl = ""
         playerView.hasPlaybackError = false
         if (playerView.hdrWasEnabledByApp && playerView.rootApp) {
-            console.log("PlayerView: Disabling system HDR on exit...")
             playerView.rootApp.runHdrCommand(playerView.rootApp.appSettings.hdrDisableCommand)
             playerView.hdrWasEnabledByApp = false
         }
@@ -119,17 +117,12 @@ Item {
         currentAudioId = audioId !== undefined ? audioId : "auto"
         currentSubId = (subId !== undefined && subId !== "" && subId !== "none") ? subId : "no"
 
-        console.log("==========================================");
-        console.log("PlayerView attempting to play video URL: " + sanitizeUrlForLog(resolvedUrl));
-        console.log("==========================================");
-        console.log("PlayerView playMedia called with " + (playerView.mediaStreams ? playerView.mediaStreams.length : 0) + " streams");
 
         if (playerView.mediaStreams.length === 0 && currentRatingKey !== "") {
             var req = new XMLHttpRequest();
             var sUrl = playerView.rootApp ? (playerView.rootApp && playerView.rootApp.controller && playerView.rootApp.controller.detailsModel && playerView.rootApp.controller.detailsModel.currentServerUrl !== "" ? playerView.rootApp.controller.detailsModel.currentServerUrl : (playerView.rootApp ? playerView.rootApp.serverUrl : "")) : "";
             var tok = playerView.rootApp ? (playerView.rootApp.controller.detailsModel.currentServerToken !== "" ? playerView.rootApp.controller.detailsModel.currentServerToken : playerView.rootApp.token) : "";
             var metadataUrl = sUrl + "/library/metadata/" + currentRatingKey;
-            console.log("PlayerView fetching dynamic streams from: " + metadataUrl);
             req.open("GET", metadataUrl, true);
             req.setRequestHeader("Accept", "application/json");
             req.setRequestHeader("X-Plex-Token", tok);
@@ -142,7 +135,6 @@ Item {
                                 var meta = data.MediaContainer.Metadata[0];
                                 if (meta.Media && meta.Media.length > 0 && meta.Media[0].Part && meta.Media[0].Part.length > 0) {
                                     playerView.mediaStreams = meta.Media[0].Part[0].Stream || [];
-                                    console.log("PlayerView fetched " + playerView.mediaStreams.length + " streams dynamically");
                                 }
                             }
                         } catch (e) {
@@ -228,7 +220,6 @@ Item {
         running: playerView.visible && playerView.currentRatingKey !== "" && !mpvObject.paused && !playerView.hasPlaybackError
         repeat: true
         onTriggered: {
-            console.log("DEBUG: hideControlsTimer triggered");
             var timeMs = Math.floor(mpvObject.position * 1000);
             playerView.timelineUpdateRequested("playing", timeMs);
         }
@@ -239,9 +230,7 @@ Item {
         objectName: "hideControlsTimer"
         interval: (rootApp && (typeof rootApp !== "undefined" && rootApp && rootApp.isTestMode)) ? 2000 : 5000
         running: playerView.isFullScreenMode && playerView.visible && !mpvObject.paused && !playerView.hasPlaybackError
-        onRunningChanged: console.log("DEBUG: hideControlsTimer running: " + running + " interval: " + interval + " fs: " + playerView.isFullScreenMode + " vis: " + playerView.visible + " paused: " + mpvObject.paused)
         onTriggered: {
-            console.log("DEBUG: hideControlsTimer triggered");
             playerView.fullScreenControlsVisible = false
         }
     }
@@ -259,9 +248,7 @@ Item {
     Connections {
         target: mpvObject
         function onVideoIsHdrChanged() {
-            console.log("PlayerView: videoIsHdr changed to " + mpvObject.videoIsHdr + " (enabledByApp=" + playerView.hdrWasEnabledByApp + ")")
             if (mpvObject.videoIsHdr && playerView.rootApp && playerView.rootApp.appSettings.autoToggleHdr && !playerView.hdrWasEnabledByApp) {
-                console.log("PlayerView: HDR video detected, triggering enable command")
                 playerView.rootApp.runHdrCommand(playerView.rootApp.appSettings.hdrEnableCommand)
                 playerView.hdrWasEnabledByApp = true
             }
@@ -274,7 +261,6 @@ Item {
         repeat: false
         onTriggered: {
             if (playerView.hasPlaybackError || !playerView.visible) return;
-            console.log(">>> Lifting blackout shield.");
             videoBlackout.visible = false;
         }
     }
@@ -286,17 +272,14 @@ Item {
         
         onFileLoaded: {
             playerView.hasPlaybackError = false;
-            console.log(">>> SUCCESS: MPV successfully started fetching and loaded URL: " + playerView.sanitizeUrlForLog(playerView.currentMediaUrl));
         }
         
         onVideoReconfig: {
             if (playerView.hasPlaybackError || !playerView.visible) return;
-            console.log(">>> MPV video configured. Starting reveal timer.");
             revealTimer.start();
         }
         
         onEndFile: function(reason) {
-            console.log(">>> MPV endFile triggered. Reason: " + reason);
             if (!playerView._playbackActive && !playerView.visible) {
                 return;
             }
@@ -312,7 +295,6 @@ Item {
                     playerView.rootApp.showActionErrorToast("Cannot play audio track. Check your Plex login or server connection.");
                 }
             } else if (reason === "eof") {
-                console.log(">>> MPV reached EOF, emitting mediaEnded()");
                 playerView.mediaEnded();
             }
         }
@@ -422,7 +404,7 @@ Item {
                 objectName: "playerErrorMessage"
                 text: playerView.playbackErrorMessage
                 textFormat: Text.PlainText
-                color: "#FFFFFF"
+                color: Theme.textPrimary
                 font.pixelSize: 15
                 wrapMode: Text.WordWrap
                 Layout.fillWidth: true
@@ -652,10 +634,10 @@ Item {
                     playerAudioMenu.popup(0, -playerAudioMenu.height)
                 }
 
-                Menu {
+                FlexMenu {
                     id: playerAudioMenu
                     objectName: "playerAudioMenu"
-                    background: Rectangle { color: "#222222"; radius: 4; border.color: "#444444" }
+                    menuMinWidth: 0
                     
                     Repeater {
                         model: {
@@ -666,21 +648,11 @@ Item {
                             }
                             return a;
                         }
-                        MenuItem {
+                        FlexMenuItem {
                             text: (playerView.currentAudioId === (index + 1).toString() ? "✓ " : "") + (modelData.extendedDisplayTitle || modelData.displayTitle || modelData.title || modelData.language)
-                            contentItem: Text {
-                                text: parent.text
-                                color: (playerView.currentAudioId === (index + 1).toString()) ? Theme.success : "white"
-                                font.pixelSize: 16
-                                font.bold: playerView.currentAudioId === (index + 1).toString()
-                                verticalAlignment: Text.AlignVCenter
-                                elide: Text.ElideRight
-                                maximumLineCount: 1
-                            }
-                            background: Rectangle {
-                                color: parent.highlighted ? "#444444" : "transparent"
-                                radius: 4
-                            }
+                            textColor: (playerView.currentAudioId === (index + 1).toString()) ? Theme.success : Theme.textPrimary
+                            font.bold: playerView.currentAudioId === (index + 1).toString()
+                            highlightColor: Theme.bgSelected
                             onClicked: {
                                 playerView.currentAudioId = (index + 1).toString()
                                 mpvObject.setProperty("aid", playerView.currentAudioId)
@@ -733,24 +705,16 @@ Item {
                     playerSubtitleMenu.popup(0, -playerSubtitleMenu.height)
                 }
 
-                Menu {
+                FlexMenu {
                     id: playerSubtitleMenu
                     objectName: "playerSubtitleMenu"
-                    background: Rectangle { color: "#222222"; radius: 4; border.color: "#444444" }
+                    menuMinWidth: 0
                     
-                    MenuItem {
+                    FlexMenuItem {
                         text: (playerView.currentSubId === "no" ? "✓ " : "") + "None"
-                        contentItem: Text {
-                            text: parent.text
-                            color: (playerView.currentSubId === "no") ? Theme.success : "white"
-                            font.pixelSize: 16
-                            font.bold: playerView.currentSubId === "no"
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                        background: Rectangle {
-                            color: parent.highlighted ? "#444444" : "transparent"
-                            radius: 4
-                        }
+                        textColor: (playerView.currentSubId === "no") ? Theme.success : Theme.textPrimary
+                        font.bold: playerView.currentSubId === "no"
+                        highlightColor: Theme.bgSelected
                         onClicked: {
                             playerView.currentSubId = "no"
                             mpvObject.setProperty("sid", "no")
@@ -766,7 +730,7 @@ Item {
                             }
                             return s;
                         }
-                        MenuItem {
+                        FlexMenuItem {
                             text: {
                                 var t = modelData.extendedDisplayTitle || modelData.displayTitle || modelData.title || modelData.language;
                                 if (modelData.forced && t.indexOf("Forced") === -1 && t.indexOf("forced") === -1) {
@@ -774,19 +738,9 @@ Item {
                                 }
                                 return (playerView.currentSubId === (index + 1).toString() ? "✓ " : "") + t;
                             }
-                            contentItem: Text {
-                                text: parent.text
-                                color: (playerView.currentSubId === (index + 1).toString()) ? Theme.success : "white"
-                                font.pixelSize: 16
-                                font.bold: playerView.currentSubId === (index + 1).toString()
-                                verticalAlignment: Text.AlignVCenter
-                                elide: Text.ElideRight
-                                maximumLineCount: 1
-                            }
-                            background: Rectangle {
-                                color: parent.highlighted ? "#444444" : "transparent"
-                                radius: 4
-                            }
+                            textColor: (playerView.currentSubId === (index + 1).toString()) ? Theme.success : Theme.textPrimary
+                            font.bold: playerView.currentSubId === (index + 1).toString()
+                            highlightColor: Theme.bgSelected
                             onClicked: {
                                 playerView.currentSubId = (index + 1).toString()
                                 mpvObject.setProperty("sid", playerView.currentSubId)
@@ -828,7 +782,7 @@ Item {
                     width: progressBar.availableWidth
                     height: implicitHeight
                     radius: 3
-                    color: "#444444"
+                    color: Theme.bgSelected
 
                     Rectangle {
                         width: progressBar.visualPosition * parent.width
@@ -885,7 +839,7 @@ Item {
                         width: volumeSlider.availableWidth
                         height: 4
                         radius: 2
-                        color: "#444444"
+                        color: Theme.bgSelected
                         Rectangle {
                             width: volumeSlider.visualPosition * parent.width
                             height: parent.height
@@ -913,7 +867,6 @@ Item {
                         var pos = (mouse.x - pad) / aw;
                         pos = Math.max(0, Math.min(1, pos));
                         var newVal = volumeSlider.from + pos * (volumeSlider.to - volumeSlider.from);
-                        console.log("VOLUME MOUSEAREA PRESSED! pos=" + pos + " newVal=" + newVal);
                         mpvObject.volume = newVal;
                         volumeSlider.value = newVal;
                         mouse.accepted = false;

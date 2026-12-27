@@ -14,7 +14,7 @@ TextEdit {
     selectByMouse: root.copyEnabled
     activeFocusOnTab: root.copyEnabled && root.text !== ""
     selectionColor: Theme.accent
-    selectedTextColor: "#111111"
+    selectedTextColor: Theme.textOnAccent
     wrapMode: TextEdit.WordWrap
     topPadding: 0
     bottomPadding: 0
@@ -137,9 +137,10 @@ TextEdit {
         }
     }
 
-    Menu {
+    FlexMenu {
         id: copyContextMenu
         objectName: "copyContextMenu"
+        menuMinWidth: 140
 
         onOpened: {
             root._menuOpening = false;
@@ -157,28 +158,10 @@ TextEdit {
             root._menuSelEnd = 0;
         }
 
-        background: Rectangle {
-            implicitWidth: 140
-            implicitHeight: 36
-            color: "#222222"
-            radius: 4
-            border.color: "#757575"
-            border.width: 1
-        }
-
-        MenuItem {
+        FlexMenuItem {
             objectName: "copyTextMenuItem"
             text: "Copy"
-            contentItem: Text {
-                text: parent.text
-                color: Theme.accent
-                font.pixelSize: 16
-                verticalAlignment: Text.AlignVCenter
-            }
-            background: Rectangle {
-                color: parent.highlighted ? "#333333" : "transparent"
-                radius: 4
-            }
+            highlightColor: Theme.bgHover
             onTriggered: {
                 var snap = root._menuSelectedSnapshot;
                 root._menuSelectedSnapshot = "";

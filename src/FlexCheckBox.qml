@@ -14,17 +14,17 @@ CheckBox {
 
     readonly property color uncheckedFillColor: "#262626"
     readonly property color uncheckedHoverFillColor: "#363636"
-    readonly property color uncheckedPressedFillColor: "#1E1E1E"
+    readonly property color uncheckedPressedFillColor: Theme.bgSurface
     readonly property color uncheckedBorderColor: "#888888"
     readonly property color checkedFillColor: Theme.accent
     readonly property color checkedHoverFillColor: Theme.accentHover
     readonly property color checkedPressedFillColor: Theme.accentPressed
     readonly property color accentBorderColor: Theme.accent
     readonly property color checkedMarkColor: "black"
-    readonly property color disabledFillColor: "#1E1E1E"
+    readonly property color disabledFillColor: Theme.bgSurface
     readonly property color disabledCheckedFillColor: "#3A3A3A"
-    readonly property color disabledBorderColor: "#444444"
-    readonly property color disabledTextColor: "#777777"
+    readonly property color disabledBorderColor: Theme.border
+    readonly property color disabledTextColor: Theme.textDisabled
 
     // Basic.CheckBox omits implicitIndicatorWidth from implicitWidth, which collapses
     // textless checkboxes (text === "") to width 0 inside RowLayouts.

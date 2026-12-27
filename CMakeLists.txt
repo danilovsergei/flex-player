@@ -33,7 +33,7 @@ set(APP_SOURCES
 set(APP_QML_FILES
     src/Main.qml src/TopToolbar.qml src/AppConfig.qml src/GlobalController.qml src/SettingsWindow.qml src/PlayerView.qml src/SidebarView.qml src/LibraryRail.qml src/ContinueWatchingRail.qml src/SearchPopup.qml src/SearchResultsView.qml src/MoviePosterDelegate.qml src/ArtistDetailsView.qml src/AlbumDetailsView.qml src/PlaylistDetailsView.qml src/PlaylistQueueView.qml src/PosterScrollController.qml src/FlexWheelHandler.qml src/CopyableText.qml src/CopyIconButton.qml src/CopyableHeading.qml src/ToastOverlay.qml src/PosterMutationTracker.qml
     src/MovieDetailsView.qml src/MatchMovieDialog.qml src/DetailsCastList.qml src/SeriesDetailsView.qml src/SeasonDetailsView.qml src/LibraryRecommendView.qml src/LibraryBrowserView.qml src/FixedFilterChip.qml src/ValueFilterChip.qml
-    src/AdvancedFilterChip.qml src/CollectionMoviesView.qml src/HomeView.qml src/ServerOfflineOverlay.qml src/MusicBrowserView.qml src/FlexComboBox.qml src/FlexButton.qml src/FlexCheckBox.qml src/FlexMenuItem.qml src/SavePlaylistDialog.qml src/TrackDetailsDialog.qml src/SettingsLibrariesTab.qml src/SettingsHotkeysTab.qml src/AddToCollectionDialog.qml src/Theme.js src/PlexUrlHelper.js src/PlexDetailsHelper.js
+    src/AdvancedFilterChip.qml src/CollectionMoviesView.qml src/HomeView.qml src/ServerOfflineOverlay.qml src/MusicBrowserView.qml src/FlexComboBox.qml src/FlexButton.qml src/FlexCheckBox.qml src/FlexMenu.qml src/FlexMenuItem.qml src/SavePlaylistDialog.qml src/TrackDetailsDialog.qml src/SettingsLibrariesTab.qml src/SettingsHotkeysTab.qml src/AddToCollectionDialog.qml src/Theme.js src/AppTabs.js src/PlexUrlHelper.js src/PlexDetailsHelper.js
 )
 
 set(APP_RESOURCES

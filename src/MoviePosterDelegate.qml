@@ -78,7 +78,7 @@ Item {
             visible: root.mIsMutating
             z: 5
             color: "#CC141414"
-            border.color: "#757575"
+            border.color: Theme.borderStrong
             border.width: 1
             radius: 8
             width: Math.min(root.width - 20, 46 + mutatingLabel.width)
@@ -146,7 +146,7 @@ Item {
                 var mType = (typeof model !== "undefined" && model.type !== undefined) ? model.type : type
                 return (mType === "show" || mType === "season" || mType === "album") ? 50 : 40
             }
-            color: "#cc000000"
+            color: Theme.scrimDark
 
             Column {
                 anchors.centerIn: parent
@@ -299,15 +299,9 @@ Item {
         return mTitle;
     }
 
-    Menu {
+    FlexMenu {
         id: contextMenu
         objectName: "contextMenu"
-        background: Rectangle {
-            implicitWidth: 200
-            color: "#222222"
-            radius: 4
-            border.color: "#757575"
-        }
 
 
         FlexMenuItem {
@@ -346,7 +340,6 @@ Item {
             enabled: visible
             onTriggered: {
                 var mContent = (typeof model !== "undefined" && model !== null && model.content !== undefined) ? model.content : ((typeof content !== "undefined") ? content : "")
-                console.warn('Firing editSmartCollectionRequested for ' + root.mRatingKey + ' with content ' + mContent);
                 root.editSmartCollectionRequested(root.mRatingKey, root.mTitle, mContent, root.mServerUrl)
             }
         }
@@ -374,7 +367,7 @@ Item {
             rightPadding: 8
             contentItem: Rectangle {
                 implicitHeight: 1
-                color: "#444444"
+                color: Theme.border
             }
         }
 
@@ -441,7 +434,7 @@ Item {
             anchors.fill: parent
             color: "black"
             radius: 4
-            border.color: "#444444"
+            border.color: Theme.border
             border.width: 1
         }
     }
@@ -465,7 +458,6 @@ Item {
                 var mType = ""
                 if (typeof model !== "undefined" && (typeof model !== "undefined" && model.type !== undefined)) mType = model.type
                 else if (typeof type !== "undefined") mType = type
-                console.warn("MoviePosterDelegate clicked! Resolved mType is: " + mType);
                 
                 var mRatingKey = ""
                 if (typeof model !== "undefined" && (typeof model !== "undefined" && model.ratingKey) !== undefined) mRatingKey = (typeof model !== "undefined" && model.ratingKey)
@@ -491,7 +483,6 @@ Item {
                 if (typeof model !== "undefined" && model.serverToken !== undefined) mServerToken = model.serverToken
                 else if (typeof serverToken !== "undefined") mServerToken = serverToken
                 
-                console.log("MoviePoster clicked! mType=" + mType + " mRatingKey=" + mRatingKey + " mServerUrl=" + mServerUrl + " token: " + (mServerToken ? "custom" : "none"))
                 
                 if (mType === "collection") {
                     root.openCollection(mRatingKey, mServerUrl, mServerToken)

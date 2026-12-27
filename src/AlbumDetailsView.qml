@@ -73,9 +73,7 @@ Item {
         req.setRequestHeader("X-Plex-Token", sToken);
         req.onreadystatechange = function() {
             if (req.readyState === XMLHttpRequest.DONE) {
-                if (req.status === 200) {
-                    console.log("Rating saved successfully to " + ratingValue);
-                } else {
+                if (req.status !== 200) {
                     console.error("Failed to save rating: " + req.status);
                 }
             }
@@ -141,7 +139,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: "#111111"
+        color: Theme.bgBase
     }
 
     Rectangle {
@@ -279,7 +277,7 @@ Item {
                             visible: detailsData && detailsData.year !== undefined
                             Text {
                                 text: "Year:"
-                                color: "#888888"
+                                color: Theme.textMuted
                                 font.pixelSize: 16
                                 font.bold: true
                             }
@@ -298,7 +296,7 @@ Item {
                             visible: detailsData && detailsData.studio !== undefined
                             Text {
                                 text: "Label:"
-                                color: "#888888"
+                                color: Theme.textMuted
                                 font.pixelSize: 16
                                 font.bold: true
                             }
@@ -317,7 +315,7 @@ Item {
                             visible: detailsData && detailsData.Style && detailsData.Style.length > 0
                             Text {
                                 text: "Style:"
-                                color: "#888888"
+                                color: Theme.textMuted
                                 font.pixelSize: 16
                                 font.bold: true
                                 Layout.alignment: Qt.AlignTop
@@ -340,7 +338,7 @@ Item {
                             
                             Text {
                                 text: "Rating:"
-                                color: "#888888"
+                                color: Theme.textMuted
                                 font.pixelSize: 16
                                 font.bold: true
                             }

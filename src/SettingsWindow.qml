@@ -13,7 +13,7 @@ Rectangle {
     property bool isTestEnvironment: !!(_hostRootApp && _hostRootApp.isTestMode)
     objectName: "settingsWindow"
     anchors.fill: parent
-    color: "#1e1e1e"
+    color: Theme.bgSurface
     visible: false
     z: 999
 
@@ -210,7 +210,6 @@ Rectangle {
                 settingsWindow.connectionState = 0
                 settingsWindow.connectionError = ""
             }
-            console.log("[Settings] Received " + servers.length + " servers from Plex");
             if (servers.length === 0) {
                 settingsWindow._connectionErrorRaw = true
                 settingsWindow.connectionError = "No Plex servers found on this account."
@@ -508,7 +507,6 @@ Rectangle {
                             model: localServersList
                             clip: true
                             delegate: RowLayout {
-                                    Component.onCompleted: console.log("[Settings] Created library delegate: " + model.title)
                                 width: serverCheckList.width
                                 height: 45
                                 spacing: 15
@@ -527,7 +525,7 @@ Rectangle {
                                 }
                                 property var serverNode: typeof connectionManager !== "undefined" ? connectionManager.getServer(modelData.name) : null
                                 property bool isOffline: serverNode ? !serverNode.isOnline : false
-                                Text { text: "🖥️ " + modelData.name + (isOffline ? " ❌" : ""); color: isOffline ? "#888" : "white"; font.pixelSize: 18; Layout.fillWidth: true }
+                                Text { text: "🖥️ " + modelData.name + (isOffline ? " ❌" : ""); color: isOffline ? Theme.textMuted : "white"; font.pixelSize: 18; Layout.fillWidth: true }
                                 FlexButton {
                                     variant: "secondary"
                                     text: "Test"

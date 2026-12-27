@@ -21,7 +21,7 @@ Popup {
     background: Rectangle {
         color: "#2e2e2e"
         radius: 10
-        border.color: "#444444"
+        border.color: Theme.border
         border.width: 1
     }
 
@@ -51,7 +51,7 @@ Popup {
             delegate: Rectangle {
                 width: ListView.view.width
                 height: 80
-                color: searchDelegateMouse.containsMouse ? "#444444" : "transparent"
+                color: searchDelegateMouse.containsMouse ? Theme.bgSelected : "transparent"
                 radius: 5
                 
                 RowLayout {
@@ -62,7 +62,7 @@ Popup {
                     Rectangle {
                         width: 48
                         height: 70
-                        color: "#1e1e1e"
+                        color: Theme.bgSurface
                         radius: 4
                         clip: true
                         
@@ -141,7 +141,7 @@ Popup {
             Layout.preferredHeight: 40
             visible: resultsList.count > 0
             background: Rectangle {
-                color: moreBtn.hovered ? "#333333" : "transparent"
+                color: moreBtn.hovered ? Theme.bgHover : "transparent"
                 radius: 5
             }
             contentItem: Text {
