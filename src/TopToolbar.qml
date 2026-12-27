@@ -11,6 +11,7 @@ Rectangle {
     z: 2
     
     property var rootApp
+    readonly property alias searchPopup: searchPopup
     property color plexOrange: "#E5A00D"
 
     signal settingsRequested()

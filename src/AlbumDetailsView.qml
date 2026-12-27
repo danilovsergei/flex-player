@@ -12,6 +12,12 @@ Item {
     property var rootApp: null
     property var appSettings: rootApp ? rootApp.appSettings : null
     property int albumLayoutMode: appSettings ? appSettings.albumLayoutMode : 0
+
+    FlexWheelHandler {
+        objectName: "albumDetailsWheelHandler"
+        parent: albumScrollView.contentItem
+        appSettings: root.appSettings
+    }
     
     Connections {
         target: root.appSettings

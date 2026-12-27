@@ -18,6 +18,14 @@ Item {
     property color plexOrange: "#E5A00D"
     property var collectionMoviesModel
     property Component movieDelegate
+    property var appSettings: null
+    property alias scrollGrid: collectionMoviesGrid
+
+    FlexWheelHandler {
+        objectName: "collectionMoviesWheelHandler"
+        parent: collectionMoviesGrid
+        appSettings: root.appSettings
+    }
 
     signal backToCollections()
 
@@ -61,6 +69,7 @@ Item {
             model: root.collectionMoviesModel
             delegate: root.movieDelegate
             clip: true
+            keyNavigationEnabled: false
             
             ScrollBar.vertical: ScrollBar {
                 active: hovered || collectionMoviesGrid.moving

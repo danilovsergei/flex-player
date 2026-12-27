@@ -8,6 +8,24 @@ Item {
     objectName: "musicBrowserView"
     focus: true
 
+    FlexWheelHandler {
+        objectName: "musicTreeWheelHandler"
+        parent: treeListView
+        appSettings: root.appSettings
+    }
+
+    FlexWheelHandler {
+        objectName: "plexPlaylistsWheelHandler"
+        parent: plexPlaylistsListView
+        appSettings: root.appSettings
+    }
+
+    FlexWheelHandler {
+        objectName: "musicRecommendedWheelHandler"
+        parent: musicRecommendedTab.contentItem
+        appSettings: root.appSettings
+    }
+
     ServerOfflineOverlay {
         connectionManager: typeof mainWindow !== "undefined" && mainWindow.controller ? mainWindow.controller.connectionManager : null
         serverName: typeof mainWindow !== "undefined" && mainWindow.controller ? mainWindow.controller.currentServerName : ""

@@ -10,6 +10,8 @@ Popup {
     height: Math.min(maxPopupHeight, Math.max(150, contentBasedHeight))
     padding: 0
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    enter: null
+    exit: null
 
     property var rootApp
     signal resultClicked(string ratingKey, string serverUrl, string type, string title)

@@ -8,6 +8,12 @@ Item {
     objectName: "playlistQueueView"
     property var appCtrl: null
     property var appSettings: null
+
+    FlexWheelHandler {
+        objectName: "playlistQueueWheelHandler"
+        parent: playlistView
+        appSettings: root.appSettings
+    }
     property bool isActiveView: visible
     property bool isAlbumMode: false
     property bool hideHeader: false

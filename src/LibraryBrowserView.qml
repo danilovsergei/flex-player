@@ -21,6 +21,13 @@ ColumnLayout {
     property bool advancedMatchAny: false
     property bool hdrFilterActive: false
     property alias testAdvancedFiltersModel: advancedFiltersModel
+    property alias scrollGrid: browserGrid
+
+    FlexWheelHandler {
+        objectName: "browserWheelHandler"
+        parent: browserGrid
+        appSettings: root.appSet
+    }
     property bool doviFilterActive: false
     property bool atmosFilterActive: false
     property bool inProgressFilterActive: false
@@ -614,6 +621,7 @@ ColumnLayout {
         cellWidth: 220
         cellHeight: 330
         clip: true
+        keyNavigationEnabled: false
         
         model: appCtrl ? appCtrl.libraryAllModel : null
         

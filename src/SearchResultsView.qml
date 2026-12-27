@@ -10,6 +10,13 @@ Item {
     
     property var rootApp
     property Component movieDelegate
+    property alias scrollGrid: searchResultsGrid
+
+    FlexWheelHandler {
+        objectName: "searchResultsWheelHandler"
+        parent: searchResultsGrid
+        appSettings: root.rootApp ? root.rootApp.appSettings : null
+    }
     property string currentFilter: "Top results"
 
     ListModel {
@@ -155,6 +162,7 @@ Item {
             model: filteredModel
             delegate: movieDelegate
             clip: true
+            keyNavigationEnabled: false
             
             ScrollBar.vertical: ScrollBar {
                 active: hovered || searchResultsGrid.moving

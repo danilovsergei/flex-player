@@ -17,6 +17,7 @@ Item {
     
     property int libraryTab: 0
     property alias browserView: libraryBrowserView // 0: Recommend, 1: Collections
+    readonly property var activeScrollFlickable: root.libraryTab === 0 ? recommendScrollView.contentItem : (root.libraryTab === 1 ? collectionsGrid : libraryBrowserView.scrollGrid)
     
     property string currentLibraryId: ""
     property string currentLibraryTitle: ""
@@ -30,6 +31,19 @@ Item {
     property var recentlyAddedModel
     property var collectionsModel
     property Component movieDelegate
+    property var appSettings: null
+
+    FlexWheelHandler {
+        objectName: "recommendWheelHandler"
+        parent: recommendScrollView.contentItem
+        appSettings: root.appSettings
+    }
+
+    FlexWheelHandler {
+        objectName: "collectionsWheelHandler"
+        parent: collectionsGrid
+        appSettings: root.appSettings
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -264,6 +278,7 @@ Item {
                 model: root.collectionsModel
                 delegate: root.movieDelegate
                 clip: true
+                keyNavigationEnabled: false
                 
                 ScrollBar.vertical: ScrollBar {
                     active: hovered || collectionsGrid.moving

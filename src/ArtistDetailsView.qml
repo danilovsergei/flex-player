@@ -11,6 +11,12 @@ Item {
 
     property var rootApp: null
     property string rawJson: "{}"
+
+    FlexWheelHandler {
+        objectName: "artistDetailsWheelHandler"
+        parent: artistScrollView.contentItem
+        appSettings: root.rootApp ? root.rootApp.appSettings : null
+    }
     property var detailsData: null
     property var albumsData: null
     property var similarArtistsData: null
@@ -149,6 +155,8 @@ Item {
     }
 
     ScrollView {
+        id: artistScrollView
+        objectName: "artistScrollView"
         anchors.top: topBar.bottom
         anchors.left: parent.left
         anchors.right: parent.right

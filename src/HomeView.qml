@@ -18,6 +18,7 @@ ScrollView {
     property string enabledLibraries: "{}"
     property Component movieDelegate
     property color plexOrange: "#E5A00D"
+    readonly property var scrollFlickable: root.contentItem
 
 
     signal openSettingsRequested()
@@ -47,6 +48,12 @@ ScrollView {
         objectName: "homeContentColumn"
         width: root.width
         spacing: 20
+
+        FlexWheelHandler {
+            objectName: "homeWheelHandler"
+            parent: root.contentItem
+            appSettings: root.rootApp ? root.rootApp.appSettings : null
+        }
 
         Item {
             id: emptyStateView

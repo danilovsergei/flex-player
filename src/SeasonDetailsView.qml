@@ -15,6 +15,13 @@ Item {
     property var episodesData: null
     property var epToPlay: null
     property var seriesData: null
+    property alias scrollGrid: episodesGrid
+
+    FlexWheelHandler {
+        objectName: "seasonEpisodesWheelHandler"
+        parent: episodesGrid
+        appSettings: root.rootApp ? root.rootApp.appSettings : null
+    }
 
     signal backRequested()
     signal playMediaRequested(string title, string mediaUrl, int viewOffset, string ratingKey, int duration, string audioId, string subId, var streams)
@@ -202,6 +209,7 @@ Item {
             Layout.fillHeight: true
             cellWidth: 320
             cellHeight: 220
+            keyNavigationEnabled: false
             
             model: episodesData ? episodesData : []
             

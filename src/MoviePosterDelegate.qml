@@ -299,6 +299,7 @@ Item {
 
         contentItem: Text {
             id: toolTipText
+            objectName: "posterToolTipContent"
             text: posterToolTip.text
             color: plexOrange
             font.pixelSize: 14

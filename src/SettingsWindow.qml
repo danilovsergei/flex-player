@@ -1067,6 +1067,100 @@ Rectangle {
                         }
                     }
 
+                    Text { text: "Scrolling:"; color: "#E5A00D"; font.pixelSize: 20; font.bold: true; Layout.topMargin: 20 }
+
+                    RowLayout {
+                        spacing: 15
+                        Text {
+                            text: "Scroll speed:"
+                            color: "white"
+                            font.pixelSize: 16
+                        }
+                        Slider {
+                            id: posterScrollSpeedSlider
+                            objectName: "posterScrollSpeedSlider"
+                            from: appSettings ? appSettings.minPosterScrollSpeed : 300
+                            to: appSettings ? appSettings.maxPosterScrollSpeed : 4000
+                            stepSize: 100
+                            snapMode: Slider.SnapAlways
+                            function clampSpeed(raw) {
+                                var def = appSettings ? appSettings.defaultPosterScrollSpeed : 1200
+                                var v = (raw && raw > 0) ? Math.round(raw) : def
+                                return Math.max(from, Math.min(to, v))
+                            }
+                            value: clampSpeed(appSettings ? appSettings.posterScrollSpeed : 1200)
+                            Layout.preferredWidth: 260
+                            implicitHeight: 36
+                            hoverEnabled: true
+                            Accessible.name: "Scroll speed"
+                            Accessible.description: "Controls mouse wheel and keyboard hold scroll speed, " + posterScrollSpeedSlider.from + " to " + posterScrollSpeedSlider.to + " pixels per second"
+                            HoverHandler {
+                                cursorShape: posterScrollSpeedSlider.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            }
+                            Connections {
+                                target: appSettings
+                                function onPosterScrollSpeedChanged() {
+                                    var clamped = posterScrollSpeedSlider.clampSpeed(appSettings.posterScrollSpeed)
+                                    if (Math.round(posterScrollSpeedSlider.value) !== clamped) {
+                                        posterScrollSpeedSlider.value = clamped
+                                    }
+                                }
+                            }
+                            onMoved: {
+                                if (appSettings) {
+                                    appSettings.posterScrollSpeed = Math.round(value)
+                                }
+                            }
+                            background: Rectangle {
+                                x: posterScrollSpeedSlider.leftPadding
+                                y: posterScrollSpeedSlider.topPadding + posterScrollSpeedSlider.availableHeight / 2 - height / 2
+                                implicitWidth: 260
+                                implicitHeight: 6
+                                width: posterScrollSpeedSlider.availableWidth
+                                height: implicitHeight
+                                radius: 3
+                                color: "#2e2e2e"
+                                border.width: 1
+                                border.color: posterScrollSpeedSlider.enabled ? "#6B6B6B" : "#4A4A4A"
+                                Rectangle {
+                                    width: posterScrollSpeedSlider.visualPosition * parent.width
+                                    height: parent.height
+                                    radius: 3
+                                    color: posterScrollSpeedSlider.enabled ? "#E5A00D" : "#7A6230"
+                                }
+                            }
+                            handle: Rectangle {
+                                x: posterScrollSpeedSlider.leftPadding + posterScrollSpeedSlider.visualPosition * (posterScrollSpeedSlider.availableWidth - width)
+                                y: posterScrollSpeedSlider.topPadding + posterScrollSpeedSlider.availableHeight / 2 - height / 2
+                                implicitWidth: 18
+                                implicitHeight: 18
+                                radius: 9
+                                color: !posterScrollSpeedSlider.enabled ? "#7A6230" : (posterScrollSpeedSlider.pressed ? "white" : "#E5A00D")
+                                border.width: posterScrollSpeedSlider.visualFocus ? 2 : (posterScrollSpeedSlider.hovered ? 1.5 : 0)
+                                border.color: posterScrollSpeedSlider.visualFocus ? "white" : "#F5D07A"
+                            }
+                        }
+                        Text {
+                            id: posterScrollSpeedValueText
+                            objectName: "posterScrollSpeedValueText"
+                            text: Math.round(posterScrollSpeedSlider.value) + " px/s"
+                            color: "#E5A00D"
+                            font.pixelSize: 16
+                            font.bold: true
+                            Layout.preferredWidth: 95
+                        }
+                    }
+
+                    Text {
+                        objectName: "posterScrollSpeedHintText"
+                        text: "Controls mouse wheel speed (" + Math.round(posterScrollSpeedSlider.value * (appSettings ? appSettings.wheelNotchSeconds : 0.2)) + " px/notch) and touchpad scroll scaling across library, details, and music views, plus Up/Down key hold speed on poster views (default: " + (appSettings ? appSettings.defaultPosterScrollSpeed : 1200) + " px/s)."
+                        color: "#9A9A9A"
+                        font.pixelSize: 13
+                        wrapMode: Text.Wrap
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 780
+                    }
+
                     Item { Layout.fillHeight: true }
                 }
             }

@@ -68,6 +68,7 @@ ApplicationWindow {
     property bool _autoCollapsedForMusic: false
     
     onCurrentTabChanged: {
+        mainWindow.syncPosterScrollFocus();
         if (currentTab !== 7 && _autoCollapsedForMusic) {
             mainWindow.sidebarCollapsed = false;
             _autoCollapsedForMusic = false;
@@ -324,6 +325,7 @@ ApplicationWindow {
             mainWindow.previousTab = mainWindow.currentTab;
             mainWindow.currentTab = 6;
         }
+        Qt.callLater(mainWindow.syncPosterScrollFocus);
     }
 
     property string currentCollectionId: ""
@@ -342,6 +344,7 @@ ApplicationWindow {
         console.warn("openCollection called with ratingKey:", ratingKey, "url:", url);
         controller.collectionMoviesModel.fetchEndpoint(url, token, "/library/collections/" + ratingKey + "/children");
         mainWindow.currentTab = 2;
+        Qt.callLater(mainWindow.syncPosterScrollFocus);
     }
     function openPlaylist(ratingKey, itemServerUrl, itemServerToken) {
         clearPendingSseDetailsRefresh();
@@ -404,10 +407,60 @@ ApplicationWindow {
     }
 
     onClosing: {
+        posterScrollController.stop()
         if (playerView.hdrWasEnabledByApp) {
             console.log("Main: App closing while HDR active. Disabling system HDR...")
             runHdrCommand(appSettings.hdrDisableCommand)
         }
+    }
+
+    onActiveChanged: {
+        if (!mainWindow.active) posterScrollController.stop()
+    }
+
+    function hasActivePopupOrOverlay() {
+        if (playerView.visible || settingsWindow.visible || matchMovieDialog.opened || topToolbar.searchPopup.opened) return true
+        var overlay = mainWindow.Overlay ? mainWindow.Overlay.overlay : null
+        if (overlay && overlay.children) {
+            for (var i = 0; i < overlay.children.length; i++) {
+                var child = overlay.children[i]
+                if (!child || !child.visible || !child.enabled) continue
+                if (child.contentItem && child.contentItem.objectName === "posterToolTipContent") continue
+                if (child.contentItem === topToolbar.searchPopup.contentItem && !topToolbar.searchPopup.opened) continue
+                if (child.contentItem === matchMovieDialog.contentItem && !matchMovieDialog.opened) continue
+                if (child.width > 0 && child.height > 0) return true
+            }
+        }
+        return false
+    }
+
+    function activePosterScrollTarget() {
+        if (currentTab === 0) return homeView.scrollFlickable
+        if (currentTab === 1) return libraryView.activeScrollFlickable
+        if (currentTab === 2) return collectionMoviesView.scrollGrid
+        if (currentTab === 5) return seasonDetailsView.scrollGrid
+        if (currentTab === 6) return searchResultsView.scrollGrid
+        return null
+    }
+
+    function syncPosterScrollFocus() {
+        posterScrollController.stop()
+        if (activePosterScrollTarget() !== null &&
+            rootLayout.visible &&
+            !hasActivePopupOrOverlay()) {
+            rootLayout.forceActiveFocus()
+        }
+    }
+
+    PosterScrollController {
+        id: posterScrollController
+        targetFlickable: mainWindow.activePosterScrollTarget()
+        speedPxPerSec: appSettings ? appSettings.posterScrollSpeed : 1200
+        minSpeedPxPerSec: appSettings ? appSettings.minPosterScrollSpeed : 300
+        maxSpeedPxPerSec: appSettings ? appSettings.maxPosterScrollSpeed : 4000
+        defaultSpeedPxPerSec: appSettings ? appSettings.defaultPosterScrollSpeed : 1200
+        enabled: rootLayout.visible && !playerView.visible && !settingsWindow.visible && !matchMovieDialog.opened
+        blockedCheck: function() { return mainWindow.hasActivePopupOrOverlay() }
     }
 
     function toggleFullScreen() {
@@ -700,6 +753,13 @@ ApplicationWindow {
         id: rootLayout
         anchors.fill: parent
         spacing: 0
+        focus: true
+        onVisibleChanged: {
+            if (!rootLayout.visible) posterScrollController.stop()
+            else Qt.callLater(mainWindow.syncPosterScrollFocus)
+        }
+        Keys.onPressed: function(event) { posterScrollController.handleKeyPress(event) }
+        Keys.onReleased: function(event) { posterScrollController.handleKeyRelease(event) }
 
 
         TopToolbar {
@@ -745,6 +805,7 @@ ApplicationWindow {
 
                 LibraryRecommendView {
                     id: libraryView
+                    appSettings: mainWindow.appSettings
                     currentLibraryId: controller.currentLibraryId
                     currentLibraryTitle: controller.currentLibraryTitle
                     currentLibraryType: controller.currentLibraryType
@@ -752,11 +813,13 @@ ApplicationWindow {
                     recentlyAddedModel: controller.libraryRecentModel
                     collectionsModel: controller.libraryCollectionsModel
                     movieDelegate: movieDelegate
+                    onLibraryTabChanged: mainWindow.syncPosterScrollFocus()
                 }
                 
 
                 CollectionMoviesView {
                     id: collectionMoviesView
+                    appSettings: mainWindow.appSettings
                     collectionMoviesModel: controller.collectionMoviesModel
                     movieDelegate: movieDelegate
                     onBackToCollections: currentTab = mainWindow.previousTab
@@ -944,6 +1007,7 @@ ApplicationWindow {
     MatchMovieDialog {
         id: matchMovieDialog
         connectionManager: controller.connectionManager
+        onClosed: Qt.callLater(mainWindow.syncPosterScrollFocus)
         onMatchSelected: function(guid, name, year) {
             var sUrl = matchMovieDialog.serverUrl;
             var sTok = matchMovieDialog.serverToken;
@@ -965,6 +1029,10 @@ ApplicationWindow {
         id: settingsWindow
         allLibrariesModel: controller.allLibrariesModel
         collectionsModel: controller.collectionsModel
+        onVisibleChanged: {
+            if (settingsWindow.visible) posterScrollController.stop()
+            else Qt.callLater(mainWindow.syncPosterScrollFocus)
+        }
     }
 
     Rectangle {
