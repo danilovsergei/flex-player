@@ -173,6 +173,36 @@ Rectangle {
         return { trimmedToken: trimmedToken, tokenChanged: tokenChanged }
     }
 
+    function _syncEnabledLibrariesTokens(tokenByServer) {
+        var libsChanged = false
+        try {
+            var libs = JSON.parse((settingsWindow._hostAppSettings && settingsWindow._hostAppSettings.enabledLibraries) ? settingsWindow._hostAppSettings.enabledLibraries : "{}")
+            if (libs && typeof libs === "object") {
+                var libKeys = Object.keys(libs)
+                for (var li = 0; li < libKeys.length; li++) {
+                    var libEntry = libs[libKeys[li]]
+                    if (!libEntry) continue
+                    var nextTok = (libEntry.serverName && tokenByServer && tokenByServer[libEntry.serverName]) ? tokenByServer[libEntry.serverName] : ""
+                    if (nextTok !== "") {
+                        if (libEntry.hasOwnProperty("serverToken") && libEntry.serverToken !== nextTok) {
+                            libEntry.serverToken = nextTok
+                            libsChanged = true
+                        }
+                    } else if (libEntry.hasOwnProperty("serverToken")) {
+                        delete libEntry.serverToken
+                        libsChanged = true
+                    }
+                }
+                if (libsChanged && settingsWindow._hostAppSettings) {
+                    settingsWindow._hostAppSettings.enabledLibraries = JSON.stringify(libs)
+                }
+            }
+        } catch (e) {
+            console.warn("[Settings] Failed to refresh enabledLibraries tokens:", e)
+        }
+        return libsChanged
+    }
+
     PlexAuth {
         id: plexAuth
         objectName: "plexAuth"
@@ -253,6 +283,8 @@ Rectangle {
                 settingsWindow.connectionState = 3
                 if (isUnsavedPreview) {
                     settingsWindow.resumePendingSavedRefreshIfNeeded()
+                } else {
+                    settingsWindow._syncEnabledLibrariesTokens({})
                 }
                 return
             }
@@ -300,29 +332,14 @@ Rectangle {
             }
             var tokenByServer = {}
             for (var ti = 0; ti < updatedList.length; ti++) {
-                if (updatedList[ti].accessToken) {
-                    tokenByServer[updatedList[ti].name] = updatedList[ti].accessToken
+                var srvTok = (updatedList[ti].accessToken !== undefined && updatedList[ti].accessToken !== null)
+                    ? String(updatedList[ti].accessToken).trim()
+                    : ""
+                if (srvTok !== "") {
+                    tokenByServer[updatedList[ti].name] = srvTok
                 }
             }
-            var libsChanged = false
-            try {
-                var libs = JSON.parse((settingsWindow._hostAppSettings && settingsWindow._hostAppSettings.enabledLibraries) ? settingsWindow._hostAppSettings.enabledLibraries : "{}")
-                if (libs && typeof libs === "object") {
-                    var libKeys = Object.keys(libs)
-                    for (var li = 0; li < libKeys.length; li++) {
-                        var libEntry = libs[libKeys[li]]
-                        if (libEntry && libEntry.serverName && tokenByServer[libEntry.serverName] && libEntry.serverToken !== tokenByServer[libEntry.serverName]) {
-                            libEntry.serverToken = tokenByServer[libEntry.serverName]
-                            libsChanged = true
-                        }
-                    }
-                    if (libsChanged && settingsWindow._hostAppSettings) {
-                        settingsWindow._hostAppSettings.enabledLibraries = JSON.stringify(libs)
-                    }
-                }
-            } catch (e) {
-                console.warn("[Settings] Failed to refresh enabledLibraries tokens:", e)
-            }
+            var libsChanged = settingsWindow._syncEnabledLibrariesTokens(tokenByServer)
             try {
                 var savedPlaylist = JSON.parse((settingsWindow._hostAppSettings && settingsWindow._hostAppSettings.defaultPlaylist) ? settingsWindow._hostAppSettings.defaultPlaylist : "[]")
                 if (Array.isArray(savedPlaylist)) {

@@ -48,7 +48,8 @@ public:
         // Headless CI stabilization: Use "null" video output when testing to avoid
         // initialization failures when no physical GPU or display context is present.
         const QString testModeVal = qEnvironmentVariable("FLEX_PLAYER_TEST_MODE");
-        if (!testModeVal.isEmpty() && testModeVal != QStringLiteral("0")) {
+        const bool isTestMode = (!testModeVal.isEmpty() && testModeVal != QStringLiteral("0"));
+        if (isTestMode) {
             setProperty("vo", "null");
             setProperty("ao", "null");
         } else {
@@ -57,10 +58,12 @@ public:
         setProperty("target-colorspace-hint", "yes");
         setProperty("hwdec", "auto-safe");
 
-        QString configDir = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + "/flex-player/mpv";
-        QDir().mkpath(configDir);
+        const QString configBase = isTestMode
+            ? QStandardPaths::writableLocation(QStandardPaths::TempLocation) + "/flex-player-test/mpv"
+            : QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + "/flex-player/mpv";
+        QDir().mkpath(configBase);
         setProperty("config", "yes");
-        setProperty("config-dir", configDir);
+        setProperty("config-dir", configBase);
 
         observeProperty("duration", MPV_FORMAT_DOUBLE);
         observeProperty("time-pos", MPV_FORMAT_DOUBLE);

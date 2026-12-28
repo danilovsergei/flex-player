@@ -617,9 +617,7 @@ Item {
             }
             var sOwned = serverOwnedByName[sName] === true;
             var acctTok = (appSettings && appSettings.token) ? String(appSettings.token).trim() : "";
-            var rawLibTok = (lib.serverToken !== undefined && lib.serverToken !== null) ? String(lib.serverToken).trim() : "";
-            var libTok = (rawLibTok !== "" && (sOwned || rawLibTok !== acctTok)) ? rawLibTok : "";
-            var sToken = serverTokensByName[sName] || libTok || (sOwned ? acctTok : "");
+            var sToken = serverTokensByName[sName] || (sOwned ? acctTok : "");
             if (!activeServersMap[sName]) activeServersMap[sName] = { url: sUrl, token: sToken };
             
             libArray.push({

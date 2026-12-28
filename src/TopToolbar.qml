@@ -145,6 +145,10 @@ Rectangle {
                 Layout.preferredWidth: 30
                 Layout.preferredHeight: 30
                 objectName: "refreshButton"
+                Accessible.name: "Refresh"
+                ToolTip.visible: hovered
+                ToolTip.text: "Refresh"
+                ToolTip.delay: 500
                 padding: 0
                 background: Rectangle { color: "transparent" }
                 contentItem: Image {
@@ -165,6 +169,10 @@ Rectangle {
             Button {
                 id: settingsButton
                 objectName: "settingsButton"
+                Accessible.name: "Settings"
+                ToolTip.visible: hovered
+                ToolTip.text: "Settings"
+                ToolTip.delay: 500
                 Layout.preferredWidth: 30
                 Layout.preferredHeight: 30
                 padding: 0

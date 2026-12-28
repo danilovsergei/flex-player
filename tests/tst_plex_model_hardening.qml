@@ -1195,4 +1195,91 @@ TestCase {
             fakeSet.destroy()
         }
     }
+
+    function test_revoked_or_removed_server_scrubs_enabled_libraries_token_and_startup_ignores_stale_lib_token() {
+        var settingsWindow = findChild(app, "settingsWindow")
+        var plexAuth = findChild(settingsWindow, "plexAuth")
+        verify(settingsWindow !== null && plexAuth !== null)
+        var origToken = app.appSettings.token
+        var origServerList = app.appSettings.serverList
+        var origEnabledLibs = app.appSettings.enabledLibraries
+        var tabComp = Qt.createComponent("qrc:/qt/qml/flex_player_test_module/src/SettingsLibrariesTab.qml")
+        compare(tabComp.status, Component.Ready)
+        var fakeLibSet = Qt.createQmlObject('import QtQuick; QtObject { property string token: "mocktoken"; property string enabledLibraries: "{}" }', this)
+        var libTab = tabComp.createObject(Window.contentItem, {
+            width: 800,
+            height: 600,
+            visible: true,
+            appSettings: fakeLibSet,
+            localServersList: [{
+                name: "CleanSrv",
+                enabled: true,
+                owned: true,
+                accessToken: "srv-secret-tok",
+                connections: [{ protocol: "https", address: "127.0.0.1", port: 32400, local: true }]
+            }]
+        })
+        try {
+            // Case A: startupLogic ignores stale enabledLibraries.serverToken on revoked shared server
+            app.appSettings.token = "acct-tok"
+            app.appSettings.serverList = JSON.stringify([
+                { name: "SharedRevoked", enabled: true, owned: false, sourceTitle: "Bob", accessToken: "", connections: [{ protocol: "https", address: "127.0.0.1", port: 32400, local: true }] }
+            ])
+            app.appSettings.enabledLibraries = JSON.stringify({
+                "SharedRevoked_1": { id: "1", type: "movie", title: "Bob Movies", serverName: "SharedRevoked", serverUrl: "https://127.0.0.1:32400", serverToken: "revoked-stale-tok" }
+            })
+            app.controller.startupLogic()
+            compare(app.controller.homeLibrariesList.length, 1)
+            compare(app.controller.homeLibrariesList[0].serverToken, "", "startupLogic must never fall back to stale enabledLibraries.serverToken")
+            compare(app.controller.activeServersList[0].serverToken, "", "activeServersList must never reuse stale enabledLibraries.serverToken")
+
+            // Case B1: serversReceived with empty accessToken strips stale serverToken
+            plexAuth.serversReceived([{ name: "SharedRevoked", product: "Plex Media Server", accessToken: "", owned: false, sourceTitle: "Bob", connections: [] }])
+            var afterRevoke = JSON.parse(app.appSettings.enabledLibraries)
+            compare(afterRevoke["SharedRevoked_1"].serverToken, undefined, "Empty server accessToken must strip stale enabledLibraries.serverToken")
+
+            // Case B2: server disappearing from account strips stale serverToken
+            app.appSettings.enabledLibraries = JSON.stringify({
+                "RemovedSrv_1": { id: "1", type: "movie", title: "Old Movies", serverName: "RemovedSrv", serverUrl: "https://127.0.0.1:32400", serverToken: "stale-removed-tok" }
+            })
+            plexAuth.serversReceived([{ name: "OtherSrv", product: "Plex Media Server", accessToken: "other-tok", owned: true, sourceTitle: "", connections: [] }])
+            var afterRemove = JSON.parse(app.appSettings.enabledLibraries)
+            compare(afterRemove["RemovedSrv_1"].serverToken, undefined, "Removed server must strip stale enabledLibraries.serverToken")
+
+            // Case B3: servers.length === 0 strips stale serverToken
+            app.appSettings.enabledLibraries = JSON.stringify({
+                "RemovedSrv_1": { id: "1", type: "movie", title: "Old Movies", serverName: "RemovedSrv", serverUrl: "https://127.0.0.1:32400", serverToken: "stale-empty-tok" }
+            })
+            plexAuth.serversReceived([])
+            var afterEmpty = JSON.parse(app.appSettings.enabledLibraries)
+            compare(afterEmpty["RemovedSrv_1"].serverToken, undefined, "Empty server list must strip stale enabledLibraries.serverToken")
+
+            // Case C: SettingsLibrariesTab save never writes serverToken into enabledLibraries
+            var srvList = findChild(libTab, "serverLibrariesList")
+            verify(srvList !== null)
+            srvList.forceLayout()
+            var cb = null
+            tryVerify(function() {
+                cb = findChild(libTab, "libraryCheckbox")
+                return cb !== null && cb.enabled
+            }, 5000, "Library checkbox should load from mock server")
+            cb.toggle()
+            cb.toggled()
+            var saveBtn = findChild(libTab, "saveLibrariesButton")
+            verify(saveBtn !== null)
+            saveBtn.clicked()
+            var savedLibs = JSON.parse(fakeLibSet.enabledLibraries)
+            var savedKeys = Object.keys(savedLibs)
+            verify(savedKeys.length >= 1, "Saving checked library must persist an entry")
+            compare(savedLibs[savedKeys[0]].serverToken, undefined, "SettingsLibrariesTab must not persist serverToken into enabledLibraries")
+            compare(savedLibs[savedKeys[0]].serverName, "CleanSrv")
+            verify(savedLibs[savedKeys[0]].id !== undefined && savedLibs[savedKeys[0]].serverUrl !== "")
+        } finally {
+            libTab.destroy()
+            fakeLibSet.destroy()
+            app.appSettings.token = origToken
+            app.appSettings.serverList = origServerList
+            app.appSettings.enabledLibraries = origEnabledLibs
+        }
+    }
 }

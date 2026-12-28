@@ -285,8 +285,7 @@ ColumnLayout {
                                     "type": model.type,
                                     "title": model.title,
                                     "serverName": serverDelegateRoot.serverName,
-                                    "serverUrl": serverDelegateRoot.serverUrl,
-                                    "serverToken": serverDelegateRoot.serverToken
+                                    "serverUrl": serverDelegateRoot.serverUrl
                                 }
                             } else {
                                 delete map[uniqueKey]

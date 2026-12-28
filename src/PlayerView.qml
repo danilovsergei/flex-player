@@ -550,6 +550,7 @@ Item {
 
     function stopPlayback() {
         var hadError = playerView.hasPlaybackError
+        singleClickTimer.stop()
         revealTimer.stop()
         playerView._playbackActive = false
         playerView._isAudioPlayback = false
@@ -568,6 +569,7 @@ Item {
             playerView.rootApp.runHdrCommand(playerView.rootApp.appSettings.hdrDisableCommand)
             playerView.hdrWasEnabledByApp = false
         }
+        singleClickTimer.stop()
         revealTimer.stop()
         var wasActive = playerView._playbackActive || playerView.visible
         playerView._playbackActive = false

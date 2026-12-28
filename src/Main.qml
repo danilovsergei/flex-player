@@ -441,6 +441,7 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: appSettings.fullscreenHotkey
+        enabled: !settingsWindow.visible
         onActivated: toggleFullScreen()
     }
     
@@ -506,6 +507,7 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: appSettings.refreshHotkey
+        enabled: !settingsWindow.visible
         onActivated: refreshPage()
     }
     
