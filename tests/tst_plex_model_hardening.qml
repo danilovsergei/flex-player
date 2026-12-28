@@ -1368,4 +1368,37 @@ TestCase {
             app.appSettings.defaultPlaylist = origDefaultPlaylist
         }
     }
+
+    function test_plex_model_sanitizes_invalid_utf8_json_and_still_rejects_corrupt_json() {
+        var model = app.controller.libraryAllModel
+        verify(model !== null, "libraryAllModel should exist")
+        var loadedSpy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "endpointLoaded" }', this)
+        var failedSpy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "requestFailed" }', this)
+        loadedSpy.target = model
+        failedSpy.target = model
+        try {
+            model.fetchEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/invalid_utf8_json")
+            tryVerify(function() {
+                return loadedSpy.count >= 1
+            }, 5000, "endpointLoaded should fire for /tests/invalid_utf8_json")
+            compare(loadedSpy.signalArguments[0][0], true, "endpointLoaded should report isLatest=true")
+            compare(failedSpy.count, 0, "Invalid UTF-8 bytes in valid JSON should be sanitized without emitting requestFailed")
+            compare(model.rowCount(), 1, "Sanitized response should populate 1 movie item")
+            compare(model.get(0).ratingKey, "901")
+            compare(model.get(0).title, "Caf\uFFFD Movie")
+            compare(model.get(0).mediaUrl, "https://127.0.0.1:32400/library/parts/901/file.mkv?X-Plex-Token=mocktoken")
+
+            loadedSpy.clear()
+            failedSpy.clear()
+            model.fetchEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/invalid_utf8_corrupt_json")
+            tryVerify(function() {
+                return failedSpy.count >= 1
+            }, 5000, "Structurally corrupt JSON with invalid UTF-8 must still emit requestFailed")
+            compare(failedSpy.signalArguments[0][0], "fetchEndpoint")
+            compare(failedSpy.signalArguments[0][1], 200)
+        } finally {
+            loadedSpy.destroy()
+            failedSpy.destroy()
+        }
+    }
 }

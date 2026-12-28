@@ -157,6 +157,22 @@ QString formatReplyError(const QNetworkReply *reply) {
         ? QStringLiteral("HTTP %1: %2").arg(httpStatus).arg(reply->errorString())
         : reply->errorString();
 }
+
+QJsonDocument parsePlexJson(const QByteArray &rawData, QJsonParseError *parseError, const QString &logPath = QString()) {
+    QJsonParseError localError;
+    QJsonDocument doc = QJsonDocument::fromJson(rawData, &localError);
+    if (localError.error == QJsonParseError::IllegalUTF8String) {
+        qWarning() << "[PlexModel] Sanitizing invalid UTF-8 bytes in JSON response for"
+                   << (logPath.isEmpty() ? QStringLiteral("(unknown)") : logPath)
+                   << "at offset:" << localError.offset;
+        const QByteArray sanitized = QString::fromUtf8(rawData).toUtf8();
+        doc = QJsonDocument::fromJson(sanitized, &localError);
+    }
+    if (parseError) {
+        *parseError = localError;
+    }
+    return doc;
+}
 }
 
 void PlexModel::emitQueuedPlaylistError(quint64 requestId, const QString &message) {
@@ -179,7 +195,7 @@ void PlexModel::withMachineIdentifier(const QString &effectiveUrl, const QString
         const int httpStatus = rootReply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const bool ok = (rootReply->error() == QNetworkReply::NoError) && (httpStatus >= 200 && httpStatus < 300);
         if (ok) {
-            QJsonDocument doc = QJsonDocument::fromJson(rootReply->readAll());
+            QJsonDocument doc = parsePlexJson(rootReply->readAll(), nullptr, QStringLiteral("/"));
             QJsonObject mc = doc.object()["MediaContainer"].toObject();
             QString machineId = mc["machineIdentifier"].toString();
             if (!machineId.isEmpty()) {
@@ -559,10 +575,10 @@ void PlexModel::onReplyFinished(QNetworkReply *reply) {
     QByteArray rawData = reply->readAll();
     
     QJsonParseError parseError;
-    QJsonDocument jsonDoc = QJsonDocument::fromJson(rawData, &parseError);
+    QJsonDocument jsonDoc = parsePlexJson(rawData, &parseError, reply->request().url().path());
     if (!jsonDoc.isObject()) {
-        qDebug() << "[PlexModel] Error: Response is not a JSON object. Parse Error:" << parseError.errorString() << "at offset:" << parseError.offset;
-        const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        qDebug() << "[PlexModel] Error: Response is not a JSON object for" << reply->request().url().path()
+                 << "Parse Error:" << parseError.errorString() << "at offset:" << parseError.offset;
         const QString errMsg = (parseError.error != QJsonParseError::NoError)
             ? parseError.errorString()
             : QStringLiteral("Response is not a JSON object");

@@ -115,6 +115,28 @@ def handle_early_test_get(handler, early_path):
         handler.wfile.write(body)
         return True
 
+    if early_path == "/tests/invalid_utf8_json":
+        body = (
+            b'{"MediaContainer":{"Metadata":[{"ratingKey":"901","type":"movie",'
+            b'"title":"Caf\xe9 Movie","Media":[{"Part":[{"file":"/media/bad_\xff_name.mkv",'
+            b'"key":"/library/parts/901/file.mkv"}]}]}]}}'
+        )
+        handler.send_response(200)
+        handler.send_header("Content-type", "application/json")
+        handler.send_header("Content-Length", str(len(body)))
+        handler.end_headers()
+        handler.wfile.write(body)
+        return True
+
+    if early_path == "/tests/invalid_utf8_corrupt_json":
+        body = b'{"MediaContainer":{"Metadata":[{"title":"Caf\xe9'
+        handler.send_response(200)
+        handler.send_header("Content-type", "application/json")
+        handler.send_header("Content-Length", str(len(body)))
+        handler.end_headers()
+        handler.wfile.write(body)
+        return True
+
     return False
 
 
