@@ -1,6 +1,7 @@
 import QtQuick
 import "AppTabs.js" as AppTabs
 import "PlexDetailsHelper.js" as PlexDetailsHelper
+import "PlexUrlHelper.js" as PlexUrlHelper
 
 Item {
     id: coordinator
@@ -42,8 +43,8 @@ Item {
         var primaryUrl = (hostWindow && hostWindow.controller && hostWindow.controller.connectionManager)
             ? hostWindow.controller.connectionManager.activeUrl
             : "";
-        primaryUrl = primaryUrl.replace(/\/+$/, "");
-        var candidate = (url || "").replace(/\/+$/, "");
+        primaryUrl = PlexUrlHelper.normalizeUrl(primaryUrl);
+        var candidate = PlexUrlHelper.normalizeUrl(url);
         return primaryUrl !== "" && (candidate === "" || candidate === primaryUrl);
     }
 

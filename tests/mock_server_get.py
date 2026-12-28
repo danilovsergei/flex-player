@@ -157,6 +157,30 @@ def handle_special_get(handler, path, query):
         })
         return True
 
+    if path == "/tests/external_urls":
+        state.send_json(handler, 200, {
+            "MediaContainer": {
+                "size": 2,
+                "Metadata": [
+                    {
+                        "ratingKey": "900",
+                        "type": "movie",
+                        "title": "Relative URL Movie",
+                        "thumb": "/library/metadata/900/thumb",
+                        "Media": [{"Part": [{"key": "/library/parts/900/file.mkv"}]}],
+                    },
+                    {
+                        "ratingKey": "901",
+                        "type": "movie",
+                        "title": "External URL Movie",
+                        "thumb": "https://cdn.external.example/poster.jpg",
+                        "Media": [{"Part": [{"key": "https://cdn.external.example/video.mkv"}]}],
+                    },
+                ],
+            }
+        })
+        return True
+
     if path == "/tests/watched_state":
         state.send_json(handler, 200, {
             "watchedOverrideCount": len(state.WATCHED_OVERRIDES),

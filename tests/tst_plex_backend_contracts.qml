@@ -309,6 +309,8 @@ TestCase {
         verify(testConnManager.isAllowedSslUrl("https://abc-123.plex.direct:32400/identity"), "*.plex.direct must be allowed")
 
         verify(!testConnManager.isAllowedSslUrl("https://plex.tv/api/v2/pins"), "Public plex.tv must keep TLS verification")
+        verify(!testConnManager.isAllowedSslUrl("https://plex.tv./api/v2/pins"), "Trailing-dot plex.tv. must keep TLS verification")
+        verify(!testConnManager.isAllowedSslUrl("https://PLEX.TV./api/v2/pins"), "Uppercase trailing-dot PLEX.TV. must keep TLS verification")
         verify(!testConnManager.isAllowedSslUrl("https://metadata.provider.plex.tv/library"), "*.plex.tv must keep TLS verification")
         verify(!testConnManager.isAllowedSslUrl("https://evil.example/payload"), "Arbitrary public host must keep TLS verification")
 
@@ -398,5 +400,63 @@ TestCase {
 
         ctrl.loadLibraryContent("2", "Primary Movies", "movie", "", "prim_2", "", "Primary")
         compare(ctrl.currentServerToken, "primary-secret-token", "Primary server with empty override may use appSettings.token")
+    }
+
+    function test_plex_model_does_not_leak_token_to_external_urls() {
+        var model = Qt.createQmlObject('import flex.plex 1.0; PlexModel {}', testRoot, "extUrlModel")
+        try {
+            model.fetchEndpoint("https://127.0.0.1:32400", "tok with&chars", "/tests/external_urls")
+            tryVerify(function() { return model.rowCount() === 2 }, 5000, "Mock /tests/external_urls should return 2 items")
+
+            var rel = model.get(0)
+            compare(String(rel.thumbUrl), "https://127.0.0.1:32400/library/metadata/900/thumb?X-Plex-Token=tok%20with%26chars",
+                    "Relative thumbUrl must receive percent-encoded X-Plex-Token")
+            compare(String(rel.mediaUrl), "https://127.0.0.1:32400/library/parts/900/file.mkv?X-Plex-Token=tok%20with%26chars",
+                    "Relative mediaUrl must receive percent-encoded X-Plex-Token")
+
+            var ext = model.get(1)
+            compare(String(ext.thumbUrl), "https://cdn.external.example/poster.jpg", "External thumbUrl must never receive X-Plex-Token")
+            compare(String(ext.mediaUrl), "https://cdn.external.example/video.mkv", "External mediaUrl must never receive X-Plex-Token")
+        } finally {
+            model.destroy()
+        }
+    }
+
+    function test_poster_mutation_tracker_isolates_secondary_server_token() {
+        var trackerComp = Qt.createComponent("qrc:/qt/qml/flex_player_test_module/src/PosterMutationTracker.qml")
+        compare(trackerComp.status, Component.Ready, "PosterMutationTracker.qml must load cleanly")
+
+        var calls = []
+        var fakeDetailsModel = {
+            setWatchedState: function(url, tok, rk, w) { calls.push({ op: "watched", url: url, tok: tok, rk: rk, w: w }) },
+            unmatchItem: function(url, tok, rk) { calls.push({ op: "unmatch", url: url, tok: tok, rk: rk }) }
+        }
+        var tracker = createTemporaryObject(trackerComp, testRoot, {
+            appSettings: { serverUrl: "https://primary.invalid:32400", token: "primary-secret" },
+            appController: {
+                currentServerUrl: "https://primary.invalid:32400",
+                currentServerToken: "primary-secret",
+                connectionManager: { activeUrl: "https://primary.invalid:32400" },
+                detailsModel: fakeDetailsModel
+            }
+        })
+        verify(tracker !== null)
+        var matchCalls = []
+        tracker.openMatchDialogRequested.connect(function(url, tok, rk) {
+            matchCalls.push({ url: url, tok: tok, rk: rk })
+        })
+
+        // Secondary server without its own token must abort all 3 actions without leaking primary token
+        tracker.requestWatched("101", true, "https://secondary.invalid:32400", "")
+        tracker.requestUnmatch("101", "https://secondary.invalid:32400", "")
+        tracker.requestMatch("101", "Title", "2020", "https://secondary.invalid:32400", "", "")
+        compare(calls.length, 0, "Secondary server without token must not invoke setWatchedState/unmatchItem")
+        compare(matchCalls.length, 0, "Secondary server without token must not open match dialog with leaked token")
+
+        // Secondary server WITH its own distinct token must succeed with that token only
+        tracker.requestWatched("101", true, "https://secondary.invalid:32400", "sec-tok")
+        compare(calls.length, 1)
+        compare(calls[0].url, "https://secondary.invalid:32400")
+        compare(calls[0].tok, "sec-tok")
     }
 }

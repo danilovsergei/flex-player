@@ -27,6 +27,9 @@ QString normalizeSslHost(const QString &host) {
     if (normalized.startsWith(QLatin1Char('[')) && normalized.endsWith(QLatin1Char(']'))) {
         normalized = normalized.mid(1, normalized.size() - 2);
     }
+    while (normalized.endsWith(QLatin1Char('.'))) {
+        normalized.chop(1);
+    }
     return normalized;
 }
 
@@ -34,23 +37,8 @@ bool isBlockedPublicSslHost(const QString &host) {
     return host == QLatin1String("plex.tv")
         || host.endsWith(QLatin1String(".plex.tv"));
 }
-}
 
-void PlexConnectionManager::registerAllowedSslHost(const QString &host) {
-    const QString normalized = normalizeSslHost(host);
-    if (normalized.isEmpty() || isBlockedPublicSslHost(normalized)) return;
-    QMutexLocker locker(&allowedSslHostsMutex());
-    if (allowedSslHosts().size() >= kMaxAllowedSslHosts && !allowedSslHosts().contains(normalized)) {
-        return;
-    }
-    allowedSslHosts().insert(normalized);
-}
-
-bool PlexConnectionManager::shouldIgnoreSslErrorsForUrl(const QUrl &url) {
-    if (!url.isValid()) return false;
-    const QString host = normalizeSslHost(url.host());
-    if (host.isEmpty() || isBlockedPublicSslHost(host)) return false;
-
+bool isImplicitlyAllowedSslHost(const QString &host) {
     if (host == QLatin1String("localhost")
         || host.endsWith(QLatin1String(".plex.direct"))
         || host.endsWith(QLatin1String(".local"))) {
@@ -74,6 +62,25 @@ bool PlexConnectionManager::shouldIgnoreSslErrorsForUrl(const QUrl &url) {
             }
         }
     }
+    return false;
+}
+}
+
+void PlexConnectionManager::registerAllowedSslHost(const QString &host) {
+    const QString normalized = normalizeSslHost(host);
+    if (normalized.isEmpty() || isBlockedPublicSslHost(normalized) || isImplicitlyAllowedSslHost(normalized)) return;
+    QMutexLocker locker(&allowedSslHostsMutex());
+    if (allowedSslHosts().size() >= kMaxAllowedSslHosts && !allowedSslHosts().contains(normalized)) {
+        return;
+    }
+    allowedSslHosts().insert(normalized);
+}
+
+bool PlexConnectionManager::shouldIgnoreSslErrorsForUrl(const QUrl &url) {
+    if (!url.isValid()) return false;
+    const QString host = normalizeSslHost(url.host());
+    if (host.isEmpty() || isBlockedPublicSslHost(host)) return false;
+    if (isImplicitlyAllowedSslHost(host)) return true;
 
     QMutexLocker locker(&allowedSslHostsMutex());
     return allowedSslHosts().contains(host);
@@ -460,22 +467,29 @@ void PlexConnectionManager::syncServers(const QString &serverListJson, const QSt
                 m_servers.insert(name, node);
             }
 
-            QString stoken = s.contains("accessToken") ? s["accessToken"].toString() : globalToken;
+            const QString candidateToken = s["accessToken"].toString();
+            QString stoken = !candidateToken.isEmpty() ? candidateToken : globalToken;
             node->setToken(stoken);
 
             QVariantList conns = s["connections"].toArray().toVariantList();
             for (const QVariant &cv : conns) {
                 const QVariantMap cm = cv.toMap();
                 const QString addr = normalizeSslHost(cm.value("address").toString());
-                if (!addr.isEmpty() && !isBlockedPublicSslHost(addr) && nextAllowedHosts.size() < kMaxAllowedSslHosts) {
+                if (!addr.isEmpty() && !isBlockedPublicSslHost(addr) && !isImplicitlyAllowedSslHost(addr) && nextAllowedHosts.size() < kMaxAllowedSslHosts) {
                     nextAllowedHosts.insert(addr);
                 }
                 const QString uriHost = normalizeSslHost(QUrl(cm.value("uri").toString()).host());
-                if (!uriHost.isEmpty() && !isBlockedPublicSslHost(uriHost) && nextAllowedHosts.size() < kMaxAllowedSslHosts) {
+                if (!uriHost.isEmpty() && !isBlockedPublicSslHost(uriHost) && !isImplicitlyAllowedSslHost(uriHost) && nextAllowedHosts.size() < kMaxAllowedSslHosts) {
                     nextAllowedHosts.insert(uriHost);
                 }
             }
             node->startProbe(conns);
+        }
+    }
+    if (m_primaryNode && !m_primaryNode->activeUrl().isEmpty()) {
+        const QString primaryHost = normalizeSslHost(QUrl(m_primaryNode->activeUrl()).host());
+        if (!primaryHost.isEmpty() && !isBlockedPublicSslHost(primaryHost) && !isImplicitlyAllowedSslHost(primaryHost) && nextAllowedHosts.size() < kMaxAllowedSslHosts) {
+            nextAllowedHosts.insert(primaryHost);
         }
     }
     {

@@ -742,4 +742,93 @@ TestCase {
         }
         compare(titles.join(","), "A1,A2,B1", "Tracks must arrive in strict depth-first order");
     }
+
+    function test_music_browser_load_folder_discards_stale_and_collapsed_inserts() {
+        var mbvComp = Qt.createComponent("qrc:/qt/qml/flex_player_test_module/src/MusicBrowserView.qml");
+        compare(mbvComp.status, Component.Ready, "MusicBrowserView.qml must load cleanly");
+
+        var pendingCallbacks = [];
+        var fakeConnMgr = {
+            activeUrl: "https://192.0.2.5:32400",
+            requestJson: function(method, url, token, cb) {
+                pendingCallbacks.push({ url: url, cb: cb });
+            }
+        };
+        var fakeCtrl = Qt.createQmlObject('import QtQuick; QtObject { property string currentLibraryId: "2"; property string currentLibraryTitle: "Music"; property string currentLibraryType: "artist"; property string currentServerUrl: "https://192.0.2.5:32400"; property string currentServerToken: "tok"; property var connectionManager: null }', testRoot);
+        fakeCtrl.connectionManager = fakeConnMgr;
+        var fakeSettings = Qt.createQmlObject('import QtQuick; QtObject { property string serverUrl: "https://192.0.2.5:32400"; property string token: "tok"; property string defaultPlaylist: "[]"; property bool singleClickToPlaylist: false; property int musicRepeatMode: 0 }', testRoot);
+        var fakeApp = Qt.createQmlObject('import QtQuick; QtObject { property var controller: null; property var appSettings: null; property int currentTab: 7 }', testRoot);
+        fakeApp.controller = fakeCtrl;
+        fakeApp.appSettings = fakeSettings;
+
+        try {
+            var mbv = createTemporaryObject(mbvComp, testRoot.Window.contentItem, {
+                width: 800,
+                height: 600,
+                rootApp: fakeApp
+            });
+            verify(mbv !== null, "MusicBrowserView instance should be created");
+            var treeView = findChild(mbv, "musicTreeView");
+            verify(treeView !== null, "musicTreeView should exist");
+            var treeModel = treeView.model;
+
+            // (a) Library switch before async root load completes must discard stale response
+            pendingCallbacks = [];
+            mbv.loadFolder("2", "", 0, -1, "");
+            compare(pendingCallbacks.length, 1);
+            var staleRootCb = pendingCallbacks[0].cb;
+
+            fakeCtrl.currentLibraryId = "3";
+            compare(pendingCallbacks.length, 2, "onCurrentLibraryIdChanged should automatically trigger reload for library 3");
+            var freshRootCb = pendingCallbacks[1].cb;
+
+            staleRootCb(JSON.stringify({ MediaContainer: { Directory: [{ type: "folder", ratingKey: "stale_dir", title: "Stale Folder" }] } }), 200, "");
+            compare(treeModel.count, 0, "Stale root response from previous library must be discarded");
+
+            freshRootCb(JSON.stringify({ MediaContainer: { Directory: [{ type: "folder", ratingKey: "fresh_dir", title: "Fresh Folder" }] } }), 200, "");
+            compare(treeModel.count, 1, "Fresh root response for current library must be inserted");
+            compare(treeModel.get(0).nodeId, "fresh_dir");
+
+            // (b) Collapsing parent folder before child response returns must discard child rows
+            treeModel.setProperty(0, "expanded", true);
+            pendingCallbacks = [];
+            mbv.loadFolder("3", "fresh_dir", 1, 1, "fresh_dir");
+            compare(pendingCallbacks.length, 1);
+            var collapsedChildCb = pendingCallbacks[0].cb;
+
+            treeModel.setProperty(0, "expanded", false);
+            collapsedChildCb(JSON.stringify({ MediaContainer: { Metadata: [{ type: "track", ratingKey: "t1", title: "Should Not Insert" }] } }), 200, "");
+            compare(treeModel.count, 1, "Child response for collapsed folder must be discarded");
+
+            // (c) Same-library overlapping root loads must discard the older response via _treeLoadGen
+            treeModel.clear();
+            pendingCallbacks = [];
+            mbv.loadFolder("3", "", 0, -1, "");
+            mbv.loadFolder("3", "", 0, -1, "");
+            compare(pendingCallbacks.length, 2);
+            pendingCallbacks[0].cb(JSON.stringify({ MediaContainer: { Directory: [{ type: "folder", ratingKey: "old_dir", title: "Old Root" }] } }), 200, "");
+            compare(treeModel.count, 0, "Superseded same-library root response must be discarded");
+            pendingCallbacks[1].cb(JSON.stringify({ MediaContainer: { Directory: [{ type: "folder", ratingKey: "fresh_dir", title: "Fresh Folder" }] } }), 200, "");
+            compare(treeModel.count, 1, "Latest same-library root response must be inserted");
+            compare(treeModel.get(0).nodeId, "fresh_dir");
+
+            // (d) Collapse + immediate re-expand (and concurrent child loads) must not insert duplicate children
+            treeModel.setProperty(0, "expanded", true);
+            pendingCallbacks = [];
+            mbv.loadFolder("3", "fresh_dir", 1, 1, "fresh_dir");
+            mbv.collapseNode(0);
+            treeModel.setProperty(0, "expanded", true);
+            mbv.loadFolder("3", "fresh_dir", 1, 1, "fresh_dir");
+            compare(pendingCallbacks.length, 2);
+            pendingCallbacks[0].cb(JSON.stringify({ MediaContainer: { Metadata: [{ type: "track", ratingKey: "t_stale", title: "Stale Child" }] } }), 200, "");
+            compare(treeModel.count, 1, "Child response from before collapse/re-expand must be discarded");
+            pendingCallbacks[1].cb(JSON.stringify({ MediaContainer: { Metadata: [{ type: "track", ratingKey: "t2", title: "Inserted Child" }] } }), 200, "");
+            compare(treeModel.count, 2, "Latest child response for re-expanded folder must insert once");
+            compare(treeModel.get(1).title, "Inserted Child");
+        } finally {
+            fakeApp.destroy();
+            fakeSettings.destroy();
+            fakeCtrl.destroy();
+        }
+    }
 }

@@ -1,5 +1,6 @@
 import QtQuick
 import "AppTabs.js" as AppTabs
+import "PlexUrlHelper.js" as PlexUrlHelper
 
 Item {
     id: trackerRoot
@@ -21,7 +22,7 @@ Item {
     signal pollResolved(string serverUrl, string ratingKey, string responseText)
 
     function normalizeUrl(url) {
-        return (url || "").toString().replace(/\/+$/, "");
+        return PlexUrlHelper.normalizeUrl(url);
     }
 
     function isLoadedDetailsItem(serverUrl, ratingKey) {
@@ -124,6 +125,23 @@ Item {
         );
     }
 
+    function resolveActionEndpoint(itemServerUrl, itemServerToken) {
+        var primaryUrl = "";
+        var primaryToken = trackerRoot.appSettings ? trackerRoot.appSettings.token : "";
+        if (trackerRoot.appController && trackerRoot.appController.connectionManager && trackerRoot.appController.connectionManager.activeUrl !== "") {
+            primaryUrl = trackerRoot.appController.connectionManager.activeUrl;
+        } else if (trackerRoot.appSettings) {
+            primaryUrl = trackerRoot.appSettings.serverUrl;
+        }
+        var trimmedItemUrl = (itemServerUrl || "").toString().trim();
+        var hasExplicitUrl = trimmedItemUrl !== "";
+        var overrideUrl = hasExplicitUrl ? trimmedItemUrl : (trackerRoot.appController ? trackerRoot.appController.currentServerUrl : "");
+        var overrideToken = (itemServerToken && itemServerToken !== "")
+            ? itemServerToken
+            : (hasExplicitUrl ? "" : (trackerRoot.appController ? trackerRoot.appController.currentServerToken : ""));
+        return PlexUrlHelper.resolveServerEndpoint(overrideUrl, overrideToken, primaryUrl, primaryToken);
+    }
+
     function resolveActionServerUrl(itemServerUrl) {
         if (itemServerUrl && itemServerUrl !== "") return itemServerUrl;
         if (trackerRoot.appController) {
@@ -131,14 +149,6 @@ Item {
             if (trackerRoot.appController.connectionManager && trackerRoot.appController.connectionManager.activeUrl !== "") return trackerRoot.appController.connectionManager.activeUrl;
         }
         return trackerRoot.appSettings ? trackerRoot.appSettings.serverUrl : "";
-    }
-
-    function resolveActionServerToken(itemServerToken) {
-        if (itemServerToken && itemServerToken !== "") return itemServerToken;
-        if (trackerRoot.appController && trackerRoot.appController.currentServerToken !== "") {
-            return trackerRoot.appController.currentServerToken;
-        }
-        return trackerRoot.appSettings ? trackerRoot.appSettings.token : "";
     }
 
     function mutationKey(serverUrl, ratingKey) {
@@ -243,27 +253,36 @@ Item {
 
     function requestWatched(ratingKey, watched, itemServerUrl, itemServerToken) {
         if (!ratingKey || !trackerRoot.appController) return;
-        var url = trackerRoot.resolveActionServerUrl(itemServerUrl);
-        var tok = trackerRoot.resolveActionServerToken(itemServerToken);
-        trackerRoot.setMutationPending(url, ratingKey, "watched");
-        trackerRoot.appController.detailsModel.setWatchedState(url, tok, ratingKey.toString(), watched);
+        var ep = trackerRoot.resolveActionEndpoint(itemServerUrl, itemServerToken);
+        if (!ep) {
+            console.warn("PosterMutationTracker: aborting watched mutation — missing token for server", itemServerUrl);
+            return;
+        }
+        trackerRoot.setMutationPending(ep.url, ratingKey, "watched");
+        trackerRoot.appController.detailsModel.setWatchedState(ep.url, ep.token, ratingKey.toString(), watched);
     }
 
     function requestUnmatch(ratingKey, itemServerUrl, itemServerToken) {
         if (!ratingKey || !trackerRoot.appController) return;
-        var url = trackerRoot.resolveActionServerUrl(itemServerUrl);
-        var tok = trackerRoot.resolveActionServerToken(itemServerToken);
-        trackerRoot.setMutationPending(url, ratingKey, "unmatch");
-        trackerRoot.appController.detailsModel.unmatchItem(url, tok, ratingKey.toString());
+        var ep = trackerRoot.resolveActionEndpoint(itemServerUrl, itemServerToken);
+        if (!ep) {
+            console.warn("PosterMutationTracker: aborting unmatch mutation — missing token for server", itemServerUrl);
+            return;
+        }
+        trackerRoot.setMutationPending(ep.url, ratingKey, "unmatch");
+        trackerRoot.appController.detailsModel.unmatchItem(ep.url, ep.token, ratingKey.toString());
     }
 
     function requestMatch(ratingKey, title, year, itemServerUrl, itemServerToken, thumbUrl) {
         if (!ratingKey) return;
-        var url = trackerRoot.resolveActionServerUrl(itemServerUrl);
-        var tok = trackerRoot.resolveActionServerToken(itemServerToken);
+        var ep = trackerRoot.resolveActionEndpoint(itemServerUrl, itemServerToken);
+        if (!ep) {
+            console.warn("PosterMutationTracker: aborting match dialog — missing token for server", itemServerUrl);
+            return;
+        }
         trackerRoot.openMatchDialogRequested(
-            url,
-            tok,
+            ep.url,
+            ep.token,
             ratingKey.toString(),
             title || "",
             year || "",

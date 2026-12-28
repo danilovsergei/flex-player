@@ -372,6 +372,35 @@ void PlexModel::clear() {
     endResetModel();
 }
 
+namespace {
+bool isSameOrigin(const QUrl &a, const QUrl &b) {
+    if (!a.isValid() || !b.isValid()) return false;
+    const QString sa = a.scheme().toLower();
+    const QString sb = b.scheme().toLower();
+    if (sa != sb) return false;
+    const int pa = a.port(sa == QLatin1String("https") ? 443 : 80);
+    const int pb = b.port(sb == QLatin1String("https") ? 443 : 80);
+    return a.host().toLower() == b.host().toLower() && pa == pb;
+}
+
+QString appendPlexTokenIfSameOrigin(const QString &rawUrl, const QString &reqServerUrl, const QString &reqToken) {
+    if (rawUrl.isEmpty()) return QString();
+    const bool isAbsoluteHttp = rawUrl.startsWith(QLatin1String("http://"), Qt::CaseInsensitive)
+        || rawUrl.startsWith(QLatin1String("https://"), Qt::CaseInsensitive);
+    const QString resolved = isAbsoluteHttp ? rawUrl : (reqServerUrl + rawUrl);
+    if (reqToken.isEmpty() || resolved.contains(QLatin1String("X-Plex-Token="), Qt::CaseInsensitive)) {
+        return resolved;
+    }
+    const bool sameOrigin = !isAbsoluteHttp || isSameOrigin(QUrl(resolved), QUrl(reqServerUrl));
+    if (!sameOrigin) {
+        return resolved;
+    }
+    const QString encodedToken = QString::fromUtf8(QUrl::toPercentEncoding(reqToken));
+    return resolved + (resolved.contains(QLatin1Char('?')) ? QLatin1Char('&') : QLatin1Char('?'))
+        + QStringLiteral("X-Plex-Token=%1").arg(encodedToken);
+}
+}
+
 void PlexModel::onReplyFinished(QNetworkReply *reply) {
     const int fetchSeq = reply->property("fetchSeq").toInt();
     const bool isLatest = (fetchSeq == 0 || fetchSeq == m_fetchSeq);
@@ -460,22 +489,13 @@ void PlexModel::onReplyFinished(QNetworkReply *reply) {
         m.year = obj["year"].toInt();
         m.guid = obj["guid"].toString();
         
-        // Build absolute thumb URL if needed
+        // Build absolute thumb URL and attach token only for same-origin Plex resources
         QString thumb = obj["thumb"].toString();
         if (thumb.isEmpty() && obj.contains("composite")) {
             thumb = obj["composite"].toString();
         }
-        if (!thumb.isEmpty() && !thumb.startsWith("http")) {
-             m.thumbUrl = reqServerUrl + thumb;
-        } else {
-             m.thumbUrl = thumb;
-        }
+        m.thumbUrl = appendPlexTokenIfSameOrigin(thumb, reqServerUrl, reqToken);
 
-        // Append token for QML Image auth
-        if (!m.thumbUrl.isEmpty() && !reqToken.isEmpty() && !m.thumbUrl.contains("X-Plex-Token=")) {
-            m.thumbUrl += (m.thumbUrl.contains("?") ? "&" : "?") + QString("X-Plex-Token=%1").arg(reqToken);
-        }
-        
         // Parse Media URL
         if (obj.contains("Media")) {
             QJsonArray media = obj["Media"].toArray();
@@ -490,14 +510,7 @@ void PlexModel::onReplyFinished(QNetworkReply *reply) {
                         }
                         if (partObj.contains("key")) {
                             QString keyStr = partObj["key"].toString();
-                            if (!keyStr.isEmpty() && !keyStr.startsWith("http")) {
-                                m.mediaUrl = reqServerUrl + keyStr;
-                            } else {
-                                m.mediaUrl = keyStr;
-                            }
-                            if (!m.mediaUrl.isEmpty() && !reqToken.isEmpty() && !m.mediaUrl.contains("X-Plex-Token=")) {
-                                m.mediaUrl += (m.mediaUrl.contains("?") ? "&" : "?") + QString("X-Plex-Token=%1").arg(reqToken);
-                            }
+                            m.mediaUrl = appendPlexTokenIfSameOrigin(keyStr, reqServerUrl, reqToken);
                         } else if (partObj.contains("file")) {
                             m.mediaUrl = partObj["file"].toString();
                         }

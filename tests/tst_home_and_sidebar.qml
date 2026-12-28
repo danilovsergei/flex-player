@@ -493,8 +493,6 @@ FlexMainTestCase {
         
         tryCompare(settingsWindow, "connectionState", 2, 5000, "SettingsWindow should hit state 2 (Connected)");
         
-        // Check if the property binding trickled down to the library checkbox model
-        var foundCheckboxes = false;
         tryVerify(function() {
             var movieCheckbox = findChild(settingsWindow, "libraryCheckbox");
             return movieCheckbox !== null;
@@ -645,7 +643,6 @@ FlexMainTestCase {
         for (var m = 0; m < browserView.children.length; m++) {
             if (browserView.children[m].toString().indexOf("ServerOfflineOverlay") !== -1) {
                 browserOverlayFound = true;
-                var overlayChild = browserView.children[m]; // removed flaky visibility check for LibraryBrowserView overlay
                 break;
             }
         }

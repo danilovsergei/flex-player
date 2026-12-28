@@ -105,8 +105,6 @@ TextEdit {
         var copiedOk = false;
         if (win && typeof win.copyToClipboard === "function") {
             copiedOk = win.copyToClipboard(copied, true);
-        } else if (typeof mainWindow !== "undefined" && mainWindow && typeof mainWindow.copyToClipboard === "function") {
-            copiedOk = mainWindow.copyToClipboard(copied, true);
         } else if (copied === root.text || hadSelection) {
             if (hadSelection) {
                 root.copy();

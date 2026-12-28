@@ -36,37 +36,37 @@ Item {
         property string trackMediaUrl: ""
         property int trackDuration: 0
         onAboutToShow: {
-            if (root.getPlayerView().plexPlaylistsModel.count === 0) {
+            if (playlistQueue.plexPlaylistsModel.count === 0) {
                 root.loadPlexPlaylists();
             }
-            root.getPlayerView().fetchLatestPlaylist();
+            playlistQueue.fetchLatestPlaylist();
         }
         FlexMenuItem {
             text: "Add to Queue"
             onTriggered: {
-                root.getPlayerView().playlistModel.append({"title": trackContextMenu.trackTitle, "album": trackContextMenu.trackAlbum, "artist": trackContextMenu.trackArtist, "mediaUrl": trackContextMenu.trackMediaUrl, "duration": trackContextMenu.trackDuration, "isSelected": false, "ratingKey": trackContextMenu.trackId});
+                playlistQueue.playlistModel.append({"title": trackContextMenu.trackTitle, "album": trackContextMenu.trackAlbum, "artist": trackContextMenu.trackArtist, "mediaUrl": trackContextMenu.trackMediaUrl, "duration": trackContextMenu.trackDuration, "isSelected": false, "ratingKey": trackContextMenu.trackId});
             }
         }
         FlexMenuItem {
             objectName: "trackAppendLatestContextMenuBtn"
-            visible: root.getPlayerView().latestPlaylistId !== ""
-            text: "Add to \"" + root.getPlayerView().latestPlaylistTitle + "\" Playlist"
+            visible: playlistQueue.latestPlaylistId !== ""
+            text: "Add to \"" + playlistQueue.latestPlaylistTitle + "\" Playlist"
             onTriggered: {
-                root.getPlayerView().appendQueueToPlaylist(root.getPlayerView().latestPlaylistId, trackContextMenu.trackId);
+                playlistQueue.appendQueueToPlaylist(playlistQueue.latestPlaylistId, trackContextMenu.trackId);
             }
         }
         FlexMenuItem {
             objectName: "trackAppendContextMenuBtn"
             text: "Add to Playlist"
             onTriggered: {
-                root.getPlayerView().openSaveQueueDialogForItems(trackContextMenu.trackId);
+                playlistQueue.openSaveQueueDialogForItems(trackContextMenu.trackId);
             }
         }
         FlexMenuItem {
             objectName: "trackDetailsContextMenuBtn"
             text: "Details"
             onTriggered: {
-                root.getPlayerView().openTrackDetails(trackContextMenu.trackId, trackContextMenu.x, trackContextMenu.y);
+                playlistQueue.openTrackDetails(trackContextMenu.trackId, trackContextMenu.x, trackContextMenu.y);
             }
         }
         FlexMenuItem {
@@ -87,30 +87,30 @@ Item {
         property string folderId: ""
         property string folderTitle: ""
         onAboutToShow: {
-            if (root.getPlayerView().plexPlaylistsModel.count === 0) {
+            if (playlistQueue.plexPlaylistsModel.count === 0) {
                 root.loadPlexPlaylists();
             }
-            root.getPlayerView().fetchLatestPlaylist();
+            playlistQueue.fetchLatestPlaylist();
         }
         FlexMenuItem {
             text: "Add to Queue"
             onTriggered: {
-                root.recursivelyAddFolder(contextMenu.folderId, root.getPlayerView().playlistModel.count);
+                root.recursivelyAddFolder(contextMenu.folderId, playlistQueue.playlistModel.count);
             }
         }
         FlexMenuItem {
             objectName: "folderAppendLatestContextMenuBtn"
-            visible: root.getPlayerView().latestPlaylistId !== ""
-            text: "Add to \"" + root.getPlayerView().latestPlaylistTitle + "\" Playlist"
+            visible: playlistQueue.latestPlaylistId !== ""
+            text: "Add to \"" + playlistQueue.latestPlaylistTitle + "\" Playlist"
             onTriggered: {
-                root.getPlayerView().appendQueueToPlaylist(root.getPlayerView().latestPlaylistId, contextMenu.folderId);
+                playlistQueue.appendQueueToPlaylist(playlistQueue.latestPlaylistId, contextMenu.folderId);
             }
         }
         FlexMenuItem {
             objectName: "folderAppendContextMenuBtn"
             text: "Add to Playlist"
             onTriggered: {
-                root.getPlayerView().openSaveQueueDialogForItems(contextMenu.folderId);
+                playlistQueue.openSaveQueueDialogForItems(contextMenu.folderId);
             }
         }
         FlexMenuItem {
@@ -134,7 +134,7 @@ Item {
             objectName: "plContextMenuAdd"
             text: "Add to Queue"
             onTriggered: {
-                root.addPlexPlaylist(plContextMenu.playlistId, root.getPlayerView().playlistModel.count);
+                root.addPlexPlaylist(plContextMenu.playlistId, playlistQueue.playlistModel.count);
             }
         }
         FlexMenuItem {
@@ -161,7 +161,7 @@ Item {
             text: "Delete Playlist"
             danger: true
             onTriggered: {
-                root.getPlayerView().deletePlexPlaylist(plContextMenu.playlistId);
+                playlistQueue.deletePlexPlaylist(plContextMenu.playlistId);
             }
         }
     }
@@ -396,7 +396,8 @@ Item {
     function replacePlaylistWithQueue(id) { playlistQueue.replacePlaylistWithQueue(id); }
     function appendQueueToPlaylist(id) { playlistQueue.appendQueueToPlaylist(id); }
     
-    function getPlayerView() { return playlistQueue; }
+    property int _treeLoadGen: 0
+    property var _folderLoadGens: ({})
 
     function enqueueAndPlayTreeTrack(node) {
         var playUrl = (root.appCtrl && typeof root.appCtrl.resolveFreshMediaUrl === "function")
@@ -425,6 +426,8 @@ Item {
     Connections {
         target: appCtrl
         function onCurrentLibraryIdChanged() {
+            root._treeLoadGen++;
+            root._folderLoadGens = ({});
             treeModel.clear();
             if (root.visible && appCtrl && appCtrl.currentLibraryId !== "") {
                 loadFolder(appCtrl.currentLibraryId, "", 0, -1, "");
@@ -433,6 +436,16 @@ Item {
     }
 
     function loadFolder(libId, parentId, depth, insertIndex, parentModelId) {
+        if (parentId === "" && insertIndex === -1) {
+            root._treeLoadGen++;
+            root._folderLoadGens = ({});
+        }
+        var gen = root._treeLoadGen;
+        var folderGen = 0;
+        if (insertIndex !== -1 && parentModelId !== "") {
+            folderGen = (root._folderLoadGens[parentModelId] || 0) + 1;
+            root._folderLoadGens[parentModelId] = folderGen;
+        }
         var endpoint = "/library/sections/" + encodeURIComponent(libId) + "/folder";
         if (parentId !== "") {
             endpoint += "?parent=" + encodeURIComponent(parentId);
@@ -443,6 +456,7 @@ Item {
         var token = ep.token;
 
         appCtrl.connectionManager.requestJson("GET", url + endpoint, token, function(responseText, statusCode, errorString) {
+            if (gen !== root._treeLoadGen || !appCtrl || appCtrl.currentLibraryId !== libId) return;
             if (statusCode === 200 && errorString === "" && responseText !== "") {
                 var json = null;
                 try {
@@ -450,6 +464,20 @@ Item {
                 } catch (e) {
                     console.warn("MusicBrowserView loadFolder JSON parse error:", endpoint, e);
                     return;
+                }
+                var effectiveInsertIndex = -1;
+                if (insertIndex !== -1) {
+                    if (parentModelId !== "" && folderGen !== (root._folderLoadGens[parentModelId] || 0)) return;
+                    var parentIdx = -1;
+                    for (var pi = 0; pi < treeModel.count; pi++) {
+                        var candidateParent = treeModel.get(pi);
+                        if (candidateParent && candidateParent.isFolder && candidateParent.nodeId === parentModelId) {
+                            parentIdx = pi;
+                            break;
+                        }
+                    }
+                    if (parentIdx === -1 || !treeModel.get(parentIdx).expanded) return;
+                    effectiveInsertIndex = parentIdx + 1;
                 }
                 var items = [];
                 if (json.MediaContainer && json.MediaContainer.Metadata) {
@@ -507,10 +535,10 @@ Item {
                         "ratingKey": (isDir && pId) ? pId : (itemKey || "")
                     };
                     
-                    if (insertIndex === -1) {
+                    if (effectiveInsertIndex === -1) {
                         treeModel.append(node);
                     } else {
-                        treeModel.insert(insertIndex + offset, node);
+                        treeModel.insert(effectiveInsertIndex + offset, node);
                         offset++;
                     }
                 }
@@ -519,7 +547,11 @@ Item {
     }
     
     function collapseNode(index) {
-        var targetDepth = treeModel.get(index).depth;
+        var collapsedNode = treeModel.get(index);
+        if (collapsedNode && collapsedNode.nodeId) {
+            root._folderLoadGens[collapsedNode.nodeId] = (root._folderLoadGens[collapsedNode.nodeId] || 0) + 1;
+        }
+        var targetDepth = collapsedNode.depth;
         var i = index + 1;
         while (i < treeModel.count) {
             if (treeModel.get(i).depth > targetDepth) {
@@ -630,13 +662,13 @@ Item {
                 root.enqueueAndPlayTreeTrack(trackNode);
             }
             onFolderContextMenuRequested: function(folderId, folderTitle) {
-                root.getPlayerView().fetchLatestPlaylist();
+                playlistQueue.fetchLatestPlaylist();
                 contextMenu.folderId = folderId;
                 contextMenu.folderTitle = folderTitle;
                 contextMenu.popup();
             }
             onTrackContextMenuRequested: function(trackNode) {
-                root.getPlayerView().fetchLatestPlaylist();
+                playlistQueue.fetchLatestPlaylist();
                 trackContextMenu.trackId = trackNode.nodeId;
                 trackContextMenu.trackTitle = trackNode.title;
                 trackContextMenu.trackAlbum = trackNode.album;

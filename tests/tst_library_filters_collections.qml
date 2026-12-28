@@ -223,6 +223,7 @@ FlexMainTestCase {
 
         var removeBtn = findChild(recommendView, "advRemoveArea")
         mouseClick(removeBtn, removeBtn.width/2, removeBtn.height/2)
+        tryVerify(function() { return findChild(recommendView, "advRemoveArea") === null; }, 5000, "Advanced filter chip should be removed")
         tryVerify(function() { return libraryBrowserModel.rowCount() > 1; }, 5000, "Grid should restore to all movies after advanced filter removed")
     }
 
@@ -340,9 +341,10 @@ FlexMainTestCase {
             addToColOpt = findChild(mainWindow, "saveAsOpt_addToCollection")
             return addToColOpt !== null && addToColOpt.visible
         }, 5000, "Add to Collection option should exist")
-        mouseClick(addToColOpt)
+        addToColOpt.clicked()
         var addToCollectionDialog = findChild(mainWindow, "addToCollectionDialog")
-        if (addToCollectionDialog) addToCollectionDialog.open()
+        verify(addToCollectionDialog !== null, "addToCollectionDialog should exist")
+        tryCompare(addToCollectionDialog, "opened", true, 5000, "Add to Collection dialog must open from Save As menu")
 
         var colListView = null
         tryVerify(function() {
@@ -390,9 +392,10 @@ FlexMainTestCase {
             addToColOpt = findChild(mainWindow, "saveAsOpt_addToCollection")
             return addToColOpt !== null && addToColOpt.visible
         }, 5000)
-        mouseClick(addToColOpt)
+        addToColOpt.clicked()
         var addToCollectionDialog = findChild(mainWindow, "addToCollectionDialog")
-        if (addToCollectionDialog) addToCollectionDialog.open()
+        verify(addToCollectionDialog !== null, "addToCollectionDialog should exist")
+        tryCompare(addToCollectionDialog, "opened", true, 5000, "Add to Collection dialog must open from Save As menu")
 
         var searchInput = null
         tryVerify(function() {
@@ -403,13 +406,25 @@ FlexMainTestCase {
 
         var colListView = findChild(mainWindow, "addToCollectionListView")
         var cBaseModel = colListView.model;
-        tryVerify(function() { return cBaseModel.rowCount() > 0; }, 5000, "Search filtered collection model")
-        waitForRendering(colListView)
-        var colOpt = findChild(colListView, "colOption_" + cBaseModel.get(0).ratingKey)
-        if (colOpt !== null) {
-            colOpt.clicked()
-        } else {
-            mouseClick(colListView, colListView.width/2, 25)
+        tryVerify(function() {
+            return cBaseModel.rowCount() > 0 && String(cBaseModel.get(0).title).indexOf("Mock Col") !== -1;
+        }, 5000, "Search filtered collection model should contain 'Mock Col'");
+        var targetCol = cBaseModel.get(0)
+
+        var colOpt = null
+        tryVerify(function() {
+            colOpt = findChild(colListView, "colOption_" + targetCol.ratingKey)
+            return colOpt !== null
+        }, 5000, "Matching collection option delegate should render")
+        colOpt.clicked()
+        tryCompare(addToCollectionDialog, "opened", false, 5000, "Add to Collection dialog should close after selection")
+
+        var mockCheckModel = Qt.createQmlObject('import flex.plex 1.0; PlexModel { connectionManager: mainWindow.controller.connectionManager }', mainWindow, "mockCheck84")
+        try {
+            mockCheckModel.fetchEndpoint("https://127.0.0.1:32400", "test_token", "/library/collections/" + targetCol.ratingKey + "/children")
+            tryVerify(function() { return mockCheckModel.rowCount() > 1; }, 5000, "Selected collection should receive added items")
+        } finally {
+            mockCheckModel.destroy()
         }
     }
 
@@ -437,9 +452,10 @@ FlexMainTestCase {
             addToColOpt = findChild(mainWindow, "saveAsOpt_addToCollection")
             return addToColOpt !== null && addToColOpt.visible
         }, 5000)
-        mouseClick(addToColOpt)
+        addToColOpt.clicked()
         var addToCollectionDialog = findChild(mainWindow, "addToCollectionDialog")
-        if (addToCollectionDialog) addToCollectionDialog.open()
+        verify(addToCollectionDialog !== null, "addToCollectionDialog should exist")
+        tryCompare(addToCollectionDialog, "opened", true, 5000, "Add to Collection dialog must open from Save As menu")
 
         var searchInput = null
         tryVerify(function() {
@@ -488,9 +504,10 @@ FlexMainTestCase {
             smartColOpt = findChild(mainWindow, "saveAsOpt_saveSmartCollection")
             return smartColOpt !== null && smartColOpt.visible
         }, 5000, "Save as Smart Collection option should exist")
-        mouseClick(smartColOpt)
+        smartColOpt.clicked()
         var saveSmartCollectionDialog = findChild(mainWindow, "saveSmartCollectionDialog")
-        if (saveSmartCollectionDialog) saveSmartCollectionDialog.open()
+        verify(saveSmartCollectionDialog !== null, "saveSmartCollectionDialog should exist")
+        tryCompare(saveSmartCollectionDialog, "opened", true, 5000, "Save Smart Collection dialog must open from Save As menu")
 
         var smartInput = null
         tryVerify(function() {
@@ -501,7 +518,16 @@ FlexMainTestCase {
 
         var saveSmartBtn = findChild(mainWindow, "saveSmartBtn")
         verify(saveSmartBtn !== null, "saveSmartBtn should exist")
-        mouseClick(saveSmartBtn)
+
+        var createSpy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "smartCollectionCreated" }', mainWindow, "createSmartColSpy")
+        createSpy.target = mainWindow.controller.libraryAllModel
+        try {
+            mouseClick(saveSmartBtn)
+            tryCompare(createSpy, "count", 1, 5000, "Saving smart collection must emit smartCollectionCreated")
+            tryCompare(saveSmartCollectionDialog, "opened", false, 5000, "Save Smart Collection dialog should close after saving")
+        } finally {
+            createSpy.destroy()
+        }
     }
 
     function test_87_delete_collection() {

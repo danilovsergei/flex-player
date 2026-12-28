@@ -71,7 +71,7 @@ This maps a fake external-looking domain directly back to the internal Python mo
 
 ### The TDD "Office Connectivity" Simulation
 The integration test `test_76_external_ip_fallback` leverages this DNS injection to prove external routing works:
-1. **Mock Payload**: The test injects a fake server payload containing both a local IP (`127.0.0.1`) and the fake remote domain (`mock-remote.plex.tv`).
+1. **Mock Payload**: The test injects a fake server payload containing both a local IP (`127.0.0.1`) and the fake remote domain (`mock-remote.test`).
 2. **Network Blackout**: By forcing the test framework out of standard `isTestMode`, the C++ engine physically probes both IPs. The Python mock server refuses the local IP probe but succeeds on the remote domain probe.
 3. **Rigorous Validation**: The test rigidly asserts that:
    - The global `PlexConnectionManager` correctly discards the local IP and binds to the external domain.
