@@ -103,14 +103,14 @@ Item {
             visible: playlistQueue.latestPlaylistId !== ""
             text: "Add to \"" + playlistQueue.latestPlaylistTitle + "\" Playlist"
             onTriggered: {
-                playlistQueue.appendQueueToPlaylist(playlistQueue.latestPlaylistId, contextMenu.folderId);
+                playlistQueue.appendFolderToPlaylist(playlistQueue.latestPlaylistId, contextMenu.folderId);
             }
         }
         FlexMenuItem {
             objectName: "folderAppendContextMenuBtn"
             text: "Add to Playlist"
             onTriggered: {
-                playlistQueue.openSaveQueueDialogForItems(contextMenu.folderId);
+                playlistQueue.openSaveQueueDialogForFolder(contextMenu.folderId);
             }
         }
         FlexMenuItem {

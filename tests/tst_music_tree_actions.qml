@@ -406,4 +406,88 @@ FlexMainTestCase {
 
         mainWindow.appSettings.enabledLibraries = "{}";
     }
+
+    function test_126_folder_playlist_context_menu_expands_descendant_tracks() {
+        var fakeEnabled = { "server1_2": { "id": "2", "type": "artist", "title": "Music", "serverName": "Server 1", "serverUrl": "https://127.0.0.1:32400" } };
+        mainWindow.appSettings.enabledLibraries = JSON.stringify(fakeEnabled);
+        mainWindow.appSettings.serverList = JSON.stringify([{name: "Server 1", enabled: true, owned: true, accessToken: "mocktoken", connections: [{address: "127.0.0.1", port: 32400, local: true}]}]);
+        mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:32400", true);
+        mainWindow.startupLogic();
+
+        var sidebar = findChild(mainWindow, "sidebarView");
+        var libraryRepeater = findChild(sidebar, "sidebarLibraryRepeater");
+        tryVerify(function() { return libraryRepeater.count === 1; }, 5000);
+        var musicBtn = libraryRepeater.itemAt(0);
+
+        mainWindow.width = 1280;
+        mainWindow.height = 720;
+        waitForRendering(mainWindow.contentItem);
+
+        try {
+            tryVerify(function() {
+                mouseClick(musicBtn, musicBtn.width/2, musicBtn.height/2);
+                return mainWindow.currentTab === 7;
+            }, 5000, "Should open MusicBrowserView after sidebar click");
+
+            var musicView = findChild(mainWindow, "musicBrowserView");
+            verify(musicView !== null);
+            var treeView = findChild(musicView, "musicTreeView");
+            var playlistQueue = findChild(musicView, "playlistQueueView");
+            var saveQueueDialog = findChild(musicView, "saveQueueDialog");
+            verify(treeView !== null && playlistQueue !== null && saveQueueDialog !== null);
+
+            tryVerify(function() { return treeView.count > 0 && treeView.itemAtIndex(0) !== null; }, 5000, "Music tree should load folder 500");
+            var folderNode = treeView.itemAtIndex(0);
+
+            // 1. Add to Playlist expands folder 500 into descendant track ratingKeys in DFS order
+            mouseClick(folderNode, folderNode.width / 2, folderNode.height / 2, Qt.RightButton);
+            var contextMenu = findChild(musicView, "contextMenu");
+            verify(contextMenu !== null);
+            tryVerify(function() { return contextMenu.opened && playlistQueue.latestPlaylistId !== ""; }, 5000, "Folder context menu should open and load latest playlist");
+
+            var latestId = playlistQueue.latestPlaylistId;
+            var folderAppendBtn = findChild(contextMenu, "folderAppendContextMenuBtn");
+            verify(folderAppendBtn !== null);
+            folderAppendBtn.triggered();
+
+            tryVerify(function() { return saveQueueDialog.opened; }, 5000, "Save queue dialog should open after crawling folder tracks");
+            compare(saveQueueDialog.targetKeys, "601,602,603", "Folder Add to Playlist must pass descendant track keys, not folderId 500");
+            saveQueueDialog.close();
+            tryCompare(saveQueueDialog, "opened", false, 2000);
+
+            // 2. Add to latest playlist actually appends descendant track keys 601, 602, 603 (never 500)
+            mouseClick(folderNode, folderNode.width / 2, folderNode.height / 2, Qt.RightButton);
+            tryCompare(contextMenu, "opened", true, 5000);
+            var appendLatestBtn = findChild(contextMenu, "folderAppendLatestContextMenuBtn");
+            verify(appendLatestBtn !== null && appendLatestBtn.visible);
+            appendLatestBtn.triggered();
+
+            var foundKeys = [];
+            tryVerify(function() {
+                var done = false;
+                mainWindow.controller.connectionManager.fetchJson(
+                    "https://127.0.0.1:32400/playlists/" + encodeURIComponent(latestId) + "/items",
+                    "mocktoken",
+                    function(body, status) {
+                        if (status === 200 && body !== "") {
+                            try {
+                                var parsed = JSON.parse(body);
+                                var items = (parsed.MediaContainer && parsed.MediaContainer.Metadata) ? parsed.MediaContainer.Metadata : [];
+                                foundKeys = items.map(function(it) { return String(it.ratingKey); });
+                            } catch (e) {}
+                        }
+                        done = true;
+                    }
+                );
+                var deadline = Date.now() + 2000;
+                while (!done && Date.now() < deadline) {
+                    wait(20);
+                }
+                return foundKeys.indexOf("601") !== -1 && foundKeys.indexOf("602") !== -1 && foundKeys.indexOf("603") !== -1;
+            }, 6000, "Latest playlist must contain crawled descendant tracks 601, 602, 603 (got: " + foundKeys.join(",") + ")");
+            verify(foundKeys.indexOf("500") === -1, "Raw folderId 500 must never be appended to playlist");
+        } finally {
+            mainWindow.appSettings.enabledLibraries = "{}";
+        }
+    }
 }

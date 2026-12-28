@@ -117,11 +117,10 @@ function fetchPlexPlaylistTracks(connMgr, ep, playlistId, playlistModel, insertI
     });
 }
 
-function crawlFolderTracksDfs(connMgr, ep, libId, folderId, playlistModel, insertIndex, isStale, onError) {
-    if (!connMgr || !ep || !playlistModel) return;
+function walkFolderTracksDfs(connMgr, ep, libId, folderId, onTrack, onDone, isStale, onError) {
+    if (!connMgr || !ep) return;
     var url = ep.url;
     var token = ep.token;
-    var state = { currentIndex: insertIndex !== undefined ? insertIndex : playlistModel.count };
     var pendingFolders = [folderId];
     var visited = Object.create(null);
     var reportedError = false;
@@ -143,7 +142,10 @@ function crawlFolderTracksDfs(connMgr, ep, libId, folderId, playlistModel, inser
                 break;
             }
         }
-        if (pId === null) return;
+        if (pId === null) {
+            if (onDone) onDone(reportedError);
+            return;
+        }
         var endpoint = "/library/sections/" + encodeURIComponent(libId) + "/folder";
         if (pId !== "") endpoint += "?parent=" + encodeURIComponent(pId);
         connMgr.requestJson("GET", url + endpoint, token, function(responseText, statusCode, errorString) {
@@ -175,7 +177,7 @@ function crawlFolderTracksDfs(connMgr, ep, libId, folderId, playlistModel, inser
                         }
                         if (childPId !== "") childFolders.push(childPId);
                     } else if (item.type === "track") {
-                        insertTrack(playlistModel, state, buildTrackData(item, url, token));
+                        onTrack(item);
                     }
                 }
                 if (childFolders.length > 0) {
@@ -189,6 +191,29 @@ function crawlFolderTracksDfs(connMgr, ep, libId, folderId, playlistModel, inser
     }
 
     processNext();
+}
+
+function crawlFolderTracksDfs(connMgr, ep, libId, folderId, playlistModel, insertIndex, isStale, onError) {
+    if (!connMgr || !ep || !playlistModel) return;
+    var url = ep.url;
+    var token = ep.token;
+    var state = { currentIndex: insertIndex !== undefined ? insertIndex : playlistModel.count };
+    walkFolderTracksDfs(connMgr, ep, libId, folderId, function(item) {
+        insertTrack(playlistModel, state, buildTrackData(item, url, token));
+    }, null, isStale, onError);
+}
+
+function collectFolderTrackKeysDfs(connMgr, ep, libId, folderId, onDone, isStale, onError) {
+    if (!connMgr || !ep) return;
+    var keys = [];
+    walkFolderTracksDfs(connMgr, ep, libId, folderId, function(item) {
+        var rk = item && (item.ratingKey || item.key);
+        if (rk !== undefined && rk !== null && String(rk) !== "") {
+            keys.push(String(rk));
+        }
+    }, function(hadError) {
+        if (onDone) onDone(keys, hadError);
+    }, isStale, onError);
 }
 
 function parseTrackDetailsResponse(responseText, statusCode, errorString) {

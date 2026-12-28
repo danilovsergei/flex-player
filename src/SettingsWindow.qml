@@ -284,6 +284,13 @@ Rectangle {
                 if (isUnsavedPreview) {
                     settingsWindow.resumePendingSavedRefreshIfNeeded()
                 } else {
+                    settingsWindow._savedServersSnapshot = []
+                    localServersList = []
+                    settingsWindow._localServersArePreview = false
+                    discoveredServers = []
+                    if (settingsWindow._hostAppSettings) {
+                        settingsWindow._hostAppSettings.serverList = "[]"
+                    }
                     settingsWindow._syncEnabledLibrariesTokens({})
                 }
                 return
@@ -340,7 +347,7 @@ Rectangle {
                 }
             }
             var libsChanged = settingsWindow._syncEnabledLibrariesTokens(tokenByServer)
-            var enabledServers = updatedList.filter(function(s) { return s && s.enabled });
+            var enabledServers = updatedList.filter(function(s) { return s && s.enabled && s.name && String(s.name).trim() !== "" });
             var primarySrv = enabledServers.length > 0 ? enabledServers[0] : null
             var primarySrvTok = (primarySrv && primarySrv.accessToken !== undefined && primarySrv.accessToken !== null) ? String(primarySrv.accessToken).trim() : ""
             var primaryOwned = primarySrv ? PlexUrlHelper.isOwnedServer(primarySrv) : false

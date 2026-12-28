@@ -66,6 +66,8 @@ Button {
     }
 
     readonly property color resolvedBorderColor: {
+        if (control.visualFocus)
+            return control.isPrimary ? "#FFFFFF" : Theme.accent
         if (control.isPrimary)
             return "transparent"
         if (!control.enabled)
@@ -90,7 +92,7 @@ Button {
         implicitHeight: 40
         radius: control.buttonRadius
         color: control.resolvedFillColor
-        border.width: control.isPrimary ? 0 : 1
+        border.width: control.visualFocus ? 2 : (control.isPrimary ? 0 : 1)
         border.color: control.resolvedBorderColor
     }
 

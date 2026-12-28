@@ -30,7 +30,7 @@ Popup {
 
     function reloadCollections() {
         var ep = resolveEndpoint();
-        if (!ep || !root.appCtrl || !root.appCtrl.libraryCollectionsModel) return;
+        if (!ep || !root.appCtrl || !root.appCtrl.libraryCollectionsModel || !root.appCtrl.currentLibraryId || root.appCtrl.currentLibraryId === "") return;
         root.appCtrl.libraryCollectionsModel.fetchEndpoint(ep.url, ep.token, "/library/sections/" + root.appCtrl.currentLibraryId + "/collections");
     }
 
@@ -181,6 +181,15 @@ Popup {
     }
 
     Connections {
+        target: root.appCtrl ? root.appCtrl : null
+        function onSessionCleared() {
+            reloadTimer.stop()
+            root.loadError = ""
+            if (root.opened) root.close()
+        }
+    }
+
+    Connections {
         target: root.appCtrl ? root.appCtrl.libraryAllModel : null
         function onSmartCollectionCreated() {
             root.reloadCollections()
@@ -194,7 +203,7 @@ Popup {
         collectionSearchInput.text = "";
         root.loadError = "";
         var ep = root.resolveEndpoint();
-        if (!ep || !root.appCtrl) return;
+        if (!ep || !root.appCtrl || !root.appCtrl.currentLibraryId || root.appCtrl.currentLibraryId === "") return;
         collectionsBaseModel.fetchEndpoint(ep.url, ep.token, "/library/sections/" + root.appCtrl.currentLibraryId + "/collections");
     }
 }

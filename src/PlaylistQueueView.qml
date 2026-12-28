@@ -669,6 +669,34 @@ Item {
         });
     }
 
+    function withFolderTrackKeys(folderId, onKeys) {
+        var ep = PlexDetailsHelper.resolveLibraryEndpoint(appCtrl, appSettings);
+        if (!ep || !appCtrl || !appCtrl.connectionManager || !appCtrl.currentLibraryId || appCtrl.currentLibraryId === "") return;
+        var sessGen = root._sessionGen;
+        PlaylistApiHelper.collectFolderTrackKeysDfs(appCtrl.connectionManager, ep, appCtrl.currentLibraryId, folderId, function(keys, hadError) {
+            if (keys.length > 0) {
+                onKeys(keys.join(","));
+            } else if (!hadError) {
+                root.reportFetchError("No audio tracks found in this folder.");
+            }
+        }, function() { return sessGen !== root._sessionGen; }, function(err) {
+            root.reportFetchError("Failed to load folder tracks: " + err);
+        });
+    }
+
+    function appendFolderToPlaylist(playlistId, folderId) {
+        if (!playlistId) return;
+        withFolderTrackKeys(folderId, function(keysStr) {
+            root.appendQueueToPlaylist(playlistId, keysStr);
+        });
+    }
+
+    function openSaveQueueDialogForFolder(folderId) {
+        withFolderTrackKeys(folderId, function(keysStr) {
+            root.openSaveQueueDialogForItems(keysStr);
+        });
+    }
+
     function getQueueRatingKeys() {
         var keys = [];
         for (var i = 0; i < playlistModel.count; i++) {

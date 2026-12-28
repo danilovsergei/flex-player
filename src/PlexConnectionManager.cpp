@@ -473,6 +473,14 @@ PlexConnectionManager::PlexConnectionManager(QObject *parent) : QObject(parent) 
 }
 
 PlexConnectionManager::~PlexConnectionManager() {
+    ++m_sessionGen;
+    QList<QPointer<QNetworkReply>> repliesToAbort;
+    repliesToAbort.swap(m_activeJsonReplies);
+    for (QNetworkReply *reply : repliesToAbort) {
+        if (reply) {
+            reply->abort();
+        }
+    }
     if (m_primaryNode) {
         m_primaryNode->stop();
     }
