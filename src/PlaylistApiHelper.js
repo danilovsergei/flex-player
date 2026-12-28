@@ -29,7 +29,13 @@ function insertTrack(playlistModel, state, trackData) {
     state.currentIndex++;
 }
 
-function fetchLatestAudioPlaylist(connMgr, ep, onResult, isStale) {
+function formatRequestError(statusCode, errorString) {
+    if (errorString && errorString !== "") return errorString;
+    if (statusCode > 0) return "HTTP " + statusCode;
+    return "Network error";
+}
+
+function fetchLatestAudioPlaylist(connMgr, ep, onResult, isStale, onError) {
     if (!connMgr || !ep) return;
     connMgr.requestJson("GET", ep.url + "/playlists?playlistType=audio&sort=updatedAt:desc&limit=1", ep.token, function(responseText, statusCode, errorString) {
         if (isStale && isStale()) return;
@@ -44,12 +50,15 @@ function fetchLatestAudioPlaylist(connMgr, ep, onResult, isStale) {
                 }
             } catch (e) {
                 console.warn("fetchLatestPlaylist catch error:", e);
+                if (onError) onError("Invalid response");
             }
+        } else if (onError) {
+            onError(formatRequestError(statusCode, errorString));
         }
     });
 }
 
-function fetchAudioPlaylists(connMgr, ep, plexPlaylistsModel, isStale) {
+function fetchAudioPlaylists(connMgr, ep, plexPlaylistsModel, isStale, onError) {
     if (!connMgr || !ep || !plexPlaylistsModel) return;
     connMgr.requestJson("GET", ep.url + "/playlists", ep.token, function(responseText, statusCode, errorString) {
         if (isStale && isStale()) return;
@@ -72,12 +81,15 @@ function fetchAudioPlaylists(connMgr, ep, plexPlaylistsModel, isStale) {
                 }
             } catch (e) {
                 console.error("Error parsing playlists", e);
+                if (onError) onError("Invalid response");
             }
+        } else if (onError) {
+            onError(formatRequestError(statusCode, errorString));
         }
     });
 }
 
-function fetchPlexPlaylistTracks(connMgr, ep, playlistId, playlistModel, insertIndex, isStale) {
+function fetchPlexPlaylistTracks(connMgr, ep, playlistId, playlistModel, insertIndex, isStale, onError) {
     if (!connMgr || !ep || !playlistModel) return;
     var url = ep.url;
     var token = ep.token;
@@ -97,18 +109,28 @@ function fetchPlexPlaylistTracks(connMgr, ep, playlistId, playlistModel, insertI
                 }
             } catch (e) {
                 console.error("Error parsing playlist items", e);
+                if (onError) onError("Invalid response");
             }
+        } else if (onError) {
+            onError(formatRequestError(statusCode, errorString));
         }
     });
 }
 
-function crawlFolderTracksDfs(connMgr, ep, libId, folderId, playlistModel, insertIndex, isStale) {
+function crawlFolderTracksDfs(connMgr, ep, libId, folderId, playlistModel, insertIndex, isStale, onError) {
     if (!connMgr || !ep || !playlistModel) return;
     var url = ep.url;
     var token = ep.token;
     var state = { currentIndex: insertIndex !== undefined ? insertIndex : playlistModel.count };
     var pendingFolders = [folderId];
     var visited = Object.create(null);
+    var reportedError = false;
+
+    function reportOnce(detail) {
+        if (reportedError) return;
+        reportedError = true;
+        if (onError) onError(detail);
+    }
 
     function processNext() {
         if (isStale && isStale()) return;
@@ -132,6 +154,7 @@ function crawlFolderTracksDfs(connMgr, ep, libId, folderId, playlistModel, inser
                     json = JSON.parse(responseText);
                 } catch (e) {
                     console.error("Error parsing folder items", e);
+                    reportOnce("Invalid response");
                     processNext();
                     return;
                 }
@@ -158,6 +181,8 @@ function crawlFolderTracksDfs(connMgr, ep, libId, folderId, playlistModel, inser
                 if (childFolders.length > 0) {
                     pendingFolders = childFolders.concat(pendingFolders);
                 }
+            } else {
+                reportOnce(formatRequestError(statusCode, errorString));
             }
             processNext();
         });

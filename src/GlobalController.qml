@@ -159,63 +159,75 @@ Item {
             return;
         }
 
+        var lastError = "";
         for (var t = 0; t < targets.length; t++) {
             var target = targets[t];
             var targetUrl = target.serverUrl + "/hubs/search?query=" + encodeURIComponent(query);
             (function(url, name, token) {
-                connectionManager.fetchJson(targetUrl, token, function(responseText) {
+                connectionManager.fetchJson(targetUrl, token, function(responseText, statusCode, errorString) {
                     completedRequests++;
-                    if (reqId === currentSearchId && responseText !== "") {
-                        try {
-                            var json = JSON.parse(responseText);
-                            var hubs = json.MediaContainer.Hub;
-                            if (hubs) {
-                                for (var j = 0; j < hubs.length; j++) {
-                                    var hub = hubs[j];
-                                    var items = hub.Metadata;
-                                    if (items) {
-                                        for (var k = 0; k < items.length; k++) {
-                                            var item = items[k];
-                                            var itemLibId = item.librarySectionID ? item.librarySectionID.toString() : "";
-                                            if (itemLibId !== "" && validLibraryIds[name] && validLibraryIds[name].indexOf(itemLibId) === -1) {
-                                                continue;
+                    if (reqId === currentSearchId) {
+                        var failed = (statusCode !== undefined && statusCode !== 200) || (errorString && errorString !== "");
+                        if (failed) {
+                            lastError = (errorString && errorString !== "") ? errorString : ("HTTP " + statusCode);
+                        } else if (responseText !== "") {
+                            try {
+                                var json = JSON.parse(responseText);
+                                var hubs = json.MediaContainer.Hub;
+                                if (hubs) {
+                                    for (var j = 0; j < hubs.length; j++) {
+                                        var hub = hubs[j];
+                                        var items = hub.Metadata;
+                                        if (items) {
+                                            for (var k = 0; k < items.length; k++) {
+                                                var item = items[k];
+                                                var itemLibId = item.librarySectionID ? item.librarySectionID.toString() : "";
+                                                if (itemLibId !== "" && validLibraryIds[name] && validLibraryIds[name].indexOf(itemLibId) === -1) {
+                                                    continue;
+                                                }
+                                                var thumb = item.thumb || "";
+                                                if (thumb !== "" && thumb.indexOf("http") !== 0) {
+                                                    thumb = PlexUrlHelper.appendPlexToken(url + thumb, token);
+                                                }
+                                                var iType = item.type || hub.type;
+                                                var leafCount = item.leafCount || 0;
+                                                var viewedLeafCount = item.viewedLeafCount || 0;
+                                                var isWatched = false;
+                                                if (iType === "show" || iType === "season") {
+                                                    isWatched = (leafCount > 0 && viewedLeafCount === leafCount);
+                                                } else {
+                                                    isWatched = (item.viewCount !== undefined && item.viewCount > 0);
+                                                }
+                                                
+                                                searchResultsModel.append({
+                                                    title: item.title,
+                                                    type: iType,
+                                                    year: item.year || 0,
+                                                    ratingKey: item.ratingKey || item.key,
+                                                    thumbUrl: thumb,
+                                                    serverName: name,
+                                                    serverUrl: url,
+                                                    serverToken: token,
+                                                    guid: item.guid || "",
+                                                    leafCount: leafCount,
+                                                    viewedLeafCount: viewedLeafCount,
+                                                    isWatched: isWatched
+                                                });
                                             }
-                                            var thumb = item.thumb || "";
-                                            if (thumb !== "" && thumb.indexOf("http") !== 0) {
-                                                thumb = PlexUrlHelper.appendPlexToken(url + thumb, token);
-                                            }
-                                            var iType = item.type || hub.type;
-                                            var leafCount = item.leafCount || 0;
-                                            var viewedLeafCount = item.viewedLeafCount || 0;
-                                            var isWatched = false;
-                                            if (iType === "show" || iType === "season") {
-                                                isWatched = (leafCount > 0 && viewedLeafCount === leafCount);
-                                            } else {
-                                                isWatched = (item.viewCount !== undefined && item.viewCount > 0);
-                                            }
-                                            
-                                            searchResultsModel.append({
-                                                title: item.title,
-                                                type: iType,
-                                                year: item.year || 0,
-                                                ratingKey: item.ratingKey || item.key,
-                                                thumbUrl: thumb,
-                                                serverName: name,
-                                                serverUrl: url,
-                                                serverToken: token,
-                                                guid: item.guid || "",
-                                                leafCount: leafCount,
-                                                viewedLeafCount: viewedLeafCount,
-                                                isWatched: isWatched
-                                            });
                                         }
                                     }
                                 }
+                            } catch(e) {
+                                lastError = "Invalid search response";
+                                console.log("Search parse error: " + e);
                             }
-                        } catch(e) { console.log("Search parse error: " + e); }
+                        }
                     }
                     if (reqId === currentSearchId && completedRequests === targets.length) {
                         isSearching = false;
+                        if (lastError !== "" && searchResultsModel.count === 0) {
+                            root.mutationError("Search failed: " + lastError);
+                        }
                     }
                 });
             })(target.serverUrl, target.serverName, target.serverToken);
@@ -529,25 +541,6 @@ Item {
         try {
             serverList = JSON.parse(appSettings.serverList || "[]");
         } catch(e) { serverList = []; }
-        
-        // MANDATORY PURGE: Eliminate plex.direct from storage
-        var needsSaving = false;
-        for (var i = 0; i < serverList.length; i++) {
-            var s = serverList[i];
-            if (s.localUrl && s.localUrl.indexOf("plex.direct") !== -1) {
-                console.log("[Migration] Purging plex.direct from localUrl of " + s.name);
-                s.localUrl = PlexUrlHelper.sanitizePlexDirectUrl(s.localUrl, "", 32400);
-                needsSaving = true;
-            }
-            if (s.remoteUrl && s.remoteUrl.indexOf("plex.direct") !== -1) {
-                console.log("[Migration] Purging plex.direct from remoteUrl of " + s.name);
-                s.remoteUrl = PlexUrlHelper.sanitizePlexDirectUrl(s.remoteUrl, "", 32400);
-                needsSaving = true;
-            }
-        }
-        if (needsSaving) {
-            appSettings.serverList = JSON.stringify(serverList);
-        }
 
         var enabledServers = serverList.filter(function(s) { return s && s.enabled && s.name && String(s.name).trim() !== ""; });
         

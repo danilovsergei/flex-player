@@ -1028,4 +1028,70 @@ TestCase {
             cm.destroy()
         }
     }
+
+    function test_remote_plex_direct_preserves_https_uri_in_probe_and_helpers() {
+        var cm = Qt.createQmlObject('import flex.plex 1.0; PlexConnectionManager {}', testRoot, "pdConnMgr")
+        cm.setIsTestMode(true)
+        var remoteUri = "https://203-0-113-10.abc.plex.direct:22469"
+        cm.setMockResponse(remoteUri, true)
+        cm.setMockResponse("https://203.0.113.10:22469", false)
+        cm.setMockResponse("https://192.168.1.20:32400", true)
+        cm.setMockResponse("https://192-168-1-20.abc.plex.direct:32400", false)
+
+        var fakeSettings = Qt.createQmlObject('import QtQuick; QtObject { property string serverUrl: ""; property string token: "primary-tok"; property string serverList: "[]"; property string enabledLibraries: "{}"; property int connectionVersion: 4 }', testRoot, "pdSettings")
+        var initialServerList = JSON.stringify([
+            {
+                name: "RemoteDirect",
+                enabled: true,
+                owned: true,
+                remoteUrl: remoteUri,
+                connections: [
+                    { protocol: "https", address: "203.0.113.10", port: 22469, uri: remoteUri, local: false }
+                ]
+            }
+        ])
+        fakeSettings.serverList = initialServerList
+        var ctrlComp = Qt.createComponent("qrc:/qt/qml/flex_player_test_module/src/GlobalController.qml")
+        compare(ctrlComp.status, Component.Ready)
+        var ctrl = ctrlComp.createObject(testRoot, {
+            connectionManager: cm,
+            appSettings: fakeSettings
+        })
+        verify(ctrl !== null)
+        try {
+            cm.startExhaustiveProbe([
+                { protocol: "https", address: "203.0.113.10", port: 22469, uri: remoteUri, local: false }
+            ])
+            compare(cm.activeUrl, remoteUri, "Remote *.plex.direct probe must preserve HTTPS conn.uri")
+
+            cm.startExhaustiveProbe([
+                { protocol: "https", address: "192.168.1.20", port: 32400, uri: "https://192-168-1-20.abc.plex.direct:32400", local: true }
+            ])
+            compare(cm.activeUrl, "https://192.168.1.20:32400", "Local *.plex.direct with private IP should still probe direct LAN address over HTTPS")
+
+            compare(
+                PlexUrlHelper.sanitizePlexDirectUrl(remoteUri, "203.0.113.10", 22469),
+                remoteUri,
+                "sanitizePlexDirectUrl must not downgrade public remote *.plex.direct HTTPS to HTTP"
+            )
+            compare(
+                PlexUrlHelper.resolveConnectionUrl({ protocol: "https", address: "203.0.113.10", port: 22469, uri: remoteUri, local: false }),
+                remoteUri,
+                "resolveConnectionUrl must preserve remote HTTPS uri"
+            )
+            compare(
+                PlexUrlHelper.resolveConnectionUrl({ protocol: "https", address: "192.168.1.20", port: 32400, uri: "https://192-168-1-20.abc.plex.direct:32400", local: true }),
+                "https://192.168.1.20:32400",
+                "resolveConnectionUrl must preserve HTTPS for local *.plex.direct connections"
+            )
+
+            ctrl.startupLogic()
+            var saved = JSON.parse(fakeSettings.serverList)
+            compare(saved[0].remoteUrl, remoteUri, "startupLogic must not purge or downgrade remoteUrl plex.direct entries")
+        } finally {
+            ctrl.destroy()
+            fakeSettings.destroy()
+            cm.destroy()
+        }
+    }
 }

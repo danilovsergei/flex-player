@@ -183,12 +183,12 @@ ColumnLayout {
                     for (var i = 0; i < modelData.connections.length; i++) {
                         var c = modelData.connections[i];
                         if (c.local && PlexUrlHelper.isPrivateIpv4(c.address)) {
-                            serverUrl = PlexUrlHelper.sanitizePlexDirectUrl(c.uri, c.address, c.port);
+                            serverUrl = PlexUrlHelper.resolveConnectionUrl(c);
                             return;
                         }
                     }
                     var fb = modelData.connections[0];
-                    serverUrl = PlexUrlHelper.sanitizePlexDirectUrl(fb.uri, fb.address, fb.port);
+                    serverUrl = PlexUrlHelper.resolveConnectionUrl(fb);
                     return;
                 }
                 serverUrl = "";

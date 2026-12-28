@@ -562,5 +562,28 @@ Item {
         playerView.currentServerUrl = ""
         playerView.currentServerToken = ""
     }
+
+    function resetSession() {
+        if (playerView.hdrWasEnabledByApp && playerView.rootApp) {
+            playerView.rootApp.runHdrCommand(playerView.rootApp.appSettings.hdrDisableCommand)
+            playerView.hdrWasEnabledByApp = false
+        }
+        revealTimer.stop()
+        var wasActive = playerView._playbackActive || playerView.visible
+        playerView._playbackActive = false
+        playerView._isAudioPlayback = false
+        playerView.hasPlaybackError = false
+        playerView.currentMediaUrl = ""
+        playerView.currentRatingKey = ""
+        playerView.currentDuration = 0
+        playerView.currentServerUrl = ""
+        playerView.currentServerToken = ""
+        playerView.mediaStreams = []
+        videoBlackout.visible = true
+        playerView.visible = false
+        if (wasActive) {
+            mpvObject.command(["stop"])
+        }
+    }
 }
 

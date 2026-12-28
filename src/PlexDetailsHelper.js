@@ -93,16 +93,29 @@ function fetchMetadataList(rootApp, path, label, onSuccess, isStale) {
     var ep = resolveDetailsEndpoint(rootApp);
     if (!ep || !rootApp.controller || !rootApp.controller.connectionManager) return;
     var sessGen = (rootApp.controller && rootApp.controller.sessionGen !== undefined) ? rootApp.controller.sessionGen : -1;
-    rootApp.controller.connectionManager.fetchJson(ep.url + path, ep.token, function(responseText) {
+    function reportError(detail) {
+        var msg = "Failed to load " + (label || "details") + ": " + detail;
+        console.warn(msg);
+        if (rootApp && rootApp.controller && typeof rootApp.controller.mutationError === "function") {
+            rootApp.controller.mutationError(msg);
+        }
+    }
+    rootApp.controller.connectionManager.fetchJson(ep.url + path, ep.token, function(responseText, statusCode, errorString) {
         if ((sessGen !== -1 && (!rootApp.controller || rootApp.controller.sessionGen !== sessGen)) || (isStale && isStale())) return;
-        if (!responseText) return;
+        if ((statusCode !== undefined && statusCode !== 200) || (errorString && errorString !== "") || !responseText) {
+            var detail = (errorString && errorString !== "")
+                ? errorString
+                : (statusCode > 0 ? ("HTTP " + statusCode) : "Network error");
+            reportError(detail);
+            return;
+        }
         try {
             var data = JSON.parse(responseText);
             if (data && data.MediaContainer && Array.isArray(data.MediaContainer.Metadata)) {
                 onSuccess(data.MediaContainer.Metadata);
             }
         } catch (e) {
-            console.warn(label + " JSON parse error:", e);
+            reportError("Invalid response (" + e + ")");
         }
     });
 }

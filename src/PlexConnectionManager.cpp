@@ -243,13 +243,29 @@ void PlexServerNode::reset() {
 }
 
 static QString buildProbeUrl(const QVariantMap &conn) {
-    QString addr = conn.value("address").toString().trimmed();
-    const int port = conn.value("port").toInt();
+    QString addr = conn.value(QLatin1String("address")).toString().trimmed();
+    const bool isLocal = conn.value(QLatin1String("local")).toBool();
+    const QString rawUri = conn.value(QLatin1String("uri")).toString().trimmed();
+    if (!rawUri.isEmpty()) {
+        const QUrl uriUrl(rawUri);
+        const QString scheme = uriUrl.scheme().toLower();
+        const QString host = uriUrl.host().toLower();
+        const int uriPort = uriUrl.port(-1);
+        const bool validScheme = (scheme == QLatin1String("http") || scheme == QLatin1String("https"));
+        const bool validPort = (uriPort == -1 || (uriPort > 0 && uriPort <= 65535));
+        if (uriUrl.isValid() && !host.isEmpty() && validScheme && validPort) {
+            const bool isPlexDirect = (host == QLatin1String("plex.direct") || host.endsWith(QLatin1String(".plex.direct")));
+            if (!isLocal || !isPlexDirect || addr.isEmpty()) {
+                return stripTrailingSlashes(uriUrl.toString(QUrl::RemovePath | QUrl::RemoveQuery | QUrl::RemoveFragment | QUrl::RemoveUserInfo));
+            }
+        }
+    }
+    const int port = conn.value(QLatin1String("port")).toInt();
     if (addr.isEmpty() || port <= 0 || port > 65535) return QString();
     if (addr.contains(QLatin1Char(':')) && !addr.startsWith(QLatin1Char('['))) {
         addr = QStringLiteral("[%1]").arg(addr);
     }
-    QString proto = conn.value("protocol").toString().trimmed().toLower();
+    QString proto = conn.value(QLatin1String("protocol")).toString().trimmed().toLower();
     if (proto != "http" && proto != "https") {
         proto = QStringLiteral("https");
     }
@@ -495,6 +511,7 @@ void PlexConnectionManager::syncServers(const QString &serverListJson, const QSt
     QJsonDocument doc = QJsonDocument::fromJson(serverListJson.toUtf8());
     if (!doc.isArray()) return;
 
+    const QString trimmedGlobalToken = globalToken.trimmed();
     QSet<QString> enabledNames;
     QSet<QString> nextAllowedHosts;
     QList<QPair<QPointer<PlexServerNode>, QVariantList>> nodesToProbe;
@@ -503,7 +520,7 @@ void PlexConnectionManager::syncServers(const QString &serverListJson, const QSt
     QJsonArray arr = doc.array();
     for (int i = 0; i < arr.size(); ++i) {
         QJsonObject s = arr[i].toObject();
-        QString name = s["name"].toString();
+        QString name = s["name"].toString().trimmed();
         bool enabled = s["enabled"].toBool();
 
         if (enabled && !name.isEmpty()) {
@@ -529,7 +546,7 @@ void PlexConnectionManager::syncServers(const QString &serverListJson, const QSt
                 firstEnabledOwned = isOwned;
             }
             const QString candidateToken = s[QLatin1String("accessToken")].toString().trimmed();
-            const QString stoken = !candidateToken.isEmpty() ? candidateToken : (isOwned ? globalToken : QString());
+            const QString stoken = !candidateToken.isEmpty() ? candidateToken : (isOwned ? trimmedGlobalToken : QString());
             node->setToken(stoken);
 
             QVariantList conns = s["connections"].toArray().toVariantList();
@@ -553,14 +570,14 @@ void PlexConnectionManager::syncServers(const QString &serverListJson, const QSt
             nodesToProbe.append(qMakePair(QPointer<PlexServerNode>(node), conns));
         }
     }
+    {
+        QMutexLocker locker(&allowedSslHostsMutex());
+        allowedSslHosts() = nextAllowedHosts;
+    }
     const bool nextPrimaryOwned = sawEnabled ? firstEnabledOwned : true;
     if (m_primaryServerOwned != nextPrimaryOwned) {
         m_primaryServerOwned = nextPrimaryOwned;
         emit primaryServerOwnedChanged();
-    }
-    {
-        QMutexLocker locker(&allowedSslHostsMutex());
-        allowedSslHosts() = nextAllowedHosts;
     }
     for (const auto &entry : nodesToProbe) {
         if (entry.first) {

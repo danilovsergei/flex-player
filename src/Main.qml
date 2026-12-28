@@ -118,6 +118,13 @@ ApplicationWindow {
             if (musicBrowserView && typeof musicBrowserView.resetSession === "function") {
                 musicBrowserView.resetSession();
             }
+            if (matchMovieDialog && typeof matchMovieDialog.resetSession === "function") {
+                matchMovieDialog.resetSession();
+            }
+            if (playerView && typeof playerView.resetSession === "function") {
+                playerView.resetSession();
+            }
+            rootLayout.visible = true;
         }
     }
 

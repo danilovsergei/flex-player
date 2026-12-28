@@ -85,6 +85,21 @@ def handle_early_test_get(handler, early_path):
         state.send_json(handler, 200, payload)
         return True
 
+    if early_path == "/tests/set_identity_delay":
+        parsed_delay = urlparse(handler.path)
+        delay_query = parse_qs(parsed_delay.query)
+        try:
+            ms_val = int(delay_query.get("ms", ["0"])[0])
+        except ValueError:
+            ms_val = 0
+        state.IDENTITY_DELAY_MS = max(0, min(2000, ms_val))
+        state.send_json(handler, 200, {"delayMs": state.IDENTITY_DELAY_MS})
+        return True
+
+    if early_path == "/tests/http_500":
+        state.send_json(handler, 500, {"error": "Simulated mock server error"})
+        return True
+
     if early_path == "/tests/slow_json":
         time.sleep(0.35)
         state.send_json(handler, 200, {"ok": True})
@@ -149,6 +164,9 @@ def handle_special_get(handler, path, query):
         return True
 
     if path.startswith("/library/metadata/") and path.endswith("/matches"):
+        if "/library/metadata/fail_500/" in path:
+            state.send_json(handler, 500, {"error": "Match lookup failed"})
+            return True
         title_q = query.get("title", [""])[0].strip().lower()
         year_q = query.get("year", [""])[0].strip()
         candidates = [
@@ -643,6 +661,8 @@ def handle_get(handler):
     if early_path == "/identity":
         state.IDENTITY_PROBE_COUNT += 1
         state.LAST_IDENTITY_TOKEN_HEADER = handler.headers.get("X-Plex-Token", "") if getattr(handler, "headers", None) else ""
+        if state.IDENTITY_DELAY_MS > 0:
+            time.sleep(state.IDENTITY_DELAY_MS / 1000.0)
 
     if handle_early_test_get(handler, early_path):
         return

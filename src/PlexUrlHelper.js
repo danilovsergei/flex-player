@@ -18,12 +18,47 @@ function sanitizePlexDirectUrl(uri, fallbackAddress, port) {
     var match = uri.match(/(\d+-\d+-\d+-\d+)/);
     var portStr = (port !== undefined && port !== null && port !== "") ? String(port) : "32400";
     if (match) {
-        return "http://" + match[1].replace(/-/g, ".") + ":" + portStr;
+        var ip = match[1].replace(/-/g, ".");
+        if (!isPrivateIpv4(ip)) {
+            return normalizeUrl(uri);
+        }
+        return "http://" + ip + ":" + portStr;
     }
     if (fallbackAddress) {
+        if (!isPrivateIpv4(fallbackAddress)) {
+            return normalizeUrl(uri);
+        }
         return "http://" + fallbackAddress + ":" + portStr;
     }
     return "";
+}
+
+function resolveConnectionUrl(conn) {
+    if (!conn || typeof conn !== "object") return "";
+    var rawUri = normalizeUrl(conn.uri);
+    var uriMatch = rawUri.match(/^(https?):\/\/([^/?#:]+|\[[^\]]+\])(?::(\d+))?(?:[/?#]|$)/i);
+    var hasHttpUri = false;
+    if (uriMatch) {
+        var uriPort = uriMatch[3] ? parseInt(uriMatch[3], 10) : -1;
+        hasHttpUri = (uriPort === -1 || (uriPort > 0 && uriPort <= 65535));
+    }
+    var addr = (conn.address || "").toString().trim();
+    if (hasHttpUri && (!conn.local || rawUri.toLowerCase().indexOf("plex.direct") === -1 || addr === "")) {
+        return rawUri;
+    }
+    if (addr !== "") {
+        if (addr.indexOf(":") !== -1 && addr.charAt(0) !== "[") {
+            addr = "[" + addr + "]";
+        }
+        var proto = (conn.protocol || "").toString().trim().toLowerCase();
+        if (proto !== "http" && proto !== "https") {
+            proto = "https";
+        }
+        var rawPort = (conn.port !== undefined && conn.port !== null && conn.port !== "") ? parseInt(conn.port, 10) : 32400;
+        var portStr = (!isNaN(rawPort) && rawPort > 0 && rawPort <= 65535) ? String(rawPort) : "32400";
+        return proto + "://" + addr + ":" + portStr;
+    }
+    return hasHttpUri ? rawUri : "";
 }
 
 function resolveNodeUrl(connectionManager, serverName, fallbackUrl) {

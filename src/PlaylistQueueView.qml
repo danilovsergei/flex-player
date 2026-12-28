@@ -224,6 +224,16 @@ Item {
         objectName: "plexPlaylistsModel"
     }
 
+    function reportFetchError(msg) {
+        if (root.appCtrl && typeof root.appCtrl.mutationError === "function") {
+            root.appCtrl.mutationError(msg);
+        } else if (root.rootApp && typeof root.rootApp.showActionErrorToast === "function") {
+            root.rootApp.showActionErrorToast(msg);
+        } else {
+            console.warn("[PlaylistQueueView]", msg);
+        }
+    }
+
     function fetchLatestPlaylist() {
         var ep = PlexDetailsHelper.resolveLibraryEndpoint(appCtrl, appSettings);
         if (!ep || !appCtrl || !appCtrl.connectionManager) return;
@@ -231,14 +241,18 @@ Item {
         PlaylistApiHelper.fetchLatestAudioPlaylist(appCtrl.connectionManager, ep, function(id, title) {
             root.latestPlaylistId = id;
             root.latestPlaylistTitle = title;
-        }, function() { return gen !== root._latestPlaylistGen; });
+        }, function() { return gen !== root._latestPlaylistGen; }, function(err) {
+            console.warn("[PlaylistQueueView] Failed to fetch latest playlist:", err);
+        });
     }
 
     function loadPlexPlaylists() {
         var ep = PlexDetailsHelper.resolveLibraryEndpoint(appCtrl, appSettings);
         if (!ep || !appCtrl || !appCtrl.connectionManager) return;
         var gen = ++root._playlistsGen;
-        PlaylistApiHelper.fetchAudioPlaylists(appCtrl.connectionManager, ep, plexPlaylistsModel, function() { return gen !== root._playlistsGen; });
+        PlaylistApiHelper.fetchAudioPlaylists(appCtrl.connectionManager, ep, plexPlaylistsModel, function() { return gen !== root._playlistsGen; }, function(err) {
+            root.reportFetchError("Failed to load playlists: " + err);
+        });
     }
 
     property bool _isLoadingPlaylist: false
@@ -641,14 +655,18 @@ Item {
         var ep = PlexDetailsHelper.resolveLibraryEndpoint(appCtrl, appSettings);
         if (!ep || !appCtrl || !appCtrl.connectionManager) return;
         var sessGen = root._sessionGen;
-        PlaylistApiHelper.fetchPlexPlaylistTracks(appCtrl.connectionManager, ep, playlistId, playlistModel, insertIndex, function() { return sessGen !== root._sessionGen; });
+        PlaylistApiHelper.fetchPlexPlaylistTracks(appCtrl.connectionManager, ep, playlistId, playlistModel, insertIndex, function() { return sessGen !== root._sessionGen; }, function(err) {
+            root.reportFetchError("Failed to load playlist tracks: " + err);
+        });
     }
 
     function recursivelyAddFolder(folderId, insertIndex) {
         var ep = PlexDetailsHelper.resolveLibraryEndpoint(appCtrl, appSettings);
         if (!ep || !appCtrl || !appCtrl.connectionManager) return;
         var sessGen = root._sessionGen;
-        PlaylistApiHelper.crawlFolderTracksDfs(appCtrl.connectionManager, ep, appCtrl.currentLibraryId, folderId, playlistModel, insertIndex, function() { return sessGen !== root._sessionGen; });
+        PlaylistApiHelper.crawlFolderTracksDfs(appCtrl.connectionManager, ep, appCtrl.currentLibraryId, folderId, playlistModel, insertIndex, function() { return sessGen !== root._sessionGen; }, function(err) {
+            root.reportFetchError("Failed to load folder tracks: " + err);
+        });
     }
 
     function getQueueRatingKeys() {

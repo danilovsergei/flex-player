@@ -50,6 +50,22 @@ Popup {
         searchMatches(false);
     }
 
+    function resetSession() {
+        searchGeneration++;
+        isSearching = false;
+        errorMessage = "";
+        results = [];
+        ratingKey = "";
+        initialThumb = "";
+        serverUrl = "";
+        serverToken = "";
+        titleInput.text = "";
+        yearInput.text = "";
+        if (opened) {
+            close();
+        }
+    }
+
     function searchMatches(useCustomQuery) {
         searchGeneration++;
         var gen = searchGeneration;
@@ -73,14 +89,17 @@ Popup {
         isSearching = true;
         errorMessage = "";
 
-        connectionManager.fetchJson(url, serverToken, function(responseText) {
+        connectionManager.fetchJson(url, serverToken, function(responseText, statusCode, errorString) {
             if (matchDialog.searchGeneration !== gen || !matchDialog.opened) {
                 return;
             }
             matchDialog.isSearching = false;
-            if (!responseText) {
+            if ((statusCode !== undefined && statusCode !== 200) || (errorString && errorString !== "") || !responseText) {
+                var detail = (errorString && errorString !== "")
+                    ? errorString
+                    : (statusCode > 0 ? ("HTTP " + statusCode) : "Network error");
                 matchDialog.results = [];
-                matchDialog.errorMessage = "Failed to fetch match candidates.";
+                matchDialog.errorMessage = "Failed to fetch match candidates (" + detail + ").";
                 return;
             }
             try {
@@ -102,6 +121,12 @@ Popup {
     onClosed: {
         searchGeneration++;
         isSearching = false;
+        serverUrl = "";
+        serverToken = "";
+        ratingKey = "";
+        initialThumb = "";
+        results = [];
+        errorMessage = "";
     }
 
     background: Rectangle {
@@ -342,8 +367,9 @@ Popup {
                     }
                     var name = modelData.name ? modelData.name.toString() : "";
                     var yr = (modelData.year !== undefined && modelData.year !== null) ? modelData.year.toString() : "";
-                    matchDialog.close();
-                    matchDialog.matchSelected(guid, name, yr);
+                    var dlg = matchDialog;
+                    dlg.matchSelected(guid, name, yr);
+                    dlg.close();
                 }
             }
         }

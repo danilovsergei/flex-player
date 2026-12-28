@@ -225,15 +225,25 @@ Item {
     function fetchAsync(endpoint, callback) {
         var ep = PlexDetailsHelper.resolveLibraryEndpoint(appCtrl, appSettings);
         if (!ep || !appCtrl || !appCtrl.connectionManager) {
-            callback(null);
+            callback(null, "No server connection available");
             return;
         }
         appCtrl.connectionManager.requestJson("GET", ep.url + endpoint, ep.token, function(responseText, statusCode, errorString) {
             var res = null;
+            var errDetail = "";
             if (statusCode === 200 && errorString === "" && responseText !== "") {
-                try { res = JSON.parse(responseText); } catch (e) { console.warn("MusicBrowserView fetchAsync JSON parse error:", endpoint, e); }
+                try {
+                    res = JSON.parse(responseText);
+                } catch (e) {
+                    console.warn("MusicBrowserView fetchAsync JSON parse error:", endpoint, e);
+                    errDetail = "Invalid response";
+                }
+            } else {
+                errDetail = (errorString && errorString !== "")
+                    ? errorString
+                    : (statusCode > 0 ? ("HTTP " + statusCode) : "Network error");
             }
-            callback(res);
+            callback(res, errDetail);
         });
     }
 
@@ -242,8 +252,14 @@ Item {
         var treeGen = root._treeLoadGen;
         var locateGen = ++root._locateGen;
         
-        fetchAsync("/library/metadata/" + encodeURIComponent(ratingKey), function(meta) {
+        fetchAsync("/library/metadata/" + encodeURIComponent(ratingKey), function(meta, errDetail) {
             if (treeGen !== root._treeLoadGen || locateGen !== root._locateGen) return;
+            if (errDetail && errDetail !== "") {
+                if (appCtrl && typeof appCtrl.mutationError === "function") {
+                    appCtrl.mutationError("Failed to locate track: " + errDetail);
+                }
+                return;
+            }
             var metaItems = meta && meta.MediaContainer ? (meta.MediaContainer.Metadata || meta.MediaContainer.MetadataItem) : null;
             if (!metaItems || metaItems.length === 0) {
                 console.warn("Could not find track metadata");
@@ -259,8 +275,14 @@ Item {
             var libId = appCtrl ? appCtrl.currentLibraryId : "";
             if (!libId) return;
             
-            fetchAsync("/library/sections/" + libId + "/folder", function(rootFoldersRaw) {
+            fetchAsync("/library/sections/" + libId + "/folder", function(rootFoldersRaw, rootErr) {
                 if (treeGen !== root._treeLoadGen || locateGen !== root._locateGen) return;
+                if (rootErr && rootErr !== "") {
+                    if (appCtrl && typeof appCtrl.mutationError === "function") {
+                        appCtrl.mutationError("Failed to locate track: " + rootErr);
+                    }
+                    return;
+                }
                 var fList = rootFoldersRaw && rootFoldersRaw.MediaContainer ? (rootFoldersRaw.MediaContainer.Metadata || rootFoldersRaw.MediaContainer.MetadataItem) : null;
                 if (!fList) return;
                 
@@ -299,8 +321,14 @@ Item {
                     var endpoint = "/library/sections/" + libId + "/folder";
                     if (currentParent !== "") endpoint += "?parent=" + encodeURIComponent(currentParent);
                     
-                    fetchAsync(endpoint, function(levelData) {
+                    fetchAsync(endpoint, function(levelData, levelErr) {
                         if (treeGen !== root._treeLoadGen || locateGen !== root._locateGen) return;
+                        if (levelErr && levelErr !== "") {
+                            if (appCtrl && typeof appCtrl.mutationError === "function") {
+                                appCtrl.mutationError("Failed to locate track: " + levelErr);
+                            }
+                            return;
+                        }
                         var items = levelData && levelData.MediaContainer ? (levelData.MediaContainer.Metadata || levelData.MediaContainer.MetadataItem) : null;
                         if (!items) {
                             fetchNextLevel(parts.length); // break
@@ -480,12 +508,25 @@ Item {
 
         appCtrl.connectionManager.requestJson("GET", url + endpoint, token, function(responseText, statusCode, errorString) {
             if (gen !== root._treeLoadGen || !appCtrl || appCtrl.currentLibraryId !== libId) return;
+            if (statusCode !== 200 || errorString !== "" || responseText === "") {
+                var detail = (errorString && errorString !== "")
+                    ? errorString
+                    : (statusCode > 0 ? ("HTTP " + statusCode) : "Network error");
+                console.warn("MusicBrowserView loadFolder error:", endpoint, detail);
+                if (appCtrl && typeof appCtrl.mutationError === "function") {
+                    appCtrl.mutationError("Failed to load music folder: " + detail);
+                }
+                return;
+            }
             if (statusCode === 200 && errorString === "" && responseText !== "") {
                 var json = null;
                 try {
                     json = JSON.parse(responseText);
                 } catch (e) {
                     console.warn("MusicBrowserView loadFolder JSON parse error:", endpoint, e);
+                    if (appCtrl && typeof appCtrl.mutationError === "function") {
+                        appCtrl.mutationError("Failed to load music folder: Invalid response");
+                    }
                     return;
                 }
                 var effectiveInsertIndex = -1;

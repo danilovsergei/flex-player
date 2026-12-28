@@ -694,4 +694,115 @@ TestCase {
         compare(app.appSettings.enabledLibraries.indexOf("account-b-lib-tok"), -1, "OAuth switch must strip previous account serverToken from enabledLibraries")
         compare(musicQueue.playlistModel.count, 0, "OAuth switch must clear musicQueue playlistModel")
     }
+
+    function test_logout_scrubs_match_dialog_and_player_and_surfaces_fetch_errors() {
+        var matchDialog = findChild(app, "matchMovieDialog")
+        var playerView = findChild(app, "playerView")
+        var toast = findChild(app, "actionErrorToast")
+        var musicView = findChild(app, "musicBrowserView")
+        verify(matchDialog !== null && playerView !== null && toast !== null && musicView !== null)
+
+        // 1. Seed matchMovieDialog and playerView, then verify clearActiveSession(true) scrubs both without emitting playbackStopped
+        var stoppedSpy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "playbackStopped" }', this)
+        var mutErrSpy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "mutationError" }', this)
+        stoppedSpy.target = playerView
+        mutErrSpy.target = app.controller
+        try {
+            matchDialog.openForMovie("https://127.0.0.1:32400", "secret-match-tok", "102", "Title", "2024", "https://127.0.0.1:32400/thumb")
+            tryCompare(matchDialog, "opened", true, 2000)
+
+            playerView.currentMediaUrl = "https://127.0.0.1:32400/library/parts/1/file.mkv?X-Plex-Token=secret-player-tok"
+            playerView.currentServerUrl = "https://127.0.0.1:32400"
+            playerView.currentServerToken = "secret-player-tok"
+            playerView.currentRatingKey = "102"
+            playerView.currentDuration = 60000
+            playerView.visible = true
+
+            app.controller.clearActiveSession(true)
+
+            compare(matchDialog.opened, false, "Logout must close matchMovieDialog")
+            compare(matchDialog.serverUrl, "", "Logout must clear matchMovieDialog.serverUrl")
+            compare(matchDialog.serverToken, "", "Logout must clear matchMovieDialog.serverToken")
+            compare(matchDialog.ratingKey, "", "Logout must clear matchMovieDialog.ratingKey")
+            compare(matchDialog.results.length, 0, "Logout must clear matchMovieDialog.results")
+
+            compare(playerView.visible, false, "Logout must hide playerView")
+            compare(playerView.currentMediaUrl, "", "Logout must clear playerView.currentMediaUrl")
+            compare(playerView.currentServerUrl, "", "Logout must clear playerView.currentServerUrl")
+            compare(playerView.currentServerToken, "", "Logout must clear playerView.currentServerToken")
+            compare(playerView.currentRatingKey, "", "Logout must clear playerView.currentRatingKey")
+            compare(stoppedSpy.count, 0, "Logout resetSession must not emit playbackStopped")
+
+            // 2. MatchMovieDialog surfaces HTTP 500 error details
+            matchDialog.openForMovie("https://127.0.0.1:32400", "mocktoken", "fail_500", "", "", "")
+            tryVerify(function() { return !matchDialog.isSearching && matchDialog.errorMessage.indexOf("500") !== -1 }, 5000, "MatchMovieDialog must surface HTTP 500 error")
+            matchDialog.close()
+            compare(matchDialog.serverToken, "", "Closing matchMovieDialog must scrub serverToken")
+
+            // 3. PlexDetailsHelper.fetchMetadataList emits mutationError on HTTP 500
+            mutErrSpy.clear()
+            app.appSettings.serverUrl = "https://127.0.0.1:32400"
+            app.appSettings.token = "mocktoken"
+            var fakeDetailsRoot = {
+                serverUrl: "https://127.0.0.1:32400",
+                appSettings: app.appSettings,
+                controller: {
+                    detailsModel: { currentServerUrl: "https://127.0.0.1:32400", currentServerToken: "mocktoken" },
+                    connectionManager: app.controller.connectionManager,
+                    mutationError: function(msg) { app.controller.mutationError(msg) }
+                }
+            }
+            PlexDetailsHelper.fetchMetadataList(fakeDetailsRoot, "/tests/http_500", "Tracks", function() {}, null)
+            tryVerify(function() { return mutErrSpy.count >= 1 && app.actionErrorToastMessage.indexOf("Failed to load Tracks") !== -1 && app.actionErrorToastMessage.indexOf("500") !== -1 }, 5000, "fetchMetadataList must surface HTTP 500 via mutationError")
+
+            // 4. GlobalController.performSearch emits mutationError on failed target
+            mutErrSpy.clear()
+            app.appSettings.serverList = JSON.stringify([
+                { name: "DeadSrv", enabled: true, owned: true, accessToken: "tok", connections: [{ protocol: "http", address: "127.0.0.1", port: 1, local: true }] }
+            ])
+            app.appSettings.enabledLibraries = JSON.stringify({
+                "DeadSrv_1": { id: "1", type: "movie", title: "M", serverName: "DeadSrv", serverUrl: "http://127.0.0.1:1", serverToken: "tok" }
+            })
+            app.controller.activeServersList = [
+                { serverName: "DeadSrv", serverUrl: "http://127.0.0.1:1", serverToken: "tok" }
+            ]
+            app.controller.performSearch("matrix")
+            tryVerify(function() {
+                for (var i = 0; i < mutErrSpy.count; i++) {
+                    if (mutErrSpy.signalArguments[i][0].indexOf("Search failed:") === 0) return true
+                }
+                return false
+            }, 5000, "performSearch must emit mutationError when all targets fail")
+
+            // 5. PlaylistQueueView surfaces load error via mutationError
+            var musicQueue = findChild(musicView, "playlistQueueView")
+            verify(musicQueue !== null)
+            mutErrSpy.clear()
+            app.controller.currentServerUrl = "http://127.0.0.1:1"
+            app.controller.currentServerToken = "tok"
+            musicQueue.loadPlexPlaylists()
+            tryVerify(function() {
+                for (var i = 0; i < mutErrSpy.count; i++) {
+                    if (mutErrSpy.signalArguments[i][0].indexOf("Failed to load playlists:") === 0) return true
+                }
+                return false
+            }, 5000, "PlaylistQueueView.loadPlexPlaylists must surface fetch error via mutationError")
+
+            // 6. MusicBrowserView.loadFolder surfaces HTTP error via mutationError
+            mutErrSpy.clear()
+            app.controller.currentServerUrl = "http://127.0.0.1:1"
+            app.controller.currentServerToken = "tok"
+            app.controller.currentLibraryId = "1"
+            musicView.loadFolder("1", "", 0, -1, "")
+            tryVerify(function() {
+                for (var i = 0; i < mutErrSpy.count; i++) {
+                    if (mutErrSpy.signalArguments[i][0].indexOf("Failed to load music folder:") === 0) return true
+                }
+                return false
+            }, 5000, "MusicBrowserView.loadFolder must surface fetch error via mutationError")
+        } finally {
+            stoppedSpy.destroy()
+            mutErrSpy.destroy()
+        }
+    }
 }
