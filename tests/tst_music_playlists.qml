@@ -143,7 +143,7 @@ FlexMainTestCase {
         verify(playlistContainer.height === playlistQueueView.height, "playlistContainer should fill height");
 
         var treeView = findChild(musicView, "musicTreeView");
-        tryVerify(function() { return treeView && treeView.count > 0; }, 5000, "Music tree should load root folders");
+        tryVerify(function() { return treeView && treeView.count > 0 && treeView.itemAtIndex(0) !== null; }, 5000, "Music tree should load root folders and instantiate first delegate");
 
         var playlistView = findChild(playlistQueueView, "musicPlaylistView");
         var playlistModel = playlistView.model;

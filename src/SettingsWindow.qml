@@ -456,7 +456,8 @@ Rectangle {
                     }
                     onCloseRequested: closeSettings()
                     onSaveRequested: function(token) {
-                        var tokenChanged = !!(settingsWindow._hostAppSettings && token !== settingsWindow._hostAppSettings.token)
+                        var trimmedToken = (token || "").trim()
+                        var tokenChanged = !!(settingsWindow._hostAppSettings && trimmedToken !== settingsWindow._hostAppSettings.token)
                         if (tokenChanged) {
                             settingsWindow.authTokenExpired = false
                             settingsWindow.authErrorMessage = ""
@@ -464,17 +465,29 @@ Rectangle {
                             settingsWindow.connectionState = 0
                             settingsWindow.connectionError = ""
                         }
-                        if (settingsWindow._hostAppSettings) settingsWindow._hostAppSettings.token = token
+                        if (settingsWindow._hostAppSettings) settingsWindow._hostAppSettings.token = trimmedToken
+                        if (trimmedToken === "") {
+                            settingsWindow.localServersList = []
+                            if (settingsWindow._hostAppSettings) {
+                                settingsWindow._hostAppSettings.serverList = "[]"
+                                settingsWindow._hostAppSettings.serverUrl = ""
+                            }
+                            if (settingsWindow.rootApp && settingsWindow.rootApp.controller && typeof settingsWindow.rootApp.controller.clearActiveSession === "function") {
+                                settingsWindow.rootApp.controller.clearActiveSession(true)
+                            }
+                        }
                         closeSettings()
                         if (!isTestEnvironment) {
-                            if (tokenChanged && token !== "") {
-                                settingsWindow.requestServers(token, false, true)
+                            if (tokenChanged && trimmedToken !== "") {
+                                settingsWindow.requestServers(trimmedToken, false, true)
                             } else {
                                 if (tokenChanged) {
                                     settingsWindow.requestServers("", false, false)
                                 }
-                                if (settingsWindow.rootApp && typeof settingsWindow.rootApp.startupLogic === "function") {
+                                if (trimmedToken !== "" && settingsWindow.rootApp && typeof settingsWindow.rootApp.startupLogic === "function") {
                                     settingsWindow.rootApp.startupLogic()
+                                } else if (trimmedToken === "" && settingsWindow.rootApp && settingsWindow.rootApp.controller && typeof settingsWindow.rootApp.controller.openSettings === "function") {
+                                    settingsWindow.rootApp.controller.openSettings()
                                 }
                             }
                         }

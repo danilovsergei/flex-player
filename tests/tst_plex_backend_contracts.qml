@@ -570,4 +570,181 @@ TestCase {
             fakeConnMgr.destroy()
         }
     }
+
+    function test_clearing_token_revokes_session_and_disconnects_sse() {
+        var cm = Qt.createQmlObject('import flex.plex 1.0; PlexConnectionManager {}', testRoot, "logoutConnMgr")
+        cm.setIsTestMode(true)
+        cm.setMockResponse("https://custom-logout.example:32400", true)
+        var serverListJson = JSON.stringify([
+            {
+                name: "RemotePlex",
+                enabled: true,
+                accessToken: "server-override-tok",
+                connections: [
+                    { protocol: "https", address: "custom-logout.example", port: 32400, local: false }
+                ]
+            }
+        ])
+        var enabledLibsJson = JSON.stringify({
+            "RemotePlex_1": { id: "1", title: "Remote Movies", type: "movie", serverName: "RemotePlex", serverUrl: "https://custom-logout.example:32400" }
+        })
+        var fakeSettings = Qt.createQmlObject('import QtQuick; QtObject { property string serverUrl: ""; property string token: "primary-tok"; property string serverList: "[]"; property string enabledLibraries: "{}"; property int connectionVersion: 4 }', testRoot, "logoutSettings")
+        fakeSettings.serverList = serverListJson
+        fakeSettings.enabledLibraries = enabledLibsJson
+
+        var ctrlComp = Qt.createComponent("qrc:/qt/qml/flex_player_test_module/src/GlobalController.qml")
+        compare(ctrlComp.status, Component.Ready, "GlobalController.qml must load cleanly")
+        var ctrl = ctrlComp.createObject(testRoot, {
+            connectionManager: cm,
+            appSettings: fakeSettings
+        })
+        verify(ctrl !== null, "GlobalController instance should be created")
+
+        try {
+            ctrl.startupLogic()
+            compare(cm.token, "server-override-tok", "startupLogic should apply primary accessToken override")
+            compare(cm.activeUrl, "https://custom-logout.example:32400")
+            verify(cm.isAllowedSslUrl("https://custom-logout.example:32400/identity"), "Configured server host should be allowlisted")
+            verify(cm.getServer("RemotePlex") !== null, "RemotePlex server node should exist")
+            compare(ctrl.homeLibrariesList.length, 1)
+            compare(ctrl.activeServersList.length, 1)
+
+            fakeSettings.token = ""
+            ctrl.startupLogic()
+            compare(cm.token, "", "Clearing token must revoke connectionManager.token even after imperative override")
+            compare(cm.activeUrl, "", "Clearing token must clear connectionManager.activeUrl")
+            verify(cm.getServer("RemotePlex") === null, "Clearing token must remove active server nodes")
+            verify(!cm.isAllowedSslUrl("https://custom-logout.example:32400/identity"), "Clearing token must clear dynamic SSL allowlist")
+            compare(ctrl.homeLibrariesList.length, 0, "Clearing token must clear homeLibrariesList")
+            compare(ctrl.activeServersList.length, 0, "Clearing token must clear activeServersList")
+            verify(!ctrl.notificationListener.connected, "Clearing token must leave notificationListener disconnected")
+
+            // Explicit persisted-server clear
+            fakeSettings.serverList = serverListJson
+            fakeSettings.serverUrl = "https://custom-logout.example:32400"
+            ctrl.clearActiveSession(true)
+            compare(fakeSettings.serverList, "[]", "clearActiveSession(true) must clear persisted serverList")
+            compare(fakeSettings.serverUrl, "", "clearActiveSession(true) must clear persisted serverUrl")
+        } finally {
+            ctrl.destroy()
+            fakeSettings.destroy()
+            cm.destroy()
+        }
+    }
+
+    function test_clearing_token_disconnects_live_sse_and_resets_models() {
+        var cm = Qt.createQmlObject('import flex.plex 1.0; PlexConnectionManager {}', testRoot, "logoutSseConnMgr")
+        cm.setIsTestMode(true)
+        cm.setMockResponse("https://mock-remote.test:32400", true)
+        var serverListJson = JSON.stringify([
+            {
+                name: "RemotePlex",
+                enabled: true,
+                accessToken: "server-override-tok",
+                connections: [
+                    { protocol: "https", address: "mock-remote.test", port: 32400, local: false }
+                ]
+            }
+        ])
+        var enabledLibsJson = JSON.stringify({
+            "RemotePlex_1": { id: "1", title: "Remote Movies", type: "movie", serverName: "RemotePlex", serverUrl: "https://mock-remote.test:32400" }
+        })
+        var fakeSettings = Qt.createQmlObject('import QtQuick; QtObject { property string serverUrl: ""; property string token: "primary-tok"; property string serverList: "[]"; property string enabledLibraries: "{}"; property int connectionVersion: 4 }', testRoot, "logoutSseSettings")
+        fakeSettings.serverList = serverListJson
+        fakeSettings.enabledLibraries = enabledLibsJson
+
+        var ctrlComp = Qt.createComponent("qrc:/qt/qml/flex_player_test_module/src/GlobalController.qml")
+        compare(ctrlComp.status, Component.Ready, "GlobalController.qml must load cleanly")
+        var ctrl = ctrlComp.createObject(testRoot, {
+            connectionManager: cm,
+            appSettings: fakeSettings
+        })
+        verify(ctrl !== null)
+
+        try {
+            ctrl.startupLogic()
+            ctrl.libraryAllModel.loadMockData(["/tmp/movie.mkv"])
+            ctrl.detailsModel.loadMockData(["/tmp/details.mkv"])
+            ctrl.searchResultsModel.append({ title: "Stale Search Result" })
+            ctrl.currentServerToken = "server-override-tok"
+            ctrl.currentLibraryId = "1"
+            tryCompare(ctrl.notificationListener, "connected", true, 5000, "SSE listener must connect via startupLogic before testing disconnect")
+
+            // (a) appSettings.onTokenChanged must tear down everything WITHOUT calling startupLogic()
+            fakeSettings.token = ""
+            compare(cm.token, "", "onTokenChanged must revoke connectionManager.token")
+            compare(cm.activeUrl, "", "onTokenChanged must clear activeUrl")
+            verify(cm.getServer("RemotePlex") === null, "onTokenChanged must remove server nodes")
+            verify(!cm.isAllowedSslUrl("https://mock-remote.test:32400/identity"), "onTokenChanged must clear SSL allowlist")
+            compare(ctrl.currentServerToken, "", "onTokenChanged must clear currentServerToken")
+            compare(ctrl.currentLibraryId, "", "onTokenChanged must clear currentLibraryId")
+            compare(ctrl.libraryAllModel.rowCount(), 0, "onTokenChanged must reset libraryAllModel")
+            compare(ctrl.detailsModel.rowCount(), 0, "onTokenChanged must reset detailsModel")
+            compare(ctrl.searchResultsModel.count, 0, "onTokenChanged must clear searchResultsModel")
+            verify(!ctrl.notificationListener.connected, "onTokenChanged must disconnect live SSE listener")
+
+            // (b) Whitespace token in startupLogic() tears down an active session cleanly
+            fakeSettings.token = "primary-tok"
+            ctrl.startupLogic()
+            tryCompare(ctrl.notificationListener, "connected", true, 5000, "SSE listener must reconnect before whitespace test")
+            fakeSettings.token = "   "
+            ctrl.startupLogic()
+            compare(cm.token, "", "Whitespace token must clear active session")
+            verify(!ctrl.notificationListener.connected, "Whitespace token must disconnect live SSE")
+
+            // (c) clearActiveSession while appSettings.token is non-empty must disconnect live SSE and NOT spuriously reconnect
+            fakeSettings.token = "primary-tok"
+            fakeSettings.serverList = serverListJson
+            ctrl.startupLogic()
+            compare(cm.activeUrl, "https://mock-remote.test:32400")
+            tryCompare(ctrl.notificationListener, "connected", true, 5000, "SSE listener must connect before clearActiveSession(true)")
+            ctrl.clearActiveSession(true)
+            compare(cm.activeUrl, "", "clearActiveSession must clear activeUrl even while appSettings.token is non-empty")
+            verify(!ctrl.notificationListener.connected, "clearActiveSession must disconnect live SSE and not spuriously reconnect")
+            compare(fakeSettings.serverList, "[]")
+            compare(fakeSettings.serverUrl, "")
+        } finally {
+            ctrl.destroy()
+            fakeSettings.destroy()
+            cm.destroy()
+        }
+    }
+
+    function test_settings_empty_token_save_reopens_settings_and_clears_servers() {
+        var fakeSettings = Qt.createQmlObject('import QtQuick; QtObject { property string serverUrl: "https://example.invalid:32400"; property string token: "saved-tok"; property string serverList: "[{\\"name\\":\\"S\\"}]"; property string enabledLibraries: "{}"; property string localServerUrl: ""; property string remoteServerUrl: ""; property int connectionVersion: 4 }', testRoot, "swSettings")
+        var openCalls = 0
+        var clearCalls = 0
+        var fakeCtrl = Qt.createQmlObject('import QtQuick; QtObject { property var onOpen: null; property var onClear: null; function openSettings() { if (onOpen) onOpen() } function clearActiveSession(p) { if (onClear) onClear(p) } }', testRoot, "swCtrl")
+        fakeCtrl.onOpen = function() { openCalls++ }
+        fakeCtrl.onClear = function(p) { if (p) clearCalls++ }
+        var fakeRoot = Qt.createQmlObject('import QtQuick; QtObject { property bool isTestMode: false; property var appSettings: null; property var connectionManager: null; property var controller: null }', testRoot, "swRoot")
+        fakeRoot.appSettings = fakeSettings
+        fakeRoot.controller = fakeCtrl
+
+        var swComp = Qt.createComponent("qrc:/qt/qml/flex_player_test_module/src/SettingsWindow.qml")
+        compare(swComp.status, Component.Ready, "SettingsWindow.qml must load cleanly")
+        var sw = createTemporaryObject(swComp, testRoot, {
+            width: 800,
+            height: 600,
+            rootApp: fakeRoot,
+            visible: true
+        })
+        verify(sw !== null)
+        try {
+            sw.tokenField.text = "   "
+            var saveBtn = findChild(sw, "saveSettingsButton")
+            verify(saveBtn !== null, "saveSettingsButton should exist")
+            saveBtn.clicked()
+            compare(fakeSettings.token, "", "Whitespace token save must persist empty token")
+            compare(fakeSettings.serverList, "[]", "Empty token save must clear serverList")
+            compare(fakeSettings.serverUrl, "", "Empty token save must clear serverUrl")
+            compare(clearCalls, 1, "Empty token save must call controller.clearActiveSession(true)")
+            compare(openCalls, 1, "Empty token save must reopen settings via controller.openSettings()")
+        } finally {
+            sw.rootApp = null
+            fakeRoot.destroy()
+            fakeSettings.destroy()
+            fakeCtrl.destroy()
+        }
+    }
 }

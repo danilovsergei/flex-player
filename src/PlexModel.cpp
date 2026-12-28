@@ -294,7 +294,8 @@ void PlexModel::addToCollection(const QString &serverUrl, const QString &token, 
     withMachineIdentifier(effectiveUrl, effectiveToken, "AddToCollection", [this, effectiveUrl, effectiveToken, collectionId, ids](const QString &machineId) {
         QString uriStr = "server://" + machineId + "/com.plexapp.plugins.library/library/metadata/" + ids;
         QString encodedUri = QUrl::toPercentEncoding(uriStr, "");
-        QUrl putUrl(effectiveUrl + "/library/collections/" + collectionId + "/items?uri=" + encodedUri);
+        QString encodedCollectionId = QString::fromUtf8(QUrl::toPercentEncoding(collectionId));
+        QUrl putUrl(effectiveUrl + "/library/collections/" + encodedCollectionId + "/items?uri=" + encodedUri);
         QNetworkReply *putReply = m_networkManager->put(buildPlexRequest(putUrl, effectiveToken), QByteArray());
         attachSslIgnore(putReply);
         connect(putReply, &QNetworkReply::finished, this, [putReply]() {
@@ -370,6 +371,19 @@ void PlexModel::clear() {
     beginResetModel();
     m_movies.clear();
     endResetModel();
+}
+
+void PlexModel::resetSession() {
+    ++m_fetchSeq;
+    ++m_detailsSeq;
+    const bool hadServer = (!m_serverUrl.isEmpty() || !m_effectiveServerUrl.isEmpty() || !m_token.isEmpty());
+    m_serverUrl.clear();
+    m_effectiveServerUrl.clear();
+    m_token.clear();
+    clear();
+    if (hadServer) {
+        emit currentServerUrlChanged();
+    }
 }
 
 namespace {
@@ -557,7 +571,8 @@ void PlexModel::updateSmartCollection(const QString &serverUrl, const QString &t
         [this, effectiveUrl, effectiveToken, collectionId, sectionId, queryString](const QString &machineId) {
             QString contentUri = "server://" + machineId + "/com.plexapp.plugins.library/library/sections/" + sectionId + "/all?" + queryString;
             QString encodedUri = QUrl::toPercentEncoding(contentUri, "");
-            QUrl putUrl(effectiveUrl + "/library/collections/" + collectionId + "?uri=" + encodedUri);
+            QString encodedCollectionId = QString::fromUtf8(QUrl::toPercentEncoding(collectionId));
+            QUrl putUrl(effectiveUrl + "/library/collections/" + encodedCollectionId + "?uri=" + encodedUri);
             QNetworkReply *putReply = m_networkManager->put(buildPlexRequest(putUrl, effectiveToken), QByteArray());
             attachSslIgnore(putReply);
             connect(putReply, &QNetworkReply::finished, this, [this, putReply]() {

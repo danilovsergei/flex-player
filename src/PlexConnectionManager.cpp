@@ -180,6 +180,7 @@ void PlexServerNode::reportFailure(const QString &url) {
     const QString normUrl = stripTrailingSlashes(url);
     const QString normActive = stripTrailingSlashes(m_activeUrl);
     if (!normUrl.isEmpty() && normUrl == normActive) {
+        setIsOnline(false);
         setActiveUrl(QString());
         startProbe(m_lastConnections);
     }
@@ -192,6 +193,15 @@ void PlexServerNode::stop() {
     m_pendingRemoteWinner.clear();
     m_heartbeatTimer.stop();
     m_remoteGraceTimer.stop();
+}
+
+void PlexServerNode::reset() {
+    stop();
+    m_lastConnections.clear();
+    setActiveUrl(QString());
+    setToken(QString());
+    setIsOnline(false);
+    m_heartbeatTimer.stop();
 }
 
 static QString buildProbeUrl(const QVariantMap &conn) {
@@ -510,6 +520,24 @@ void PlexConnectionManager::syncServers(const QString &serverListJson, const QSt
 
 PlexServerNode* PlexConnectionManager::getServer(const QString &name) const {
     return m_servers.value(name, nullptr);
+}
+
+void PlexConnectionManager::clearSession() {
+    {
+        QMutexLocker locker(&allowedSslHostsMutex());
+        allowedSslHosts().clear();
+    }
+    QHash<QString, PlexServerNode*> serversToClear;
+    serversToClear.swap(m_servers);
+    if (m_primaryNode) {
+        m_primaryNode->reset();
+    }
+    for (auto it = serversToClear.begin(); it != serversToClear.end(); ++it) {
+        if (it.value()) {
+            it.value()->reset();
+            it.value()->deleteLater();
+        }
+    }
 }
 
 namespace {

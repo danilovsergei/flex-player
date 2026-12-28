@@ -340,7 +340,57 @@ Item {
     }
 
     function openSettings(tabIndex) {
-        settingsWindow.openTab(tabIndex, connectionManager.activeUrl, appSettings.token)
+        if (!settingsWindow) return;
+        settingsWindow.openTab(tabIndex, connectionManager ? connectionManager.activeUrl : "", appSettings ? appSettings.token : "")
+    }
+
+    function clearActiveSession(clearPersistedServers) {
+        m_notificationListener.connectToServer("", "");
+        if (connectionManager) {
+            if (typeof connectionManager.clearSession === "function") {
+                connectionManager.clearSession();
+            } else {
+                connectionManager.token = "";
+            }
+        }
+        homeLibrariesList = [];
+        activeServersList = [];
+        currentServerUrl = "";
+        currentServerToken = "";
+        currentServerName = "";
+        currentLibraryId = "";
+        currentLibraryUniqueId = "";
+        currentSearchId++;
+        isSearching = false;
+        lastSearchQuery = "";
+        if (searchResultsModel) {
+            searchResultsModel.clear();
+        }
+        var modelsToReset = [
+            m_allLibrariesModel,
+            m_continueWatchingModel,
+            m_recentlyAddedModel,
+            m_libraryRecentlyAddedModel,
+            m_libraryContinueWatchingModel,
+            m_libraryCollectionsModel,
+            m_libraryAllModel,
+            m_collectionsModel,
+            m_collectionMoviesModel,
+            m_detailsModel
+        ];
+        for (var mi = 0; mi < modelsToReset.length; mi++) {
+            var m = modelsToReset[mi];
+            if (!m) continue;
+            if (typeof m.resetSession === "function") {
+                m.resetSession();
+            } else {
+                m.clear();
+            }
+        }
+        if (clearPersistedServers && appSettings) {
+            appSettings.serverList = "[]";
+            appSettings.serverUrl = "";
+        }
     }
 
 
@@ -392,6 +442,11 @@ Item {
     }
 
     function startupLogic() {
+        if (!appSettings) {
+            clearActiveSession(false);
+            openSettings();
+            return;
+        }
         // ONE-TIME FACTORY RESET for Connectivity Refactor
         if (appSettings.connectionVersion < 4) {
             console.log("[Migration] Connection logic version mismatch. Performing factory reset of server list.");
@@ -401,17 +456,18 @@ Item {
             return;
         }
         
-                if (mainWindow.isTestMode) {
+        if ((appSettings.token || "").trim() === "") {
+            clearActiveSession(false);
+            openSettings();
+            return;
+        }
+
+        if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.isTestMode) {
             homeLibrariesList = [
                 { id: "1", title: "Test Movies", type: "movie", serverName: "omv" },
                 { id: "2", title: "Test Series", type: "show", serverName: "omv" }
             ];
             // Do NOT return here. Allow fetchEndpoint to run against mock server.
-        }
-
-        if (appSettings.token === "") {
-            openSettings();
-            return;
         }
 
         var serverList = [];
@@ -441,6 +497,7 @@ Item {
         var enabledServers = serverList.filter(function(s) { return s.enabled });
         
         if (enabledServers.length === 0) {
+            clearActiveSession(false);
             openSettings();
             return;
         }
@@ -512,6 +569,15 @@ Item {
         var sStr = (s < 10 ? "0" : "") + s;
         if (h > 0) return h + ":" + mStr + ":" + sStr;
         return mStr + ":" + sStr;
+    }
+
+    Connections {
+        target: appSettings
+        function onTokenChanged() {
+            if (appSettings && (appSettings.token || "").trim() === "") {
+                root.clearActiveSession(false);
+            }
+        }
     }
 
     Connections {

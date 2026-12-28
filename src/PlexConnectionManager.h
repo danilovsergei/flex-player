@@ -41,6 +41,7 @@ public:
     void startProbe(const QVariantList &connections);
     void reportFailure(const QString &url);
     void stop();
+    void reset();
     Q_INVOKABLE void forceProbe();
 
     void setIsTestMode(bool test);
@@ -114,6 +115,7 @@ public:
     Q_INVOKABLE void fetchJson(const QString &url, const QString &token, QJSValue callback);
 
     Q_INVOKABLE void syncServers(const QString &serverListJson, const QString &globalToken);
+    Q_INVOKABLE void clearSession();
     Q_INVOKABLE PlexServerNode* getServer(const QString &name) const;
     Q_INVOKABLE bool isAllowedSslUrl(const QString &url) const;
 

@@ -104,6 +104,7 @@ public:
     Q_INVOKABLE void checkPermissions();
     Q_INVOKABLE QVariantMap get(int index) const;
     Q_INVOKABLE void clear();
+    Q_INVOKABLE void resetSession();
 
 signals:
     void moviesLoaded(const QString &firstMediaUrl, const QString &firstTitle);

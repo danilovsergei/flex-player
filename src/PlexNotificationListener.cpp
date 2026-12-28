@@ -94,6 +94,8 @@ void PlexNotificationListener::connectToServer(const QString &serverUrl, const Q
     if (normalizedUrl.isEmpty() || token.isEmpty()) {
         m_serverUrl.clear();
         m_token.clear();
+        m_lastPlayingState.clear();
+        m_lastPlayingRefreshMs.clear();
         disconnectFromServer();
         return;
     }
