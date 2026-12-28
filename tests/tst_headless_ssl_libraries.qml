@@ -32,13 +32,18 @@ TestCase {
             "product": "Plex Media Server",
             "enabled": true,
             "connections": [
-                { "uri": "https://127.0.0.1:32400", "local": true }
+                { "address": "127.0.0.1", "port": 32400, "protocol": "https", "uri": "https://127.0.0.1:32400", "local": true }
             ]
         }]);
         
-        // Force the connection resolution
+        // Force the connection resolution (primary node + server node)
+        cm.syncServers(app.appSettings.serverList, "mocktoken")
         cm.startExhaustiveProbe([{ "address": "127.0.0.1", "port": 32400, "local": true, "protocol": "https", "uri": "https://127.0.0.1:32400" }])
         tryCompare(cm, "isResolving", false, 10000)
+        tryVerify(function() {
+            var node = cm.getServer("mockserver")
+            return node !== null && node.isOnline
+        }, 10000, "mockserver node should be online")
     }
 
     function test_ssl_library_flow() {

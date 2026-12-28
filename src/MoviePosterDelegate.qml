@@ -59,8 +59,7 @@ Item {
 
         Image {
             anchors.fill: parent
-            property string rawUrl: (typeof model !== "undefined" && model.thumbUrl) !== undefined ? (typeof model !== "undefined" && model.thumbUrl) : thumbUrl
-            source: rawUrl
+            source: root.mThumbUrl
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             opacity: root.mIsMutating ? 0.65 : 1.0
@@ -143,10 +142,7 @@ Item {
             id: titleRect
             anchors.bottom: parent.bottom
             width: parent.width
-            height: {
-                var mType = (typeof model !== "undefined" && model.type !== undefined) ? model.type : type
-                return (mType === "show" || mType === "season" || mType === "album") ? 50 : 40
-            }
+            height: (root.mType === "show" || root.mType === "season" || root.mType === "album") ? 50 : 40
             color: Theme.scrimDark
 
             Column {
@@ -158,8 +154,8 @@ Item {
                     objectName: "posterTitle"
                     width: parent.width
                     text: {
-                        var mType = (typeof model !== "undefined" && model.type !== undefined) ? model.type : type
-                        var mTitle = (typeof model !== "undefined" && model.title !== undefined) ? model.title : title
+                        var mType = root.mType
+                        var mTitle = root.mTitle
                         if (mType === "episode" && (typeof model !== "undefined" && model.grandparentTitle)) {
                             return (typeof model !== "undefined" && model.grandparentTitle) + " - S" + (typeof model !== "undefined" && model.parentIndex)
                         }
@@ -191,8 +187,8 @@ Item {
                     objectName: "posterSubTitle"
                     width: parent.width
                     text: {
-                        var mType = (typeof model !== "undefined" && model.type !== undefined) ? model.type : type
-                        var mTitle = (typeof model !== "undefined" && model.title !== undefined) ? model.title : title
+                        var mType = root.mType
+                        var mTitle = root.mTitle
                         if (mType === "episode") {
                             return mTitle + " - E" + (typeof model !== "undefined" && model.index)
                         }
@@ -236,22 +232,13 @@ Item {
             height: 24
             radius: 4
             color: "#b3000000"
-            visible: {
-                var mType = ""
-                try { if (model && model.type !== undefined) mType = model.type; else mType = type; } catch(e) { mType = type; }
-                return ((mType === "show" || mType === "season") || mType === "playlist") && root.mLeafCount > 0
-            }
+            visible: (root.mType === "show" || root.mType === "season" || root.mType === "playlist") && root.mLeafCount > 0
 
             Text {
                 id: episodeCountText
                 objectName: "episodeCountText"
                 anchors.centerIn: parent
-                text: {
-                    var mType = ""
-                    try { if (model && model.type !== undefined) mType = model.type; else mType = type; } catch(e) { mType = type; }
-                    if (mType === "playlist") return root.mLeafCount.toString()
-                    return root.mViewedLeafCount + "/" + root.mLeafCount
-                }
+                text: root.mType === "playlist" ? root.mLeafCount.toString() : (root.mViewedLeafCount + "/" + root.mLeafCount)
                 color: "white"
                 font.pixelSize: 14
                 font.bold: true
@@ -282,8 +269,8 @@ Item {
     }
     
     function resolvedCopyTitle() {
-        var mType = (typeof model !== "undefined" && model.type !== undefined) ? model.type : type;
-        var mTitle = (typeof model !== "undefined" && model.title !== undefined) ? model.title : title;
+        var mType = root.mType;
+        var mTitle = root.mTitle;
         var mParentTitle = (typeof model !== "undefined" && model.parentTitle !== undefined) ? model.parentTitle : "";
         var mGrandparentTitle = (typeof model !== "undefined" && model.grandparentTitle !== undefined) ? model.grandparentTitle : "";
         if (mType === "episode" && mGrandparentTitle) {

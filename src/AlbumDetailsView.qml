@@ -236,12 +236,12 @@ Item {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 8
-                        visible: detailsData && (detailsData.year || detailsData.rating || detailsData.userRating || detailsData.studio || detailsData.Style)
+                        visible: Boolean(detailsData && (detailsData.year || detailsData.rating || detailsData.userRating || detailsData.studio || detailsData.Style))
 
                         // Year
                         RowLayout {
                             spacing: 10
-                            visible: detailsData && detailsData.year !== undefined
+                            visible: Boolean(detailsData && detailsData.year !== undefined)
                             Text {
                                 text: "Year:"
                                 color: Theme.textMuted
@@ -260,7 +260,7 @@ Item {
                         // Record Label (studio)
                         RowLayout {
                             spacing: 10
-                            visible: detailsData && detailsData.studio !== undefined
+                            visible: Boolean(detailsData && detailsData.studio !== undefined)
                             Text {
                                 text: "Label:"
                                 color: Theme.textMuted
@@ -279,7 +279,7 @@ Item {
                         // Style
                         RowLayout {
                             spacing: 10
-                            visible: detailsData && detailsData.Style && detailsData.Style.length > 0
+                            visible: Boolean(detailsData && detailsData.Style && detailsData.Style.length > 0)
                             Text {
                                 text: "Style:"
                                 color: Theme.textMuted

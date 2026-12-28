@@ -106,9 +106,23 @@ ColumnLayout {
                 FlexCheckBox {
                     checked: modelData.enabled
                     onClicked: {
-                        var list = JSON.parse((root.appSettings && root.appSettings.serverList) ? root.appSettings.serverList : "[]")
+                        var list = null
+                        try {
+                            var parsed = JSON.parse((root.appSettings && root.appSettings.serverList) ? root.appSettings.serverList : "[]")
+                            if (Array.isArray(parsed)) {
+                                list = parsed
+                            } else {
+                                console.warn("SettingsLoginTab: serverList JSON is not an array; aborting update")
+                            }
+                        } catch (e) {
+                            console.warn("SettingsLoginTab: failed to parse serverList; aborting update:", e)
+                        }
+                        if (!list) {
+                            checked = Boolean(modelData.enabled)
+                            return
+                        }
                         for (var i = 0; i < list.length; i++) {
-                            if (list[i].name === modelData.name) {
+                            if (list[i] && list[i].name === modelData.name) {
                                 list[i].enabled = checked
                             }
                         }

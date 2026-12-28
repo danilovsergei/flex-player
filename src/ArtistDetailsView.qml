@@ -187,12 +187,12 @@ Item {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 8
-                        visible: detailsData && (detailsData.Country || detailsData.rating || detailsData.userRating || detailsData.Style)
+                        visible: Boolean(detailsData && (detailsData.Country || detailsData.rating || detailsData.userRating || detailsData.Style))
 
                         // Country
                         RowLayout {
                             spacing: 10
-                            visible: detailsData && detailsData.Country && detailsData.Country.length > 0
+                            visible: Boolean(detailsData && detailsData.Country && detailsData.Country.length > 0)
                             Text {
                                 text: "Country:"
                                 color: Theme.textMuted
@@ -211,7 +211,7 @@ Item {
                         // Style
                         RowLayout {
                             spacing: 10
-                            visible: detailsData && detailsData.Style && detailsData.Style.length > 0
+                            visible: Boolean(detailsData && detailsData.Style && detailsData.Style.length > 0)
                             Text {
                                 text: "Style:"
                                 color: Theme.textMuted

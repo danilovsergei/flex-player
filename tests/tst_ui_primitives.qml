@@ -831,4 +831,55 @@ TestCase {
             fakeCtrl.destroy();
         }
     }
+
+    function test_settings_libraries_tab_hides_rows_when_server_goes_offline() {
+        var tabComp = Qt.createComponent("qrc:/qt/qml/flex_player_test_module/src/SettingsLibrariesTab.qml");
+        compare(tabComp.status, Component.Ready, "SettingsLibrariesTab.qml must load cleanly");
+
+        var cm = Qt.createQmlObject('import flex.plex 1.0; PlexConnectionManager {}', testRoot, "libTabCm");
+        cm.setIsTestMode(true);
+        cm.setMockResponse("https://127.0.0.1:32400", true);
+        var servers = [{
+            name: "OfflineTestServer",
+            enabled: true,
+            accessToken: "mocktoken",
+            connections: [{ protocol: "https", address: "127.0.0.1", port: 32400, uri: "https://127.0.0.1:32400", local: true }]
+        }];
+        cm.syncServers(JSON.stringify(servers), "mocktoken");
+
+        var fakeSettings = Qt.createQmlObject('import QtQuick; QtObject { property string token: "mocktoken"; property string enabledLibraries: "{}" }', testRoot, "libTabSettings");
+        var tab = createTemporaryObject(tabComp, testRoot.Window.contentItem, {
+            width: 800,
+            height: 600,
+            visible: true,
+            connectionManager: cm,
+            appSettings: fakeSettings,
+            localServersList: servers
+        });
+        verify(tab !== null, "SettingsLibrariesTab should instantiate");
+        try {
+            var row = null;
+            tryVerify(function() {
+                row = findChild(tab, "libraryRow");
+                return row !== null && row.visible === true;
+            }, 5000, "Library rows should render visibly while server is online");
+
+            var node = cm.getServer("OfflineTestServer");
+            verify(node !== null);
+            cm.setMockResponse("https://127.0.0.1:32400", false);
+            node.forceProbe();
+            tryCompare(node, "isOnline", false, 5000, "Server node should transition offline");
+            tryCompare(row, "visible", false, 2000, "Instantiated library rows must hide when server goes offline");
+
+            cm.setMockResponse("https://127.0.0.1:32400", true);
+            node.forceProbe();
+            tryCompare(node, "isOnline", true, 5000, "Server node should transition back online");
+            tryCompare(row, "visible", true, 2000, "Library rows must reappear when server returns online");
+        } finally {
+            tab.connectionManager = null;
+            tab.appSettings = null;
+            fakeSettings.destroy();
+            cm.destroy();
+        }
+    }
 }

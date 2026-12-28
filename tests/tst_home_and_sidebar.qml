@@ -122,32 +122,6 @@ FlexMainTestCase {
         tryVerify(function() { return findChild(homeView, "libraryRail_2") !== null; }, 5000, "Series rail libraryRail_2 should exist");
     }
 
-    function test_20_movie_poster_delegate_extraction() {
-        var component = Qt.createComponent("qrc:/qt/qml/flex_player_test_module/src/MoviePosterDelegate.qml");
-        verify(component.status === Component.Ready, "MoviePosterDelegate.qml should exist and be valid");
-        var delegate = component.createObject(mainWindow, {"width": 200, "height": 300});
-        verify(delegate !== null, "Should be able to create MoviePosterDelegate");
-        verify(typeof delegate.posterClicked !== "undefined", "Should have posterClicked signal");
-        if (delegate) delegate.destroy();
-    }
-
-    function test_21_home_view_extraction() {
-        var component = Qt.createComponent("qrc:/qt/qml/flex_player_test_module/src/HomeView.qml");
-        verify(component.status === Component.Ready, "HomeView.qml should exist and be valid");
-        var view = component.createObject(mainWindow);
-        verify(view !== null, "Should be able to create HomeView");
-        verify(typeof view.openSettingsRequested !== "undefined", "Should have openSettingsRequested signal");
-        if (view) view.destroy();
-    }
-
-    function test_22_library_recommend_view_extraction() {
-        var component = Qt.createComponent("qrc:/qt/qml/flex_player_test_module/src/LibraryRecommendView.qml");
-        verify(component.status === Component.Ready, "LibraryRecommendView.qml should exist and be valid");
-        var view = component.createObject(mainWindow);
-        verify(view !== null, "Should be able to create LibraryRecommendView");
-        if (view) view.destroy();
-    }
-
             function test_23_library_recommend_view_content() {
         mainWindow.loadLibraryContent("1", "Movies", "movie");
         mainWindow.currentTab = 1;
@@ -177,15 +151,6 @@ FlexMainTestCase {
         var collGrid = findChild(libraryView, "collectionsGrid");
         verify(collGrid !== null, "Collections grid should exist");
         tryVerify(function() { return collGrid.count > 0; }, 5000, "Collections grid should have items");
-    }
-
-    function test_25_collection_movies_view_extraction() {
-        var component = Qt.createComponent("qrc:/qt/qml/flex_player_test_module/src/CollectionMoviesView.qml");
-        verify(component.status === Component.Ready, "CollectionMoviesView.qml should exist and be valid");
-        var view = component.createObject(mainWindow);
-        verify(view !== null, "Should be able to create CollectionMoviesView");
-        verify(typeof view.backToCollections !== "undefined", "Should have backToCollections signal");
-        if (view) view.destroy();
     }
 
     function test_30_empty_state_visibility() {

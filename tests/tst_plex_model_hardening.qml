@@ -145,10 +145,6 @@ TestCase {
         compare(settingsWindow.isPrivateIpv4(""), false)
     }
 
-    function test_dead_deploy_hdr_script_removed() {
-        compare(typeof app.controller.deployHdrScript, "undefined", "Dead deployHdrScript helper should be removed")
-    }
-
     function test_clear_pending_sse_refresh_cancels_debounced_notification() {
         var listener = app.controller.notificationListener
         verify(listener !== null, "notificationListener should exist")

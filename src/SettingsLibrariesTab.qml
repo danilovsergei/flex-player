@@ -189,9 +189,10 @@ ColumnLayout {
             }
 
             Repeater {
-                visible: !serverDelegateRoot.isOffline
                 model: serverLibrariesModel
                 delegate: RowLayout {
+                    objectName: "libraryRow"
+                    visible: !serverDelegateRoot.isOffline
                     Layout.leftMargin: 30
                     spacing: 15
 
