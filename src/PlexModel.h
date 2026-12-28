@@ -143,6 +143,7 @@ private:
     PlexConnectionManager *m_connectionManager = nullptr;
     int m_fetchSeq = 0;
     int m_detailsSeq = 0;
+    int m_sessionGen = 0;
     quint64 m_nextPlaylistMutationId = 0;
 };
 

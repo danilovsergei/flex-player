@@ -217,8 +217,16 @@ FlexMainTestCase {
         verify(appendPlaylistBtn !== null, "appendPlaylistBtn must exist");
         tryCompare(appendPlaylistBtn, "visible", true, 2000, "appendPlaylistBtn must be visible when an item is selected");
 
-        mouseClick(appendPlaylistBtn);
-        tryCompare(saveQueueDialog, "opened", false, 5000, "Dialog should close after appending");
+        var mutationSpy = Qt.createQmlObject('import QtTest 1.0; SignalSpy { signalName: "playlistMutated" }', mainWindow, "appendMutationSpy");
+        mutationSpy.target = mainWindow.controller.detailsModel;
+        try {
+            mouseClick(appendPlaylistBtn);
+            tryCompare(saveQueueDialog, "opened", false, 5000, "Dialog should close after appending");
+            tryVerify(function() { return mutationSpy.count >= 1; }, 5000, "Append PUT mutation must complete before opening playlist");
+            compare(mutationSpy.signalArguments[0][1], true, "Append playlist mutation must succeed");
+        } finally {
+            mutationSpy.destroy();
+        }
     }
 
     function test_96y_playlist_queue_append_context_menu() {
@@ -275,8 +283,16 @@ FlexMainTestCase {
         verify(replacePlaylistBtn !== null, "replacePlaylistBtn must exist");
         verify(replacePlaylistBtn.visible === false, "replacePlaylistBtn must be hidden in selection mode");
 
-        mouseClick(appendPlaylistBtn);
-        tryCompare(saveQueueDialog, "opened", false, 5000, "Dialog should close after appending");
+        var mutationSpy = Qt.createQmlObject('import QtTest 1.0; SignalSpy { signalName: "playlistMutated" }', mainWindow, "appendMutationSpy");
+        mutationSpy.target = mainWindow.controller.detailsModel;
+        try {
+            mouseClick(appendPlaylistBtn);
+            tryCompare(saveQueueDialog, "opened", false, 5000, "Dialog should close after appending");
+            tryVerify(function() { return mutationSpy.count >= 1; }, 5000, "Append PUT mutation must complete before opening playlist");
+            compare(mutationSpy.signalArguments[0][1], true, "Append playlist mutation must succeed");
+        } finally {
+            mutationSpy.destroy();
+        }
 
         var playlistDetailsView = findChild(mainWindow, "playlistDetailsView");
         verify(playlistDetailsView !== null, "playlistDetailsView must exist");

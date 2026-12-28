@@ -478,4 +478,40 @@ TestCase {
             afc.destroy()
         }
     }
+
+    function test_details_view_open_fetches_children_once() {
+        var fakeRoot = null
+        var albumView = null
+        try {
+            fakeRoot = Qt.createQmlObject(
+                'import QtQuick; Item { property int fetchCount: 0; property string serverUrl: "https://127.0.0.1:32400"; property string token: "mocktoken"; property var appSettings: QtObject { property string serverUrl: "https://127.0.0.1:32400"; property string token: "mocktoken"; property int albumLayoutMode: 0 } property var controller: QtObject { property var detailsModel: null; property var connectionManager: QtObject { property string activeUrl: "https://127.0.0.1:32400"; property string token: "mocktoken"; function requestJson(method, url, token, cb) { rootObj.fetchCount++; if (cb) cb(JSON.stringify({ MediaContainer: { Metadata: [] } }), 200, ""); } } } id: rootObj }',
+                this
+            )
+            albumView = Qt.createQmlObject('import "../src"; AlbumDetailsView { visible: false }', this)
+            albumView.rootApp = fakeRoot
+            albumView.rawJson = JSON.stringify({ MediaContainer: { Metadata: [{ ratingKey: "al1", type: "album", title: "Test Album", parentTitle: "Artist" }] } })
+            compare(fakeRoot.fetchCount, 1, "Setting rawJson should fetch album tracks once")
+            albumView.visible = true
+            compare(fakeRoot.fetchCount, 1, "Showing AlbumDetailsView after setting rawJson must not double-fetch tracks")
+
+            // Re-opening the same item with unchanged rawJson through Main must still refresh child tracks
+            var liveAlbumView = findChild(app, "albumDetailsView")
+            verify(liveAlbumView !== null, "albumDetailsView should exist on Main")
+            app.controller.connectionManager.setMockResponse("https://127.0.0.1:32400", true)
+            app.appSettings.serverUrl = "https://127.0.0.1:32400"
+            app.appSettings.token = "mocktoken"
+            app.controller.connectionManager.token = "mocktoken"
+            app.controller.connectionManager.startExhaustiveProbe([{ protocol: "https", address: "127.0.0.1", port: 32400, local: true }])
+            var al1Json = JSON.stringify({ MediaContainer: { Metadata: [{ ratingKey: "al1", type: "album", title: "Mock Album", parentTitle: "Mock Artist" }] } })
+            app.controller.detailsModel.itemDetailsLoaded(al1Json)
+            tryVerify(function() { return liveAlbumView.tracksData !== null && liveAlbumView.tracksData.length > 0 }, 5000, "Initial album open should load tracks")
+            liveAlbumView.tracksData = null
+            app.currentTab = 0
+            app.controller.detailsModel.itemDetailsLoaded(al1Json)
+            tryVerify(function() { return liveAlbumView.tracksData !== null && liveAlbumView.tracksData.length > 0 }, 5000, "Re-opening same album with unchanged rawJson must refresh child tracks")
+        } finally {
+            if (albumView) albumView.destroy()
+            if (fakeRoot) fakeRoot.destroy()
+        }
+    }
 }

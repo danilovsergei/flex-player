@@ -803,19 +803,41 @@ ApplicationWindow {
                         
                         var targetTab = AppTabs.MovieDetails;
                         if (type === "show") {
+                            var showUnchanged = (seriesDetailsView.rawJson === jsonString);
                             seriesDetailsView.rawJson = jsonString;
+                            if (showUnchanged) {
+                                seriesDetailsView.fetchSeasons();
+                                seriesDetailsView.fetchEpisodes();
+                            }
                             targetTab = AppTabs.SeriesDetails;
                         } else if (type === "season") {
+                            var seasonUnchanged = (seasonDetailsView.rawJson === jsonString);
                             seasonDetailsView.rawJson = jsonString;
+                            if (seasonUnchanged) {
+                                seasonDetailsView.fetchEpisodes();
+                            }
                             targetTab = AppTabs.SeasonDetails;
                         } else if (type === "artist") {
+                            var artistUnchanged = (artistDetailsView.rawJson === jsonString);
                             artistDetailsView.rawJson = jsonString;
+                            if (artistUnchanged) {
+                                artistDetailsView.fetchAlbums();
+                                artistDetailsView.fetchSimilarArtists();
+                            }
                             targetTab = AppTabs.ArtistDetails;
                         } else if (type === "album") {
+                            var albumUnchanged = (albumDetailsView.rawJson === jsonString);
                             albumDetailsView.rawJson = jsonString;
+                            if (albumUnchanged) {
+                                albumDetailsView.fetchTracks();
+                            }
                             targetTab = AppTabs.AlbumDetails;
                         } else if (type === "playlist") {
+                            var playlistUnchanged = (playlistDetailsView.rawJson === jsonString);
                             playlistDetailsView.rawJson = jsonString;
+                            if (playlistUnchanged) {
+                                playlistDetailsView.fetchTracks();
+                            }
                             targetTab = AppTabs.PlaylistDetails;
                         } else {
                             if (movieDetailsView.rawJson === jsonString) movieDetailsView.resetUnmatchState();

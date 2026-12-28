@@ -54,7 +54,7 @@ Item {
     }
 
     onVisibleChanged: {
-        if (visible && rawJson !== "{}" && rawJson !== "undefined" && rawJson !== "") rawJsonChanged()
+        if (visible && detailsData === null && rawJson !== "{}" && rawJson !== "undefined" && rawJson !== "") rawJsonChanged()
     }
 
     function fetchSeasons() {

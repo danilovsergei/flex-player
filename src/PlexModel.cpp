@@ -167,10 +167,15 @@ void PlexModel::emitQueuedPlaylistError(quint64 requestId, const QString &messag
 }
 
 void PlexModel::withMachineIdentifier(const QString &effectiveUrl, const QString &effectiveToken, const char *actionName, std::function<void(const QString &machineId)> onReady, std::function<void(const QString &error)> onError) {
+    const int sessionGen = m_sessionGen;
     QUrl rootUrl(normalizeServerUrl(effectiveUrl) + "/");
     QNetworkReply *rootReply = m_networkManager->get(buildPlexRequest(rootUrl, effectiveToken));
     attachSslIgnore(rootReply);
-    connect(rootReply, &QNetworkReply::finished, this, [rootReply, actionName, onReady = std::move(onReady), onError = std::move(onError)]() {
+    connect(rootReply, &QNetworkReply::finished, this, [this, sessionGen, rootReply, actionName, onReady = std::move(onReady), onError = std::move(onError)]() {
+        if (sessionGen != m_sessionGen) {
+            rootReply->deleteLater();
+            return;
+        }
         QString errMsg;
         const int httpStatus = rootReply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const bool ok = (rootReply->error() == QNetworkReply::NoError) && (httpStatus >= 200 && httpStatus < 300);
@@ -444,6 +449,7 @@ void PlexModel::clear() {
 void PlexModel::resetSession() {
     ++m_fetchSeq;
     ++m_detailsSeq;
+    ++m_sessionGen;
     const bool hadServer = (!m_serverUrl.isEmpty() || !m_effectiveServerUrl.isEmpty() || !m_token.isEmpty());
     m_serverUrl.clear();
     m_effectiveServerUrl.clear();
@@ -708,13 +714,18 @@ quint64 PlexModel::replacePlaylistItems(const QString &serverUrl, const QString 
         emitQueuedPlaylistError(requestId, QStringLiteral("Missing server URL, token, playlistId, or track keys"));
         return requestId;
     }
+    const int sessionGen = m_sessionGen;
     withMachineIdentifier(effectiveUrl, effectiveToken, "replacePlaylistItems",
-        [this, requestId, effectiveUrl, effectiveToken, playlistId, keysStr](const QString &machineId) {
+        [this, sessionGen, requestId, effectiveUrl, effectiveToken, playlistId, keysStr](const QString &machineId) {
             const QString encodedPid = QString::fromUtf8(QUrl::toPercentEncoding(playlistId));
             QUrl delUrl(effectiveUrl + QStringLiteral("/playlists/") + encodedPid + QStringLiteral("/items"));
             QNetworkReply *delReply = m_networkManager->deleteResource(buildPlexRequest(delUrl, effectiveToken));
             attachSslIgnore(delReply);
-            connect(delReply, &QNetworkReply::finished, this, [this, requestId, delReply, effectiveUrl, effectiveToken, encodedPid, machineId, keysStr]() {
+            connect(delReply, &QNetworkReply::finished, this, [this, sessionGen, requestId, delReply, effectiveUrl, effectiveToken, encodedPid, machineId, keysStr]() {
+                if (sessionGen != m_sessionGen) {
+                    delReply->deleteLater();
+                    return;
+                }
                 const int delStatus = delReply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
                 const bool delOk = (delReply->error() == QNetworkReply::NoError) && (delStatus >= 200 && delStatus < 300);
                 if (!delOk) {

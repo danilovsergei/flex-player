@@ -129,7 +129,11 @@ Item {
             var lib = enabledLibs[eKeys[e]];
             var sName = lib.serverName;
             if (!sName) continue;
-            var libId = lib.id || eKeys[e].split("_")[1] || eKeys[e];
+            var prefix = sName + "_";
+            var fallbackId = eKeys[e].indexOf(prefix) === 0
+                ? eKeys[e].substring(prefix.length)
+                : (eKeys[e].lastIndexOf("_") !== -1 ? eKeys[e].substring(eKeys[e].lastIndexOf("_") + 1) : eKeys[e]);
+            var libId = lib.id || fallbackId;
             if (!validLibraryIds[sName]) validLibraryIds[sName] = [];
             validLibraryIds[sName].push(libId.toString());
         }

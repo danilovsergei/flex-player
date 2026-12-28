@@ -138,6 +138,23 @@ FlexMainTestCase {
         }
     }
 
+    function test_115b_refresh_f5_music_folders_no_duplicate() {
+        mainWindow.currentTab = 7;
+        var musicView = findChild(mainWindow, "musicBrowserView");
+        verify(musicView !== null, "musicBrowserView should exist");
+        musicView.libraryTab = 0;
+        musicView.leftViewMode = 0;
+        var treeView = findChild(musicView, "musicTreeView");
+        verify(treeView !== null, "musicTreeView should exist");
+        tryVerify(function() { return treeView.count > 0; }, 5000, "Music Folders initial root load");
+        var initialCount = treeView.count;
+        triggerF5();
+        verifyToast();
+        tryVerify(function() { return treeView.count > 0; }, 5000, "Music Folders reloaded after F5");
+        wait(100);
+        compare(treeView.count, initialCount, "F5 in Music Folders must not duplicate root folders");
+    }
+
     function test_116_refresh_f5_artist() {
         mainWindow.openArtist("ar1", "https://127.0.0.1:32400", "dummy_token");
         mainWindow.currentTab = 8;

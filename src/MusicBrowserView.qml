@@ -436,9 +436,12 @@ Item {
     }
 
     function loadFolder(libId, parentId, depth, insertIndex, parentModelId) {
+        var ep = PlexDetailsHelper.resolveLibraryEndpoint(appCtrl, appSettings);
+        if (!ep || !appCtrl || !appCtrl.connectionManager) return;
         if (parentId === "" && insertIndex === -1) {
             root._treeLoadGen++;
             root._folderLoadGens = ({});
+            treeModel.clear();
         }
         var gen = root._treeLoadGen;
         var folderGen = 0;
@@ -450,8 +453,6 @@ Item {
         if (parentId !== "") {
             endpoint += "?parent=" + encodeURIComponent(parentId);
         }
-        var ep = PlexDetailsHelper.resolveLibraryEndpoint(appCtrl, appSettings);
-        if (!ep || !appCtrl || !appCtrl.connectionManager) return;
         var url = ep.url;
         var token = ep.token;
 
