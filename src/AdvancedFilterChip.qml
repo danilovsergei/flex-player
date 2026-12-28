@@ -507,22 +507,24 @@ Rectangle {
                     clip: true
                     model: filterOptionsModel
                     boundsBehavior: Flickable.StopAtBounds
-                    cacheBuffer: 100000
+                    cacheBuffer: 320
                     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                     
                     delegate: ItemDelegate {
                         objectName: "advValueOption_" + index
-                        width: implicitWidth
+                        width: ListView.view ? ListView.view.width : implicitWidth
                         height: 35
                         padding: 0
                         Component.onCompleted: {
-                            if (implicitWidth + 20 > chipRoot.maxValuePopupWidth) {
-                                chipRoot.maxValuePopupWidth = implicitWidth + 20
+                            var desired = Math.min(480, Math.ceil(implicitWidth + 20))
+                            if (desired > chipRoot.maxValuePopupWidth) {
+                                chipRoot.maxValuePopupWidth = desired
                             }
                         }
                         onImplicitWidthChanged: {
-                            if (implicitWidth + 20 > chipRoot.maxValuePopupWidth) {
-                                chipRoot.maxValuePopupWidth = implicitWidth + 20
+                            var desired = Math.min(480, Math.ceil(implicitWidth + 20))
+                            if (desired > chipRoot.maxValuePopupWidth) {
+                                chipRoot.maxValuePopupWidth = desired
                             }
                         }
                         contentItem: Text {
@@ -531,6 +533,7 @@ Rectangle {
                             verticalAlignment: Text.AlignVCenter
                             leftPadding: 10
                             rightPadding: 10
+                            elide: Text.ElideRight
                         }
                         background: Rectangle {
                             width: ListView.view ? ListView.view.width : 0

@@ -43,7 +43,7 @@ Item {
     signal openShow(string ratingKey, string serverUrl, string serverToken)
     signal playMedia(string title, string mediaUrl, int viewOffset, string ratingKey, int duration)
     signal openDetails(string ratingKey, string serverUrl, string serverToken)
-    signal deleteCollectionRequested(string ratingKey, string serverUrl)
+    signal deleteCollectionRequested(string ratingKey, string serverUrl, string serverToken)
     signal editSmartCollectionRequested(string ratingKey, string title, string content, string serverUrl)
     signal openAlbum(string ratingKey, string serverUrl, string serverToken)
     signal openArtist(string ratingKey, string serverUrl, string serverToken)
@@ -390,7 +390,7 @@ Item {
             enabled: visible
             textColor: Theme.danger
             onTriggered: {
-                root.deleteCollectionRequested(root.mRatingKey, root.mServerUrl)
+                root.deleteCollectionRequested(root.mRatingKey, root.mServerUrl, root.mServerToken)
             }
         }
     }

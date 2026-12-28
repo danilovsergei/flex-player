@@ -42,6 +42,9 @@ Item {
         if (statusCode > 0 && detail.indexOf("HTTP " + statusCode) !== 0) {
             detail = "HTTP " + statusCode + ": " + detail;
         }
+        if (op === "fetchItemDetails") {
+            detail = "Failed to load item details: " + detail;
+        }
         root.mutationError(detail);
     }
 
@@ -56,7 +59,11 @@ Item {
         onRequestFailed: function(op, status, err) { root.handleModelRequestFailed(op, status, err); }
     }
     PlexModel { connectionManager: root.connectionManager; id: m_allLibrariesModel }
-    PlexModel { connectionManager: root.connectionManager; id: m_detailsModel }
+    PlexModel {
+        connectionManager: root.connectionManager
+        id: m_detailsModel
+        onRequestFailed: function(op, status, err) { root.handleModelRequestFailed(op, status, err); }
+    }
     PlexModel { connectionManager: root.connectionManager; id: m_libraryRecentlyAddedModel }
     PlexModel { connectionManager: root.connectionManager; id: m_libraryContinueWatchingModel }
     PlexModel {

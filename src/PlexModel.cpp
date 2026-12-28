@@ -808,15 +808,22 @@ void PlexModel::fetchItemDetails(const QString &serverUrl, const QString &token,
             reply->deleteLater();
             return;
         }
-        if (reply->error() == QNetworkReply::NoError) {
-            m_serverUrl = serverUrl;
-            m_token = token;
-            m_effectiveServerUrl = effectiveUrl;
-            emit currentServerUrlChanged();
+        const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const bool statusOk = (httpStatus >= 200 && httpStatus < 300);
+        if (reply->error() == QNetworkReply::NoError && statusOk) {
+            if (m_serverUrl != serverUrl || m_token != token || m_effectiveServerUrl != effectiveUrl) {
+                m_serverUrl = serverUrl;
+                m_token = token;
+                m_effectiveServerUrl = effectiveUrl;
+                emit currentServerUrlChanged();
+            }
             emit itemDetailsLoaded(QString::fromUtf8(reply->readAll()));
         } else {
-            qDebug() << "[PlexModel] fetchItemDetails failed for URL:" << url << "Error:" << reply->errorString();
-            emit itemDetailsLoaded("{}");
+            const QString errMsg = (reply->error() != QNetworkReply::NoError)
+                ? reply->errorString()
+                : QStringLiteral("HTTP %1").arg(httpStatus);
+            qDebug() << "[PlexModel] fetchItemDetails failed for URL:" << url << "Status:" << httpStatus << "Error:" << errMsg;
+            emit requestFailed(QStringLiteral("fetchItemDetails"), httpStatus, errMsg);
         }
         reply->deleteLater();
     });

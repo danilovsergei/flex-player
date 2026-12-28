@@ -30,21 +30,30 @@ Item {
         if (rawJson !== "{}" && rawJson !== "undefined" && rawJson !== "") {
             try {
                 var parsed = JSON.parse(rawJson)
-                if (parsed.MediaContainer && parsed.MediaContainer.Metadata) {
+                if (parsed && parsed.MediaContainer && Array.isArray(parsed.MediaContainer.Metadata) && parsed.MediaContainer.Metadata.length > 0) {
                     detailsData = parsed.MediaContainer.Metadata[0]
                     fetchAlbums()
                     fetchSimilarArtists()
                 } else {
                     detailsData = null
+                    albumsData = null
+                    similarArtistsData = null
                 }
             } catch(e) {
                 detailsData = null
+                albumsData = null
+                similarArtistsData = null
             }
+        } else {
+            detailsData = null
+            albumsData = null
+            similarArtistsData = null
+            historyStack = []
         }
     }
 
     onVisibleChanged: {
-        if (visible) rawJsonChanged()
+        if (visible && rawJson !== "{}" && rawJson !== "undefined" && rawJson !== "") rawJsonChanged()
     }
 
     function saveRating(ratingValue) {

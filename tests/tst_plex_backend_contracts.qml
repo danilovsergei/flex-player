@@ -379,11 +379,16 @@ TestCase {
             compare(detailsModel.currentServerToken, "latest-tok", "currentServerToken must reflect the latest completed fetch")
             verify(lastPayload.indexOf("200") !== -1, "Payload must correspond to latest ratingKey 200")
 
-            // Failed fetchItemDetails must NOT overwrite active currentServerUrl/Token
+            // Failed fetchItemDetails must emit requestFailed (not itemDetailsLoaded) and NOT overwrite active currentServerUrl/Token
+            var failedOps = []
+            detailsModel.requestFailed.connect(function(op) {
+                failedOps.push(op)
+            })
             loadedCount = 0
             detailsModel.fetchItemDetails("https://127.0.0.1:9999", "bad-tok", "300")
-            tryVerify(function() { return loadedCount >= 1 }, 5000, "Failed fetchItemDetails should emit empty JSON")
-            compare(lastPayload, "{}")
+            tryVerify(function() { return failedOps.length >= 1 }, 5000, "Failed fetchItemDetails should emit requestFailed")
+            compare(failedOps[0], "fetchItemDetails")
+            compare(loadedCount, 0, "Failed fetchItemDetails must not emit itemDetailsLoaded")
             compare(detailsModel.currentServerUrl, "https://127.0.0.1:32400", "Failed request must not clobber currentServerUrl")
             compare(detailsModel.currentServerToken, "latest-tok", "Failed request must not clobber currentServerToken")
         } finally {

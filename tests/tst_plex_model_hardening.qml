@@ -385,4 +385,97 @@ TestCase {
         compare(Object.keys(app._pendingMatchPreThumbs).length, 0, "clearActiveSession must clear _pendingMatchPreThumbs")
         compare(collectionsTimer.running, false, "clearActiveSession must stop refreshCollectionsTimer")
     }
+
+    function test_fetch_item_details_failure_shows_toast_without_navigating() {
+        var dm = app.controller.detailsModel
+        var failSpy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "requestFailed" }', this)
+        var loadSpy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "itemDetailsLoaded" }', this)
+        failSpy.target = dm
+        loadSpy.target = dm
+        try {
+            var startTab = app.currentTab
+            var startHistoryLen = app.tabHistory.length
+            var toast = findChild(app, "actionErrorToast")
+            verify(toast !== null, "actionErrorToast should exist")
+
+            // Malformed/empty itemDetailsLoaded payload must toast and NOT navigate or push history
+            dm.itemDetailsLoaded("{}")
+            compare(app.currentTab, startTab, "Empty itemDetailsLoaded must not switch tabs")
+            compare(app.tabHistory.length, startHistoryLen, "Empty itemDetailsLoaded must not push tabHistory")
+            verify(toast.visible && app.actionErrorToastMessage.indexOf("Failed to load item details") !== -1, "Empty itemDetailsLoaded must show error toast")
+
+            // Dismiss toast before testing real unreachable fetchItemDetails
+            var dismissBtn = findChild(app, "actionErrorToastDismiss")
+            verify(dismissBtn !== null, "actionErrorToastDismiss should exist")
+            dismissBtn.clicked()
+            tryVerify(function() { return !toast.visible }, 2000, "Toast should dismiss before real fetchItemDetails failure test")
+
+            // Real unreachable fetchItemDetails must emit requestFailed, show toast, and NOT emit itemDetailsLoaded("{}")
+            loadSpy.clear()
+            failSpy.clear()
+            dm.fetchItemDetails("http://127.0.0.1:1", "mocktoken", "999")
+            tryVerify(function() { return failSpy.count >= 1 }, 5000, "Unreachable fetchItemDetails must emit requestFailed")
+            compare(failSpy.signalArguments[0][0], "fetchItemDetails", "requestFailed operation must be fetchItemDetails")
+            compare(loadSpy.count, 0, "Failed fetchItemDetails must not emit itemDetailsLoaded")
+            compare(app.currentTab, startTab, "Failed fetchItemDetails must not switch tabs")
+            tryVerify(function() { return toast.visible && app.actionErrorToastMessage.indexOf("Failed to load item details") === 0 }, 2000, "Failed fetchItemDetails must show user error toast")
+
+            // clearActiveSession must clear ALL 6 details views, history stacks, and tokenized track queues
+            var movieDetailsView = findChild(app, "movieDetailsView")
+            var seriesDetailsView = findChild(app, "seriesDetailsView")
+            var seasonDetailsView = findChild(app, "seasonDetailsView")
+            var artistDetailsView = findChild(app, "artistDetailsView")
+            var albumDetailsView = findChild(app, "albumDetailsView")
+            var playlistDetailsView = findChild(app, "playlistDetailsView")
+            verify(movieDetailsView && seriesDetailsView && seasonDetailsView && artistDetailsView && albumDetailsView && playlistDetailsView, "All 6 details views should exist")
+            movieDetailsView.rawJson = JSON.stringify({ MediaContainer: { Metadata: [{ ratingKey: "m1", type: "movie", title: "Cached Movie" }] } })
+            seriesDetailsView.detailsData = { ratingKey: "s1", type: "show", title: "Cached Show" }
+            seriesDetailsView.rawJson = JSON.stringify({ MediaContainer: { Metadata: [{ ratingKey: "s1", type: "show", title: "Cached Show" }] } })
+            seasonDetailsView.rawJson = JSON.stringify({ MediaContainer: { Metadata: [{ ratingKey: "se1", type: "season", title: "Season 1" }] } })
+            artistDetailsView.rawJson = JSON.stringify({ MediaContainer: { Metadata: [{ ratingKey: "ar1", type: "artist", title: "Cached Artist" }] } })
+            artistDetailsView.historyStack = ["prev-artist"]
+            albumDetailsView.rawJson = JSON.stringify({ MediaContainer: { Metadata: [{ ratingKey: "al1", type: "album", title: "Cached Album" }] } })
+            albumDetailsView.historyStack = ["prev-album"]
+            playlistDetailsView.rawJson = JSON.stringify({ MediaContainer: { Metadata: [{ ratingKey: "p1", type: "playlist", title: "Cached Playlist" }] } })
+            playlistDetailsView.historyStack = ["prev-playlist"]
+            var albumQueue = findChild(albumDetailsView, "playlistQueueView")
+            var playlistQueue = findChild(playlistDetailsView, "playlistQueueView")
+            verify(albumQueue && playlistQueue, "Music detail queues should exist")
+            albumQueue.playlistModel.append({ title: "T1", album: "A", artist: "R", mediaUrl: "https://old:32400/track?X-Plex-Token=revoked", duration: 1000, isSelected: false, ratingKey: "t1" })
+            playlistQueue.playlistModel.append({ title: "T2", album: "A", artist: "R", mediaUrl: "https://old:32400/track2?X-Plex-Token=revoked", duration: 1000, isSelected: false, ratingKey: "t2" })
+            verify(movieDetailsView.detailsData !== null && albumDetailsView.detailsData !== null && playlistDetailsView.detailsData !== null)
+
+            app.controller.clearActiveSession(false)
+            compare(movieDetailsView.detailsData, null, "clearActiveSession must clear movieDetailsView.detailsData")
+            compare(seriesDetailsView.detailsData, null, "clearActiveSession must clear seriesDetailsView.detailsData")
+            compare(seasonDetailsView.detailsData, null, "clearActiveSession must clear seasonDetailsView.detailsData")
+            compare(artistDetailsView.detailsData, null, "clearActiveSession must clear artistDetailsView.detailsData")
+            compare(albumDetailsView.detailsData, null, "clearActiveSession must clear albumDetailsView.detailsData")
+            compare(playlistDetailsView.detailsData, null, "clearActiveSession must clear playlistDetailsView.detailsData")
+            compare(artistDetailsView.historyStack.length, 0, "clearActiveSession must clear artistDetailsView.historyStack")
+            compare(albumDetailsView.historyStack.length, 0, "clearActiveSession must clear albumDetailsView.historyStack")
+            compare(playlistDetailsView.historyStack.length, 0, "clearActiveSession must clear playlistDetailsView.historyStack")
+            compare(albumQueue.playlistModel.count, 0, "clearActiveSession must clear album track queue tokenized URLs")
+            compare(playlistQueue.playlistModel.count, 0, "clearActiveSession must clear playlist track queue tokenized URLs")
+        } finally {
+            failSpy.destroy()
+            loadSpy.destroy()
+        }
+    }
+
+    function test_filter_chips_use_bounded_cache_buffer() {
+        var vfc = Qt.createQmlObject('import "../src"; ValueFilterChip { filterType: "genre"; isAdded: true }', this)
+        var afc = Qt.createQmlObject('import "../src"; AdvancedFilterChip {}', this)
+        try {
+            var vList = findChild(vfc, "filterListView")
+            var aList = findChild(afc, "advValueListView")
+            verify(vList !== null, "ValueFilterChip filterListView should exist")
+            verify(aList !== null, "AdvancedFilterChip advValueListView should exist")
+            verify(vList.cacheBuffer > 0 && vList.cacheBuffer <= 1000, "ValueFilterChip cacheBuffer must be bounded (>0, <=1000), got " + vList.cacheBuffer)
+            verify(aList.cacheBuffer > 0 && aList.cacheBuffer <= 1000, "AdvancedFilterChip advValueListView cacheBuffer must be bounded (>0, <=1000), got " + aList.cacheBuffer)
+        } finally {
+            vfc.destroy()
+            afc.destroy()
+        }
+    }
 }

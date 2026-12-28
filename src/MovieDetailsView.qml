@@ -89,13 +89,17 @@ Item {
         if (rawJson !== "{}" && rawJson !== "undefined" && rawJson !== "") {
             try {
                 var parsed = JSON.parse(rawJson)
-                if (parsed.MediaContainer && parsed.MediaContainer.Metadata) {
+                if (parsed && parsed.MediaContainer && Array.isArray(parsed.MediaContainer.Metadata) && parsed.MediaContainer.Metadata.length > 0) {
                     detailsData = parsed.MediaContainer.Metadata[0]
+                } else {
+                    detailsData = null
                 }
             } catch(e) {
                 console.log("Parse error details view:", e)
                 detailsData = null
             }
+        } else {
+            detailsData = null
         }
     }
 
@@ -105,7 +109,7 @@ Item {
     }
     
     onVisibleChanged: {
-        if (visible) parseRawJson()
+        if (visible && rawJson !== "{}" && rawJson !== "undefined" && rawJson !== "") parseRawJson()
     }
 
     function formatMins(ms) {

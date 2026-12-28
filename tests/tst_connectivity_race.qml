@@ -60,7 +60,7 @@ TestCase {
 
         // 3. Trigger the probe logic (as the "Test" button does)
         console.log("Starting test probe...");
-        cm.startExhaustiveProbe(mockServer.connections, true);
+        cm.startExhaustiveProbe(mockServer.connections);
 
         // 4. Assert State transitions (Synchronous in mock mode)
         compare(cm.activeUrl, "https://192.168.31.2:32400", "Local IP should win even if External succeeds");

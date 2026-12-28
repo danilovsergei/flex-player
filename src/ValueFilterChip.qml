@@ -130,7 +130,7 @@ Rectangle {
                 clip: true
                 model: filterOptionsModel
                 boundsBehavior: Flickable.StopAtBounds
-                cacheBuffer: 100000
+                cacheBuffer: 320
                 ScrollBar.vertical: ScrollBar {
                     active: parent.hovered || parent.moving
                     policy: ScrollBar.AsNeeded
@@ -138,16 +138,18 @@ Rectangle {
                 
                 delegate: ItemDelegate {
                     objectName: "filterOption_" + index
-                    width: implicitWidth
+                    width: ListView.view ? ListView.view.width : implicitWidth
                     height: 40
                     Component.onCompleted: {
-                        if (implicitWidth + 20 > root.maxPopupWidth) {
-                            root.maxPopupWidth = implicitWidth + 20
+                        var desired = Math.min(480, Math.ceil(implicitWidth + 20))
+                        if (desired > root.maxPopupWidth) {
+                            root.maxPopupWidth = desired
                         }
                     }
                     onImplicitWidthChanged: {
-                        if (implicitWidth + 20 > root.maxPopupWidth) {
-                            root.maxPopupWidth = implicitWidth + 20
+                        var desired = Math.min(480, Math.ceil(implicitWidth + 20))
+                        if (desired > root.maxPopupWidth) {
+                            root.maxPopupWidth = desired
                         }
                     }
                     text: model.title !== undefined ? model.title : "" 
@@ -156,6 +158,7 @@ Rectangle {
                         color: "white"
                         verticalAlignment: Text.AlignVCenter
                         rightPadding: 10
+                        elide: Text.ElideRight
                     }
                     background: Rectangle {
                         width: ListView.view ? ListView.view.width : 0

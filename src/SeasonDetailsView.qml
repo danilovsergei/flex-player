@@ -32,7 +32,7 @@ Item {
         if (rawJson !== "{}" && rawJson !== "undefined" && rawJson !== "") {
             try {
                 var parsed = JSON.parse(rawJson)
-                if (parsed.MediaContainer && parsed.MediaContainer.Metadata) {
+                if (parsed && parsed.MediaContainer && Array.isArray(parsed.MediaContainer.Metadata) && parsed.MediaContainer.Metadata.length > 0) {
                     var nextData = parsed.MediaContainer.Metadata[0]
                     var prevKey = (detailsData && detailsData.ratingKey) ? detailsData.ratingKey.toString() : ""
                     var nextKey = (nextData && nextData.ratingKey) ? nextData.ratingKey.toString() : ""
@@ -52,11 +52,15 @@ Item {
                 episodesData = null
                 epToPlay = null
             }
+        } else {
+            detailsData = null
+            episodesData = null
+            epToPlay = null
         }
     }
 
     onVisibleChanged: {
-        if (visible) rawJsonChanged()
+        if (visible && rawJson !== "{}" && rawJson !== "undefined" && rawJson !== "") rawJsonChanged()
     }
 
     function fetchEpisodes() {

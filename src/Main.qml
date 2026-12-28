@@ -106,6 +106,12 @@ ApplicationWindow {
             posterMutationTracker.resetSession();
             refreshCollectionsTimer.stop();
             clearPendingSseDetailsRefresh();
+            movieDetailsView.rawJson = "{}";
+            seriesDetailsView.rawJson = "{}";
+            seasonDetailsView.rawJson = "{}";
+            artistDetailsView.rawJson = "{}";
+            albumDetailsView.rawJson = "{}";
+            playlistDetailsView.rawJson = "{}";
         }
     }
 
@@ -531,11 +537,14 @@ ApplicationWindow {
             onMatchDialogRequested: function(ratingKey, title, year, itemServerUrl, itemServerToken, thumbUrl) {
                 posterMutationTracker.requestMatch(ratingKey, title, year, itemServerUrl, itemServerToken, thumbUrl);
             }
-            onDeleteCollectionRequested: function(ratingKey, itemServerUrl) {
+            onDeleteCollectionRequested: function(ratingKey, itemServerUrl, itemServerToken) {
                 var delUrl = (itemServerUrl && itemServerUrl !== "") ? itemServerUrl : controller.currentServerUrl;
-                var delToken = (itemServerUrl && itemServerUrl !== "" && PlexUrlHelper.normalizeUrl(itemServerUrl) !== PlexUrlHelper.normalizeUrl(controller.currentServerUrl))
-                    ? ""
-                    : controller.currentServerToken;
+                var delToken = "";
+                if (itemServerToken && itemServerToken !== "") {
+                    delToken = itemServerToken;
+                } else if (!itemServerUrl || itemServerUrl === "" || PlexUrlHelper.normalizeUrl(itemServerUrl) === PlexUrlHelper.normalizeUrl(controller.currentServerUrl)) {
+                    delToken = controller.currentServerToken;
+                }
                 var delEp = mainWindow.resolveNavigationEndpoint(delUrl, delToken);
                 if (!delEp) return;
                 controller.libraryAllModel.deleteEndpoint(delEp.url, delEp.token, "/library/collections/" + ratingKey);
@@ -774,10 +783,17 @@ ApplicationWindow {
                     mainWindow.clearPendingSseDetailsRefresh();
                     try {
                         var parsed = JSON.parse(jsonString);
-                        var meta = parsed.MediaContainer.Metadata[0];
+                        var metaList = (parsed && parsed.MediaContainer && Array.isArray(parsed.MediaContainer.Metadata))
+                            ? parsed.MediaContainer.Metadata
+                            : null;
+                        var meta = (metaList && metaList.length > 0) ? metaList[0] : null;
+                        if (!meta) {
+                            mainWindow.showActionErrorToast("Failed to load item details");
+                            return;
+                        }
                         var type = meta.type;
 
-                        if (meta && meta.ratingKey) {
+                        if (meta.ratingKey) {
                             mainWindow.clearSupersededSseRefresh();
                             posterMutationTracker.clearAwaitingRefreshForKey(mainWindow.resolveDetailsServerUrl(), meta.ratingKey);
                             if (posterMutationTracker.observeDetailsMetadata(mainWindow.resolveDetailsServerUrl(), meta)) {
@@ -810,12 +826,8 @@ ApplicationWindow {
                         }
                         mainWindow.currentTab = targetTab;
                     } catch(e) {
-                        if (mainWindow.currentTab !== AppTabs.MovieDetails) {
-                            mainWindow.pushTabHistory(mainWindow.currentTab);
-                        }
-                        if (movieDetailsView.rawJson === jsonString) movieDetailsView.resetUnmatchState();
-                        movieDetailsView.rawJson = jsonString;
-                        mainWindow.currentTab = AppTabs.MovieDetails;
+                        console.warn("Main: failed to parse item details:", e);
+                        mainWindow.showActionErrorToast("Failed to load item details");
                     }
                 }
 
@@ -830,6 +842,12 @@ ApplicationWindow {
 
                 function onItemWatchedStateChanged(serverUrl, token, ratingKey, watched, success, errorMessage) {
                     mainWindow.handleWatchedMutation(serverUrl, token, ratingKey, watched, success, errorMessage);
+                }
+
+                function onRequestFailed(op, status, err) {
+                    if (op === "fetchItemDetails") {
+                        mainWindow.clearPendingSseDetailsRefresh();
+                    }
                 }
             }
         }
