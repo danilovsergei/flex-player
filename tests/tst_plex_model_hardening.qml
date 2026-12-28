@@ -805,4 +805,135 @@ TestCase {
             mutErrSpy.destroy()
         }
     }
+
+    function test_music_details_views_and_rate_item_surface_errors_and_guard_session_gen() {
+        var capturedCallbacks = []
+        var mutationErrors = []
+        var fakeRoot = {
+            serverUrl: "https://127.0.0.1:32400",
+            appSettings: {
+                serverUrl: "https://127.0.0.1:32400",
+                token: "mocktoken",
+                albumLayoutMode: 0
+            },
+            controller: {
+                sessionGen: 1,
+                detailsModel: { currentServerUrl: "https://127.0.0.1:32400", currentServerToken: "mocktoken" },
+                connectionManager: {
+                    activeUrl: "https://127.0.0.1:32400",
+                    token: "mocktoken",
+                    requestJson: function(method, url, token, cb) {
+                        capturedCallbacks.push({ method: method, url: url, token: token, cb: cb })
+                    }
+                },
+                mutationError: function(msg) { mutationErrors.push(msg) }
+            }
+        }
+
+        var playlistView = Qt.createQmlObject('import "../src"; PlaylistDetailsView { visible: false }', this)
+        var albumView = Qt.createQmlObject('import "../src"; AlbumDetailsView { visible: false }', this)
+        var artistView = Qt.createQmlObject('import "../src"; ArtistDetailsView { visible: false }', this)
+        var mutErrSpy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "mutationError" }', this)
+        mutErrSpy.target = app.controller
+        try {
+            playlistView.rootApp = fakeRoot
+            albumView.rootApp = fakeRoot
+            artistView.rootApp = fakeRoot
+
+            var playlistJson = JSON.stringify({ MediaContainer: { Metadata: [{ ratingKey: "42", type: "playlist", title: "My Playlist" }] } })
+            var albumJson = JSON.stringify({ MediaContainer: { Metadata: [{ ratingKey: "42", type: "album", title: "My Album", parentTitle: "My Artist" }] } })
+            var artistJson = JSON.stringify({ MediaContainer: { Metadata: [{ ratingKey: "42", type: "artist", title: "My Artist" }] } })
+
+            // 1. HTTP 500 surfaces mutationError and clears models in all 3 music details views
+            capturedCallbacks = []
+            mutationErrors = []
+            playlistView.rawJson = playlistJson
+            albumView.rawJson = albumJson
+            artistView.rawJson = artistJson
+            compare(capturedCallbacks.length, 4, "Playlist (1) + Album (1) + Artist (2) should issue 4 GET requests")
+            for (var i = 0; i < capturedCallbacks.length; i++) {
+                capturedCallbacks[i].cb("", 500, "HTTP 500")
+            }
+            verify(mutationErrors.indexOf("Failed to load playlist tracks: HTTP 500") !== -1, "PlaylistDetailsView must surface HTTP 500")
+            verify(mutationErrors.indexOf("Failed to load album tracks: HTTP 500") !== -1, "AlbumDetailsView must surface HTTP 500")
+            verify(mutationErrors.indexOf("Failed to load albums: HTTP 500") !== -1, "ArtistDetailsView must surface albums HTTP 500")
+            verify(mutationErrors.indexOf("Failed to load similar artists: HTTP 500") !== -1, "ArtistDetailsView must surface similar artists HTTP 500")
+            compare(playlistView.tracksData.length, 0)
+            compare(albumView.tracksData.length, 0)
+            compare(artistView.albumsData.length, 0)
+            compare(artistView.similarArtistsData.length, 0)
+
+            // 2. Cross-session race on identical numeric ratingKey "42" must drop stale 200 payload and stale 500 error
+            capturedCallbacks = []
+            mutationErrors = []
+            playlistView.tracksData = null
+            albumView.tracksData = null
+            artistView.albumsData = null
+            artistView.similarArtistsData = null
+            playlistView.fetchTracks()
+            albumView.fetchTracks()
+            artistView.fetchAlbums()
+            artistView.fetchSimilarArtists()
+            compare(capturedCallbacks.length, 4)
+
+            fakeRoot.controller.sessionGen++
+            var stalePayload = JSON.stringify({ MediaContainer: { Metadata: [{ ratingKey: "stale1", title: "Stale Item", type: "track" }] } })
+            capturedCallbacks[0].cb(stalePayload, 200, "")
+            capturedCallbacks[1].cb("", 500, "HTTP 500")
+            capturedCallbacks[2].cb(stalePayload, 200, "")
+            capturedCallbacks[3].cb("", 500, "HTTP 500")
+            compare(playlistView.tracksData, null, "Stale session playlist response must be discarded")
+            compare(albumView.tracksData, null, "Stale session album error must be discarded")
+            compare(artistView.albumsData, null, "Stale session artist albums response must be discarded")
+            compare(artistView.similarArtistsData, null, "Stale session similar artists error must be discarded")
+            compare(mutationErrors.length, 0, "Stale session failures must not emit mutationError")
+
+            // 3. PlexDetailsHelper.rateItem emits mutationError on live HTTP 500 and drops stale session failures
+            var staleRateCallbacks = []
+            var staleRateErrors = []
+            var staleRateRoot = {
+                serverUrl: "https://127.0.0.1:32400",
+                appSettings: app.appSettings,
+                controller: {
+                    sessionGen: 10,
+                    detailsModel: { currentServerUrl: "https://127.0.0.1:32400", currentServerToken: "mocktoken" },
+                    connectionManager: {
+                        activeUrl: "https://127.0.0.1:32400",
+                        token: "mocktoken",
+                        requestJson: function(method, url, token, cb) { staleRateCallbacks.push(cb) }
+                    },
+                    mutationError: function(msg) { staleRateErrors.push(msg) }
+                }
+            }
+            PlexDetailsHelper.rateItem(staleRateRoot, "42", 8, "ArtistDetailsView")
+            staleRateRoot.controller.sessionGen++
+            staleRateCallbacks[0]("", 500, "HTTP 500")
+            compare(staleRateErrors.length, 0, "Stale rateItem failure after sessionGen change must not emit mutationError")
+
+            mutErrSpy.clear()
+            var liveRateRoot = {
+                serverUrl: "https://127.0.0.1:32400",
+                appSettings: app.appSettings,
+                controller: {
+                    sessionGen: app.controller.sessionGen,
+                    detailsModel: { currentServerUrl: "https://127.0.0.1:32400", currentServerToken: "mocktoken" },
+                    connectionManager: app.controller.connectionManager,
+                    mutationError: function(msg) { app.controller.mutationError(msg) }
+                }
+            }
+            PlexDetailsHelper.rateItem(liveRateRoot, "fail_500", 8, "AlbumDetailsView")
+            tryVerify(function() {
+                for (var j = 0; j < mutErrSpy.count; j++) {
+                    var m = mutErrSpy.signalArguments[j][0]
+                    if (m.indexOf("Failed to save rating") !== -1 && m.indexOf("500") !== -1) return true
+                }
+                return false
+            }, 5000, "rateItem must surface HTTP 500 via mutationError")
+        } finally {
+            mutErrSpy.destroy()
+            playlistView.destroy()
+            albumView.destroy()
+            artistView.destroy()
+        }
+    }
 }

@@ -121,11 +121,11 @@ Popup {
     onClosed: {
         searchGeneration++;
         isSearching = false;
+        results = [];
         serverUrl = "";
         serverToken = "";
         ratingKey = "";
         initialThumb = "";
-        results = [];
         errorMessage = "";
     }
 
@@ -368,8 +368,11 @@ Popup {
                     var name = modelData.name ? modelData.name.toString() : "";
                     var yr = (modelData.year !== undefined && modelData.year !== null) ? modelData.year.toString() : "";
                     var dlg = matchDialog;
-                    dlg.matchSelected(guid, name, yr);
-                    dlg.close();
+                    try {
+                        dlg.matchSelected(guid, name, yr);
+                    } finally {
+                        dlg.close();
+                    }
                 }
             }
         }

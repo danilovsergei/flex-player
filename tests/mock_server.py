@@ -22,6 +22,10 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
         path = parsed_path.path
         query = parse_qs(parsed_path.query)
 
+        if path == "/:/rate" and query.get("key", [""])[0] == "fail_500":
+            state.send_json(self, 500, {"error": "Rating failed"})
+            return
+
         if path.startswith("/library/metadata/") and path.endswith("/unmatch"):
             parts = path.split("/")
             rk = parts[3] if len(parts) > 3 else ""

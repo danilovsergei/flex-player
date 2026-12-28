@@ -69,12 +69,12 @@ Item {
         PlexDetailsHelper.fetchMetadataList(
             rootApp,
             "/library/metadata/" + encodeURIComponent(key) + "/children",
-            "SeasonDetailsView.fetchEpisodes",
+            "episodes",
             function(eps) {
-                if (!detailsData || detailsData.ratingKey !== key) return;
                 episodesData = eps;
                 epToPlay = eps.length > 0 ? PlexDetailsHelper.pickNextEpisode(eps) : null;
-            }
+            },
+            function() { return !detailsData || detailsData.ratingKey !== key; }
         );
     }
 

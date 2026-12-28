@@ -64,27 +64,16 @@ Item {
     function fetchArtistMetadata(suffix, label, onLoaded) {
         if (!detailsData || !detailsData.ratingKey || !rootApp) return;
         var requestedKey = detailsData.ratingKey;
-        var ep = PlexDetailsHelper.resolveDetailsEndpoint(rootApp);
-        if (!ep || !rootApp.controller || !rootApp.controller.connectionManager) {
-            onLoaded([]);
-            return;
-        }
-        var url = ep.url + "/library/metadata/" + encodeURIComponent(requestedKey) + suffix;
-        rootApp.controller.connectionManager.requestJson("GET", url, ep.token, function(responseText, statusCode, errorString) {
-            if (!detailsData || detailsData.ratingKey !== requestedKey) return;
-            if (statusCode === 200 && errorString === "" && responseText !== "") {
-                try {
-                    var parsed = JSON.parse(responseText);
-                    onLoaded((parsed.MediaContainer && parsed.MediaContainer.Metadata) ? parsed.MediaContainer.Metadata : []);
-                } catch (e) {
-                    console.error("Failed to parse " + label + ":", e);
-                    onLoaded([]);
-                }
-            } else {
-                console.warn("ArtistDetailsView failed to fetch " + label + ": HTTP " + statusCode + " " + errorString);
-                onLoaded([]);
-            }
-        });
+        PlexDetailsHelper.fetchMetadataList(
+            rootApp,
+            "/library/metadata/" + encodeURIComponent(requestedKey) + suffix,
+            label,
+            function(items) {
+                onLoaded(items);
+            },
+            function() { return !detailsData || detailsData.ratingKey !== requestedKey; },
+            function() { onLoaded([]); }
+        );
     }
 
     function fetchSimilarArtists() {

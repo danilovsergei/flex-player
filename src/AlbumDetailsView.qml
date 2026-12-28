@@ -82,36 +82,24 @@ Item {
         var requestedKey = detailsData.ratingKey;
         var albumTitle = detailsData.title || "";
         var albumArtist = detailsData.parentTitle || "";
-        var ep = PlexDetailsHelper.resolveDetailsEndpoint(rootApp);
-        if (!ep || !rootApp.controller || !rootApp.controller.connectionManager) {
-            playlistQueue.playlistModel.clear();
-            tracksData = [];
-            return;
-        }
-        var url = ep.url + "/library/metadata/" + encodeURIComponent(requestedKey) + "/children";
-        rootApp.controller.connectionManager.requestJson("GET", url, ep.token, function(responseText, statusCode, errorString) {
-            if (!detailsData || detailsData.ratingKey !== requestedKey) return;
-            if (statusCode === 200 && errorString === "" && responseText !== "") {
-                try {
-                    var parsed = JSON.parse(responseText);
-                    if (parsed.MediaContainer && parsed.MediaContainer.Metadata) {
-                        tracksData = parsed.MediaContainer.Metadata;
-                        PlexDetailsHelper.populateTrackQueue(tracksData, playlistQueue, ep.url, ep.token, albumTitle, albumArtist);
-                    } else {
-                        playlistQueue.playlistModel.clear();
-                        tracksData = [];
-                    }
-                } catch (e) {
-                    console.error("Failed to parse album tracks:", e);
+        PlexDetailsHelper.fetchMetadataList(
+            rootApp,
+            "/library/metadata/" + encodeURIComponent(requestedKey) + "/children",
+            "album tracks",
+            function(items, ep) {
+                tracksData = items;
+                if (items.length > 0) {
+                    PlexDetailsHelper.populateTrackQueue(tracksData, playlistQueue, ep.url, ep.token, albumTitle, albumArtist);
+                } else {
                     playlistQueue.playlistModel.clear();
-                    tracksData = [];
                 }
-            } else {
-                console.warn("AlbumDetailsView failed to fetch tracks: HTTP " + statusCode + " " + errorString);
+            },
+            function() { return !detailsData || detailsData.ratingKey !== requestedKey; },
+            function() {
                 playlistQueue.playlistModel.clear();
                 tracksData = [];
             }
-        });
+        );
     }
 
     Rectangle {

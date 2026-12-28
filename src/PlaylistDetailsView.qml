@@ -58,36 +58,24 @@ Item {
     function fetchTracks() {
         if (!detailsData || !detailsData.ratingKey || !rootApp) return;
         var requestedKey = detailsData.ratingKey;
-        var ep = PlexDetailsHelper.resolveDetailsEndpoint(rootApp);
-        if (!ep || !rootApp.controller || !rootApp.controller.connectionManager) {
-            playlistQueue.playlistModel.clear();
-            tracksData = [];
-            return;
-        }
-        var url = ep.url + "/playlists/" + encodeURIComponent(requestedKey) + "/items";
-        rootApp.controller.connectionManager.requestJson("GET", url, ep.token, function(responseText, statusCode, errorString) {
-            if (!detailsData || detailsData.ratingKey !== requestedKey) return;
-            if (statusCode === 200 && errorString === "" && responseText !== "") {
-                try {
-                    var parsed = JSON.parse(responseText);
-                    if (parsed.MediaContainer && parsed.MediaContainer.Metadata) {
-                        tracksData = parsed.MediaContainer.Metadata;
-                        PlexDetailsHelper.populateTrackQueue(tracksData, playlistQueue, ep.url, ep.token);
-                    } else {
-                        playlistQueue.playlistModel.clear();
-                        tracksData = [];
-                    }
-                } catch (e) {
-                    console.error("Failed to parse playlist tracks:", e);
+        PlexDetailsHelper.fetchMetadataList(
+            rootApp,
+            "/playlists/" + encodeURIComponent(requestedKey) + "/items",
+            "playlist tracks",
+            function(items, ep) {
+                tracksData = items;
+                if (items.length > 0) {
+                    PlexDetailsHelper.populateTrackQueue(tracksData, playlistQueue, ep.url, ep.token);
+                } else {
                     playlistQueue.playlistModel.clear();
-                    tracksData = [];
                 }
-            } else {
-                console.warn("PlaylistDetailsView failed to fetch tracks: HTTP " + statusCode + " " + errorString);
+            },
+            function() { return !detailsData || detailsData.ratingKey !== requestedKey; },
+            function() {
                 playlistQueue.playlistModel.clear();
                 tracksData = [];
             }
-        });
+        );
     }
 
     Rectangle {

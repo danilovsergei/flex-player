@@ -231,7 +231,7 @@ Item {
         appCtrl.connectionManager.requestJson("GET", ep.url + endpoint, ep.token, function(responseText, statusCode, errorString) {
             var res = null;
             var errDetail = "";
-            if (statusCode === 200 && errorString === "" && responseText !== "") {
+            if ((statusCode === undefined || statusCode === 200) && !(errorString && errorString !== "") && responseText !== "") {
                 try {
                     res = JSON.parse(responseText);
                 } catch (e) {
@@ -508,7 +508,8 @@ Item {
 
         appCtrl.connectionManager.requestJson("GET", url + endpoint, token, function(responseText, statusCode, errorString) {
             if (gen !== root._treeLoadGen || !appCtrl || appCtrl.currentLibraryId !== libId) return;
-            if (statusCode !== 200 || errorString !== "" || responseText === "") {
+            if (insertIndex !== -1 && parentModelId !== "" && folderGen !== (root._folderLoadGens[parentModelId] || 0)) return;
+            if ((statusCode !== undefined && statusCode !== 200) || (errorString && errorString !== "") || !responseText) {
                 var detail = (errorString && errorString !== "")
                     ? errorString
                     : (statusCode > 0 ? ("HTTP " + statusCode) : "Network error");
@@ -518,93 +519,90 @@ Item {
                 }
                 return;
             }
-            if (statusCode === 200 && errorString === "" && responseText !== "") {
-                var json = null;
-                try {
-                    json = JSON.parse(responseText);
-                } catch (e) {
-                    console.warn("MusicBrowserView loadFolder JSON parse error:", endpoint, e);
-                    if (appCtrl && typeof appCtrl.mutationError === "function") {
-                        appCtrl.mutationError("Failed to load music folder: Invalid response");
-                    }
-                    return;
+            var json = null;
+            try {
+                json = JSON.parse(responseText);
+            } catch (e) {
+                console.warn("MusicBrowserView loadFolder JSON parse error:", endpoint, e);
+                if (appCtrl && typeof appCtrl.mutationError === "function") {
+                    appCtrl.mutationError("Failed to load music folder: Invalid response");
                 }
-                var effectiveInsertIndex = -1;
-                if (insertIndex !== -1) {
-                    if (parentModelId !== "" && folderGen !== (root._folderLoadGens[parentModelId] || 0)) return;
-                    var parentIdx = -1;
-                    for (var pi = 0; pi < treeModel.count; pi++) {
-                        var candidateParent = treeModel.get(pi);
-                        if (candidateParent && candidateParent.isFolder && candidateParent.nodeId === parentModelId) {
-                            parentIdx = pi;
-                            break;
-                        }
+                return;
+            }
+            var effectiveInsertIndex = -1;
+            if (insertIndex !== -1) {
+                var parentIdx = -1;
+                for (var pi = 0; pi < treeModel.count; pi++) {
+                    var candidateParent = treeModel.get(pi);
+                    if (candidateParent && candidateParent.isFolder && candidateParent.nodeId === parentModelId) {
+                        parentIdx = pi;
+                        break;
                     }
-                    if (parentIdx === -1 || !treeModel.get(parentIdx).expanded) return;
-                    effectiveInsertIndex = parentIdx + 1;
                 }
-                var items = [];
-                if (json.MediaContainer && json.MediaContainer.Metadata) {
-                    items = json.MediaContainer.Metadata;
-                } else if (json.MediaContainer && json.MediaContainer.Directory) {
-                    items = json.MediaContainer.Directory;
+                if (parentIdx === -1 || !treeModel.get(parentIdx).expanded) return;
+                effectiveInsertIndex = parentIdx + 1;
+            }
+            var items = [];
+            if (json.MediaContainer && json.MediaContainer.Metadata) {
+                items = json.MediaContainer.Metadata;
+            } else if (json.MediaContainer && json.MediaContainer.Directory) {
+                items = json.MediaContainer.Directory;
+            }
+            
+            var offset = 0;
+            for (var i = 0; i < items.length; i++) {
+                var item = items[i];
+                var isDir = (item.type === undefined || item.type === "folder" || item.type === "artist" || item.type === "album");
+                
+                var itemKey = item.ratingKey ? String(item.ratingKey) : (item.id ? String(item.id) : (item.key ? String(item.key) : ""));
+                var pId = "";
+                if (isDir && itemKey) {
+                    var pMatch = itemKey.match(/parent=(\d+)/);
+                    if (pMatch) pId = pMatch[1];
+                    else pId = itemKey;
                 }
                 
-                var offset = 0;
-                for (var i = 0; i < items.length; i++) {
-                    var item = items[i];
-                    var isDir = (item.type === undefined || item.type === "folder" || item.type === "artist" || item.type === "album");
-                    
-                    var itemKey = item.ratingKey ? String(item.ratingKey) : (item.id ? String(item.id) : (item.key ? String(item.key) : ""));
-                    var pId = "";
-                    if (isDir && itemKey) {
-                        var pMatch = itemKey.match(/parent=(\d+)/);
-                        if (pMatch) pId = pMatch[1];
-                        else pId = itemKey;
-                    }
-                    
-                    var trackUrl = "";
-                    if (item.type === "track" && item.Media && item.Media.length > 0 && item.Media[0].Part && item.Media[0].Part.length > 0) {
-                        var partKey = item.Media[0].Part[0].key || item.Media[0].Part[0].file;
-                        trackUrl = PlexUrlHelper.appendPlexToken(url + partKey, token);
-                    }
-                    
-                    var parsedAlbum = "";
-                    var parsedArtist = "";
-                    var parsedTitle = "";
-                    if (item.type === "track") {
-                        var trackMeta = playlistQueue.parseTrackMetadata(item);
-                        parsedTitle = trackMeta.title;
-                        parsedAlbum = trackMeta.album;
-                        parsedArtist = trackMeta.artist;
-                    } else {
-                        parsedAlbum = item.parentTitle || "";
-                        parsedArtist = item.grandparentTitle || item.originalTitle || "";
-                        parsedTitle = item.title || "";
-                    }
+                var trackUrl = "";
+                if (item.type === "track" && item.Media && item.Media.length > 0 && item.Media[0].Part && item.Media[0].Part.length > 0) {
+                    var partKey = item.Media[0].Part[0].key || item.Media[0].Part[0].file;
+                    trackUrl = PlexUrlHelper.appendPlexToken(url + partKey, token);
+                }
+                
+                var parsedAlbum = "";
+                var parsedArtist = "";
+                var parsedTitle = "";
+                if (item.type === "track") {
+                    var trackMeta = playlistQueue.parseTrackMetadata(item);
+                    parsedTitle = trackMeta.title;
+                    parsedAlbum = trackMeta.album;
+                    parsedArtist = trackMeta.artist;
+                } else {
+                    parsedAlbum = item.parentTitle || "";
+                    parsedArtist = item.grandparentTitle || item.originalTitle || "";
+                    parsedTitle = item.title || "";
+                }
 
-                    var node = {
-                        "nodeId": (isDir && pId) ? pId : itemKey,
-                        "title": parsedTitle,
-                        "album": parsedAlbum,
-                        "artist": parsedArtist,
-                        "type": item.type || "folder",
-                        "isFolder": isDir,
-                        "parentId": pId,
-                        "depth": depth,
-                        "expanded": false,
-                        "mediaUrl": trackUrl,
-                        "duration": item.duration || 0,
-                        "parentTreeId": parentModelId || "",
-                        "ratingKey": (isDir && pId) ? pId : (itemKey || "")
-                    };
-                    
-                    if (effectiveInsertIndex === -1) {
-                        treeModel.append(node);
-                    } else {
-                        treeModel.insert(effectiveInsertIndex + offset, node);
-                        offset++;
-                    }
+                var node = {
+                    "nodeId": (isDir && pId) ? pId : itemKey,
+                    "title": parsedTitle,
+                    "album": parsedAlbum,
+                    "artist": parsedArtist,
+                    "type": item.type || "folder",
+                    "isFolder": isDir,
+                    "parentId": pId,
+                    "depth": depth,
+                    "expanded": false,
+                    "mediaUrl": trackUrl,
+                    "duration": item.duration || 0,
+                    "parentTreeId": parentModelId || "",
+                    "ratingKey": (isDir && pId) ? pId : (itemKey || "")
+                };
+                
+                if (effectiveInsertIndex === -1) {
+                    treeModel.append(node);
+                } else {
+                    treeModel.insert(effectiveInsertIndex + offset, node);
+                    offset++;
                 }
             }
         });

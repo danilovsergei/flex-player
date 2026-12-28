@@ -63,11 +63,11 @@ Item {
         PlexDetailsHelper.fetchMetadataList(
             rootApp,
             "/library/metadata/" + encodeURIComponent(key) + "/children",
-            "SeriesDetailsView.fetchSeasons",
+            "seasons",
             function(items) {
-                if (!detailsData || detailsData.ratingKey !== key) return;
                 seasonsData = items;
-            }
+            },
+            function() { return !detailsData || detailsData.ratingKey !== key; }
         );
     }
 
@@ -77,11 +77,11 @@ Item {
         PlexDetailsHelper.fetchMetadataList(
             rootApp,
             "/library/metadata/" + encodeURIComponent(key) + "/allLeaves",
-            "SeriesDetailsView.fetchEpisodes",
+            "episodes",
             function(eps) {
-                if (!detailsData || detailsData.ratingKey !== key) return;
                 epToPlay = eps.length > 0 ? PlexDetailsHelper.pickNextEpisode(eps) : null;
-            }
+            },
+            function() { return !detailsData || detailsData.ratingKey !== key; }
         );
     }
 

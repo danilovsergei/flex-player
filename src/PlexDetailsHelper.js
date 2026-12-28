@@ -57,10 +57,19 @@ function rateItem(rootApp, ratingKey, ratingValue, label) {
     if (!ratingKey) return;
     var ep = resolveDetailsEndpoint(rootApp);
     if (!ep || !rootApp.controller || !rootApp.controller.connectionManager) return;
+    var sessGen = (rootApp.controller && rootApp.controller.sessionGen !== undefined) ? rootApp.controller.sessionGen : -1;
     var url = ep.url + "/:/rate?key=" + encodeURIComponent(ratingKey) + "&identifier=com.plexapp.plugins.library&rating=" + encodeURIComponent(ratingValue);
     rootApp.controller.connectionManager.requestJson("PUT", url, ep.token, function(responseText, statusCode, errorString) {
-        if (statusCode !== 200 || errorString !== "") {
-            console.error(label + " failed to save rating: HTTP " + statusCode + " " + errorString);
+        if (sessGen !== -1 && (!rootApp.controller || rootApp.controller.sessionGen !== sessGen)) return;
+        if ((statusCode !== undefined && statusCode !== 200) || (errorString && errorString !== "")) {
+            var detail = (errorString && errorString !== "")
+                ? errorString
+                : (statusCode > 0 ? ("HTTP " + statusCode) : "Network error");
+            var msg = "Failed to save rating: " + detail;
+            console.error((label ? (label + " ") : "") + msg);
+            if (rootApp && rootApp.controller && typeof rootApp.controller.mutationError === "function") {
+                rootApp.controller.mutationError(msg);
+            }
         }
     });
 }
@@ -89,9 +98,13 @@ function populateTrackQueue(tracks, playlistQueue, serverUrl, serverToken, fallb
     }
 }
 
-function fetchMetadataList(rootApp, path, label, onSuccess, isStale) {
+function fetchMetadataList(rootApp, path, label, onSuccess, isStale, onError) {
     var ep = resolveDetailsEndpoint(rootApp);
-    if (!ep || !rootApp.controller || !rootApp.controller.connectionManager) return;
+    var cm = (rootApp && rootApp.controller) ? rootApp.controller.connectionManager : null;
+    if (!ep || !cm) {
+        if (onError) onError("No server connection available");
+        return;
+    }
     var sessGen = (rootApp.controller && rootApp.controller.sessionGen !== undefined) ? rootApp.controller.sessionGen : -1;
     function reportError(detail) {
         var msg = "Failed to load " + (label || "details") + ": " + detail;
@@ -100,24 +113,33 @@ function fetchMetadataList(rootApp, path, label, onSuccess, isStale) {
             rootApp.controller.mutationError(msg);
         }
     }
-    rootApp.controller.connectionManager.fetchJson(ep.url + path, ep.token, function(responseText, statusCode, errorString) {
+    function handleResponse(responseText, statusCode, errorString) {
         if ((sessGen !== -1 && (!rootApp.controller || rootApp.controller.sessionGen !== sessGen)) || (isStale && isStale())) return;
         if ((statusCode !== undefined && statusCode !== 200) || (errorString && errorString !== "") || !responseText) {
             var detail = (errorString && errorString !== "")
                 ? errorString
                 : (statusCode > 0 ? ("HTTP " + statusCode) : "Network error");
             reportError(detail);
+            if (onError) onError(detail);
             return;
         }
         try {
             var data = JSON.parse(responseText);
-            if (data && data.MediaContainer && Array.isArray(data.MediaContainer.Metadata)) {
-                onSuccess(data.MediaContainer.Metadata);
-            }
+            var items = (data && data.MediaContainer && Array.isArray(data.MediaContainer.Metadata))
+                ? data.MediaContainer.Metadata
+                : [];
+            onSuccess(items, ep);
         } catch (e) {
-            reportError("Invalid response (" + e + ")");
+            var parseDetail = "Invalid response (" + e + ")";
+            reportError(parseDetail);
+            if (onError) onError(parseDetail);
         }
-    });
+    }
+    if (typeof cm.requestJson === "function") {
+        cm.requestJson("GET", ep.url + path, ep.token, handleResponse);
+    } else {
+        cm.fetchJson(ep.url + path, ep.token, handleResponse);
+    }
 }
 
 function pickNextEpisode(episodes) {
