@@ -78,6 +78,7 @@ ColumnLayout {
 
             property var serverNode: null
             property bool isOffline: serverNode ? !serverNode.isOnline : false
+            property string fetchError: ""
 
             function updateServerNode() {
                 serverNode = (root.connectionManager !== null && serverDelegateRoot.serverName !== "")
@@ -215,14 +216,38 @@ ColumnLayout {
                 Layout.leftMargin: 30
             }
 
+            Text {
+                objectName: "serverLibrariesErrorText"
+                text: "❌ " + serverDelegateRoot.fetchError
+                color: Theme.danger
+                font.pixelSize: 15
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+                Layout.leftMargin: 30
+                visible: !serverDelegateRoot.isOffline && serverDelegateRoot.fetchError !== ""
+            }
+
             PlexModel {
                 id: serverLibrariesModel
                 // DO NOT assign connectionManager here, otherwise speculative local fetches will poison the global ConnectionManager state
 
                 function tryFetch() {
                     if (serverDelegateRoot.serverUrl !== "" && serverDelegateRoot.serverToken !== "") {
+                        serverDelegateRoot.fetchError = "";
                         fetchEndpoint(serverDelegateRoot.serverUrl, serverDelegateRoot.serverToken, "/library/sections");
                     }
+                }
+
+                onModelReset: {
+                    serverDelegateRoot.fetchError = "";
+                }
+
+                onRequestFailed: function(op, status, err) {
+                    var detail = (err && err !== "") ? err : "Request failed";
+                    if (status > 0 && detail.indexOf("HTTP " + status) !== 0) {
+                        detail = "HTTP " + status + ": " + detail;
+                    }
+                    serverDelegateRoot.fetchError = "Failed to load libraries (" + detail + ").";
                 }
 
                 Component.onCompleted: tryFetch()

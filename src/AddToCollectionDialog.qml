@@ -12,6 +12,7 @@ Popup {
     property var appCtrl: null
     property var appSet: null
     property var getFilteredIdsFn: null
+    property string loadError: ""
 
     function resolveEndpoint() {
         if (!root.appCtrl) return null;
@@ -48,6 +49,17 @@ Popup {
     PlexModel {
         id: collectionsBaseModel
         connectionManager: root.appCtrl ? root.appCtrl.connectionManager : null
+        onModelReset: root.loadError = ""
+        onRequestFailed: function(op, status, err) {
+            var detail = (err && err !== "") ? err : "Request failed";
+            if (status > 0 && detail.indexOf("HTTP " + status) !== 0) {
+                detail = "HTTP " + status + ": " + detail;
+            }
+            root.loadError = "Failed to load collections (" + detail + ").";
+            if (root.appCtrl && typeof root.appCtrl.handleModelRequestFailed === "function") {
+                root.appCtrl.handleModelRequestFailed(op, status, err);
+            }
+        }
     }
 
     ColumnLayout {
@@ -87,6 +99,16 @@ Popup {
                     anchors.verticalCenter: parent.verticalCenter
                 }
             }
+        }
+
+        Text {
+            objectName: "collectionsLoadErrorText"
+            visible: root.loadError !== ""
+            text: root.loadError
+            color: Theme.danger
+            font.pixelSize: 13
+            wrapMode: Text.WordWrap
+            Layout.fillWidth: true
         }
 
         ListView {
@@ -170,6 +192,7 @@ Popup {
 
     onOpened: {
         collectionSearchInput.text = "";
+        root.loadError = "";
         var ep = root.resolveEndpoint();
         if (!ep || !root.appCtrl) return;
         collectionsBaseModel.fetchEndpoint(ep.url, ep.token, "/library/sections/" + root.appCtrl.currentLibraryId + "/collections");

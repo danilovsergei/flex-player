@@ -667,6 +667,11 @@ def handle_get(handler):
     if handle_early_test_get(handler, early_path):
         return
 
+    req_tok = handler.headers.get("X-Plex-Token", "") if getattr(handler, "headers", None) else ""
+    if req_tok == "fail_500_token":
+        state.send_json(handler, 500, {"error": "Simulated HTTP 500"})
+        return
+
     state.GLOBAL_FETCH_COUNT += 1
     state.log_request("GET " + handler.path)
 

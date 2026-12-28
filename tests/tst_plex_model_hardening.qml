@@ -1088,4 +1088,111 @@ TestCase {
             settingsWindow.closeSettings()
         }
     }
+
+    function test_secondary_plex_models_surface_http_500_errors() {
+        var reported = []
+        var fakeSet = Qt.createQmlObject('import QtQuick; QtObject { property string serverUrl: "https://127.0.0.1:32400"; property string token: "fail_500_token"; property string enabledLibraries: "{}" }', this)
+        var fakeCtrl = Qt.createQmlObject('import QtQuick; QtObject { property string currentServerUrl: "https://127.0.0.1:32400"; property string currentServerToken: "fail_500_token"; property string currentLibraryId: "1"; property string currentLibraryType: "movie"; property var connectionManager: null; property var libraryAllModel: null; property var libraryCollectionsModel: null; property var onFail: null; function handleModelRequestFailed(op, status, err) { if (onFail) onFail(op, status, err) } }', this)
+        fakeCtrl.onFail = function(op, status, err) { reported.push({ op: op, status: status, err: err }) }
+
+        var tabComp = Qt.createComponent("qrc:/qt/qml/flex_player_test_module/src/SettingsLibrariesTab.qml")
+        compare(tabComp.status, Component.Ready, "SettingsLibrariesTab must load")
+        var libTab = tabComp.createObject(Window.contentItem, {
+            width: 800,
+            height: 600,
+            visible: true,
+            appSettings: fakeSet,
+            localServersList: [{
+                name: "ErrSrv",
+                enabled: true,
+                owned: true,
+                accessToken: "fail_500_token",
+                connections: [{ protocol: "https", address: "127.0.0.1", port: 32400, local: true }]
+            }]
+        })
+        var colDlg = Qt.createQmlObject('import "../src"; AddToCollectionDialog {}', Window.contentItem)
+        var vfc = Qt.createQmlObject('import "../src"; ValueFilterChip { filterType: "genre"; isAdded: true }', Window.contentItem)
+        var afc = Qt.createQmlObject('import "../src"; AdvancedFilterChip { currentField: "genre" }', Window.contentItem)
+        try {
+            // 1. SettingsLibrariesTab shows inline error on HTTP 500 and clears it when token succeeds
+            var srvList = findChild(libTab, "serverLibrariesList")
+            verify(srvList !== null)
+            srvList.forceLayout()
+            var errText = null
+            var del = null
+            tryVerify(function() {
+                del = srvList.itemAtIndex(0)
+                errText = del ? findChild(del, "serverLibrariesErrorText") : findChild(libTab, "serverLibrariesErrorText")
+                return errText !== null && errText.visible && errText.text.indexOf("500") !== -1
+            }, 5000, "SettingsLibrariesTab must display inline HTTP 500 error (del=" + del + " fetchError=" + (del ? del.fetchError : "n/a") + " errText=" + errText + " vis=" + (errText ? errText.visible : "n/a") + " text=" + (errText ? errText.text : "n/a") + ")")
+            libTab.localServersList = [{
+                name: "ErrSrv",
+                enabled: true,
+                owned: true,
+                accessToken: "mocktoken",
+                connections: [{ protocol: "https", address: "127.0.0.1", port: 32400, local: true }]
+            }]
+            srvList.forceLayout()
+            tryVerify(function() {
+                del = srvList.itemAtIndex(0)
+                errText = del ? findChild(del, "serverLibrariesErrorText") : findChild(libTab, "serverLibrariesErrorText")
+                return errText !== null && !errText.visible
+            }, 5000, "SettingsLibrariesTab must clear inline error on successful reload")
+
+            // 2. AddToCollectionDialog surfaces HTTP 500 inline and forwards to handleModelRequestFailed
+            reported = []
+            colDlg.appSet = fakeSet
+            colDlg.appCtrl = fakeCtrl
+            colDlg.open()
+            var colErr = findChild(colDlg, "collectionsLoadErrorText")
+            verify(colErr !== null)
+            tryVerify(function() {
+                return colErr.visible && colErr.text.indexOf("500") !== -1 && reported.length >= 1 && reported[0].status === 500
+            }, 5000, "AddToCollectionDialog must surface HTTP 500 inline and forward to controller")
+            colDlg.close()
+
+            // 3. ValueFilterChip surfaces HTTP 500 inline and forwards to handleModelRequestFailed
+            reported = []
+            vfc.appSet = fakeSet
+            vfc.appCtrl = fakeCtrl
+            var vfcClick = findChild(vfc, "chipClickArea")
+            verify(vfcClick !== null)
+            vfcClick.clicked(null)
+            var vfcErr = findChild(vfc, "filterOptionsErrorText")
+            verify(vfcErr !== null)
+            tryVerify(function() {
+                return vfcErr.visible && vfcErr.text.indexOf("500") !== -1 && reported.length >= 1 && reported[0].status === 500
+            }, 5000, "ValueFilterChip must surface HTTP 500 inline and forward to controller")
+
+            // 4. AdvancedFilterChip surfaces HTTP 500 inline and forwards to handleModelRequestFailed
+            reported = []
+            afc.appSet = fakeSet
+            afc.appCtrl = fakeCtrl
+            var afcClick = findChild(afc, "advValueClickArea")
+            verify(afcClick !== null)
+            afcClick.clicked(null)
+            var afcErr = findChild(afc, "advFilterOptionsErrorText")
+            verify(afcErr !== null)
+            tryVerify(function() {
+                return afcErr.visible && afcErr.text.indexOf("500") !== -1 && reported.length >= 1 && reported[0].status === 500
+            }, 5000, "AdvancedFilterChip must surface HTTP 500 inline and forward to controller")
+
+            // 5. GlobalController surfaces TLS/SSL fetchEndpoint error even when statusCode === 0
+            var tlsSpy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "mutationError" }', this)
+            tlsSpy.target = app.controller
+            try {
+                app.controller.handleModelRequestFailed("fetchEndpoint", 0, "SSL handshake failed")
+                verify(tlsSpy.count === 1 && tlsSpy.signalArguments[0][0].indexOf("SSL handshake failed") !== -1, "TLS error with statusCode 0 must surface via mutationError")
+            } finally {
+                tlsSpy.destroy()
+            }
+        } finally {
+            libTab.destroy()
+            colDlg.destroy()
+            vfc.destroy()
+            afc.destroy()
+            fakeCtrl.destroy()
+            fakeSet.destroy()
+        }
+    }
 }

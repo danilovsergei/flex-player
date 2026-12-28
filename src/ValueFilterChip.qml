@@ -21,6 +21,7 @@ Rectangle {
     property bool active: selectedValue !== ""
     property color activeColor: Theme.accent
     property int maxPopupWidth: 250
+    property string loadError: ""
     
     signal valueSelected(string value)
     signal removeClicked()
@@ -36,6 +37,17 @@ Rectangle {
         id: filterOptionsModel
         objectName: "filterOptionsModel"
         connectionManager: appCtrl ? appCtrl.connectionManager : null
+        onModelReset: root.loadError = ""
+        onRequestFailed: function(op, status, err) {
+            var detail = (err && err !== "") ? err : "Request failed";
+            if (status > 0 && detail.indexOf("HTTP " + status) !== 0) {
+                detail = "HTTP " + status + ": " + detail;
+            }
+            root.loadError = "Failed to load filter options (" + detail + ").";
+            if (root.appCtrl && typeof root.appCtrl.handleModelRequestFailed === "function") {
+                root.appCtrl.handleModelRequestFailed(op, status, err);
+            }
+        }
     }
 
     Row {
@@ -82,6 +94,7 @@ Rectangle {
                         }
                         var ep = PlexDetailsHelper.resolveLibraryEndpoint(appCtrl, appSet);
                         if (ep) {
+                            root.loadError = "";
                             filterOptionsModel.fetchEndpoint(ep.url, ep.token, endpoint)
                         }
                     }
@@ -122,6 +135,17 @@ Rectangle {
             anchors.margins: 10
             spacing: 0
             
+            Text {
+                objectName: "filterOptionsErrorText"
+                visible: root.loadError !== ""
+                text: root.loadError
+                color: Theme.danger
+                font.pixelSize: 13
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+                Layout.bottomMargin: 4
+            }
+
             ListView {
                 id: filterListView
                 objectName: "filterListView"

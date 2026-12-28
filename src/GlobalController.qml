@@ -47,7 +47,8 @@ Item {
             detail = "HTTP " + statusCode + ": " + detail;
         }
         if (op === "fetchEndpoint") {
-            if (!statusCode || statusCode <= 0) return;
+            var isTlsError = /(ssl|tls|certificate)/i.test(detail);
+            if ((!statusCode || statusCode <= 0) && !isTlsError) return;
             var fetchMsg = "Failed to load library data: " + detail;
             var nowMs = Date.now();
             if (fetchMsg === root._lastFetchErrorMsg && (nowMs - root._lastFetchErrorToastMs) < 3000) {

@@ -121,11 +121,14 @@ Rectangle {
         }
     }
 
+    property string loadError: ""
+
     PlexModel {
         id: filterOptionsModel
         objectName: "filterOptionsModel"
         connectionManager: appCtrl ? appCtrl.connectionManager : null
         onModelReset: {
+            chipRoot.loadError = "";
             var maxVW = 60;
             for (var i = 0; i < filterOptionsModel.rowCount(); i++) {
                 var item = filterOptionsModel.get(i);
@@ -140,6 +143,16 @@ Rectangle {
                 }
             }
             chipRoot.maxValueFieldWidth = maxVW + 20;
+        }
+        onRequestFailed: function(op, status, err) {
+            var detail = (err && err !== "") ? err : "Request failed";
+            if (status > 0 && detail.indexOf("HTTP " + status) !== 0) {
+                detail = "HTTP " + status + ": " + detail;
+            }
+            chipRoot.loadError = "Failed to load filter options (" + detail + ").";
+            if (appCtrl && typeof appCtrl.handleModelRequestFailed === "function") {
+                appCtrl.handleModelRequestFailed(op, status, err);
+            }
         }
     }
 
@@ -305,6 +318,7 @@ Rectangle {
                             }
                             chipRoot.currentVal = ""
                             chipRoot.currentLabel = ""
+                            chipRoot.loadError = ""
                             chipRoot.maxValuePopupWidth = 250
                             fieldPopup.close()
                             emitChange()
@@ -483,6 +497,7 @@ Rectangle {
                         }
                         var ep = PlexDetailsHelper.resolveLibraryEndpoint(appCtrl, appSet);
                         if (ep) {
+                            chipRoot.loadError = "";
                             filterOptionsModel.fetchEndpoint(ep.url, ep.token, endpoint)
                         }
                     }
@@ -493,62 +508,80 @@ Rectangle {
                 id: valuePopup
                 y: valueSelector.height
                 width: chipRoot.maxValuePopupWidth
-                height: Math.min(300, valueListView.contentHeight)
+                height: Math.min(300, Math.max(valueListView.contentHeight, advFilterOptionsErrorText.visible ? (advFilterOptionsErrorText.implicitHeight + 16) : 0))
                 padding: 0
                 background: Rectangle {
                     color: "black"
                     border.color: "#555"
                     radius: 4
                 }
-                
-                ListView {
-                    id: valueListView
-                    objectName: "advValueListView"
+
+                ColumnLayout {
                     anchors.fill: parent
-                    clip: true
-                    model: filterOptionsModel
-                    boundsBehavior: Flickable.StopAtBounds
-                    cacheBuffer: 320
-                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-                    
-                    delegate: ItemDelegate {
-                        objectName: "advValueOption_" + index
-                        width: ListView.view ? ListView.view.width : implicitWidth
-                        height: 35
-                        padding: 0
-                        Component.onCompleted: {
-                            var desired = Math.min(480, Math.ceil(implicitWidth + 20))
-                            if (desired > chipRoot.maxValuePopupWidth) {
-                                chipRoot.maxValuePopupWidth = desired
-                            }
-                        }
-                        onImplicitWidthChanged: {
-                            var desired = Math.min(480, Math.ceil(implicitWidth + 20))
-                            if (desired > chipRoot.maxValuePopupWidth) {
-                                chipRoot.maxValuePopupWidth = desired
-                            }
-                        }
-                        contentItem: Text {
-                            text: model.title !== undefined ? model.title : ""
-                            color: "white"
-                            verticalAlignment: Text.AlignVCenter
-                            leftPadding: 10
-                            rightPadding: 10
-                            elide: Text.ElideRight
-                        }
-                        background: Rectangle {
-                            width: ListView.view ? ListView.view.width : 0
+                    spacing: 0
+
+                    Text {
+                        id: advFilterOptionsErrorText
+                        objectName: "advFilterOptionsErrorText"
+                        visible: chipRoot.loadError !== ""
+                        text: chipRoot.loadError
+                        color: Theme.danger
+                        font.pixelSize: 13
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                        Layout.margins: 8
+                    }
+
+                    ListView {
+                        id: valueListView
+                        objectName: "advValueListView"
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        model: filterOptionsModel
+                        boundsBehavior: Flickable.StopAtBounds
+                        cacheBuffer: 320
+                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                        
+                        delegate: ItemDelegate {
+                            objectName: "advValueOption_" + index
+                            width: ListView.view ? ListView.view.width : implicitWidth
                             height: 35
-                            color: parent.hovered ? Theme.bgHover : "black"
-                        }
-                        onClicked: {
-                            var val = model.ratingKey !== undefined ? model.ratingKey : ""
-                            var lbl = model.title !== undefined ? model.title : ""
-                            
-                            chipRoot.currentVal = val
-                            chipRoot.currentLabel = lbl
-                            valuePopup.close()
-                            emitChange()
+                            padding: 0
+                            Component.onCompleted: {
+                                var desired = Math.min(480, Math.ceil(implicitWidth + 20))
+                                if (desired > chipRoot.maxValuePopupWidth) {
+                                    chipRoot.maxValuePopupWidth = desired
+                                }
+                            }
+                            onImplicitWidthChanged: {
+                                var desired = Math.min(480, Math.ceil(implicitWidth + 20))
+                                if (desired > chipRoot.maxValuePopupWidth) {
+                                    chipRoot.maxValuePopupWidth = desired
+                                }
+                            }
+                            contentItem: Text {
+                                text: model.title !== undefined ? model.title : ""
+                                color: "white"
+                                verticalAlignment: Text.AlignVCenter
+                                leftPadding: 10
+                                rightPadding: 10
+                                elide: Text.ElideRight
+                            }
+                            background: Rectangle {
+                                width: ListView.view ? ListView.view.width : 0
+                                height: 35
+                                color: parent.hovered ? Theme.bgHover : "black"
+                            }
+                            onClicked: {
+                                var val = model.ratingKey !== undefined ? model.ratingKey : ""
+                                var lbl = model.title !== undefined ? model.title : ""
+                                
+                                chipRoot.currentVal = val
+                                chipRoot.currentLabel = lbl
+                                valuePopup.close()
+                                emitChange()
+                            }
                         }
                     }
                 }
