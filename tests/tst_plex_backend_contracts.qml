@@ -459,4 +459,115 @@ TestCase {
         compare(calls[0].url, "https://secondary.invalid:32400")
         compare(calls[0].tok, "sec-tok")
     }
+
+    function test_filter_chips_and_rails_isolate_secondary_server_token() {
+        var fakeConnMgr = Qt.createQmlObject('import flex.plex 1.0; PlexConnectionManager {}', testRoot, "isoConnMgr")
+        fakeConnMgr.setIsTestMode(true)
+        fakeConnMgr.setMockResponse("https://primary.invalid:32400", true)
+        fakeConnMgr.startExhaustiveProbe([
+            { protocol: "https", address: "primary.invalid", port: 32400, local: false }
+        ])
+        compare(fakeConnMgr.activeUrl, "https://primary.invalid:32400")
+
+        var fakeCtrl = Qt.createQmlObject('import QtQuick; QtObject { property string currentLibraryId: "1"; property string currentLibraryType: "movie"; property string currentServerUrl: "https://secondary.invalid:32400"; property string currentServerToken: ""; property var connectionManager: null }', testRoot, "isoCtrl")
+        fakeCtrl.connectionManager = fakeConnMgr
+        var fakeSettings = Qt.createQmlObject('import QtQuick; QtObject { property string serverUrl: "https://primary.invalid:32400"; property string token: "primary-secret" }', testRoot, "isoSettings")
+        var fakeRootApp = Qt.createQmlObject('import QtQuick; QtObject { property var controller: null; property var appSettings: null }', testRoot, "isoRootApp")
+        fakeRootApp.controller = fakeCtrl
+        fakeRootApp.appSettings = fakeSettings
+
+        try {
+            // 1. ValueFilterChip
+            var vfcComp = Qt.createComponent("qrc:/qt/qml/flex_player_test_module/src/ValueFilterChip.qml")
+            compare(vfcComp.status, Component.Ready, "ValueFilterChip.qml must load cleanly")
+            var vfc = createTemporaryObject(vfcComp, testRoot, {
+                filterType: "genre",
+                isAdded: true,
+                appCtrl: fakeCtrl,
+                appSet: fakeSettings
+            })
+            verify(vfc !== null)
+            var vfcModel = findChild(vfc, "filterOptionsModel")
+            var vfcClick = findChild(vfc, "chipClickArea")
+            verify(vfcModel !== null && vfcClick !== null)
+            vfcClick.clicked(null)
+            compare(vfcModel.currentServerToken, "", "ValueFilterChip must not inherit primary token on secondary server")
+            compare(vfcModel.currentServerUrl, "https://primary.invalid:32400", "ValueFilterChip must not call fetchEndpoint toward secondary server when token is empty")
+
+            fakeCtrl.currentServerToken = "sec-tok"
+            vfcClick.clicked(null)
+            compare(vfcModel.currentServerUrl, "https://secondary.invalid:32400", "ValueFilterChip must target secondary server URL when token is provided")
+            compare(vfcModel.currentServerToken, "sec-tok", "ValueFilterChip must use secondary server token when provided")
+
+            // 2. AdvancedFilterChip (Component.onCompleted + click paths)
+            fakeCtrl.currentServerToken = ""
+            var afcComp = Qt.createComponent("qrc:/qt/qml/flex_player_test_module/src/AdvancedFilterChip.qml")
+            compare(afcComp.status, Component.Ready, "AdvancedFilterChip.qml must load cleanly")
+            var afc = createTemporaryObject(afcComp, testRoot, {
+                initialField: "genre",
+                initialVal: "action",
+                initialLabel: "",
+                appCtrl: fakeCtrl,
+                appSet: fakeSettings
+            })
+            verify(afc !== null)
+            var afcModel = findChild(afc, "filterOptionsModel")
+            var afcClick = findChild(afc, "advValueClickArea")
+            verify(afcModel !== null && afcClick !== null)
+            compare(afcModel.currentServerToken, "", "AdvancedFilterChip onCompleted must not inherit primary token on secondary server")
+            afcClick.clicked(null)
+            compare(afcModel.currentServerToken, "", "AdvancedFilterChip click must not inherit primary token on secondary server")
+
+            fakeCtrl.currentServerToken = "sec-tok"
+            afcClick.clicked(null)
+            compare(afcModel.currentServerUrl, "https://secondary.invalid:32400", "AdvancedFilterChip click must target secondary server URL when token is provided")
+            compare(afcModel.currentServerToken, "sec-tok", "AdvancedFilterChip click must use secondary server token when provided")
+
+            // 3. LibraryRail
+            var lrComp = Qt.createComponent("qrc:/qt/qml/flex_player_test_module/src/LibraryRail.qml")
+            compare(lrComp.status, Component.Ready, "LibraryRail.qml must load cleanly")
+            var rail = createTemporaryObject(lrComp, testRoot, {
+                rootApp: fakeRootApp,
+                libraryId: "1",
+                libraryType: "movie",
+                serverUrl: "https://secondary.invalid:32400",
+                serverToken: ""
+            })
+            verify(rail !== null)
+            var railModel = findChild(rail, "delegateRecentModel")
+            verify(railModel !== null)
+            compare(rail.refresh(), false, "LibraryRail must not fetch on secondary server with empty token")
+            compare(railModel.currentServerToken, "", "LibraryRail must not inherit primary token")
+
+            rail.serverToken = "sec-tok"
+            compare(rail.refresh(), true, "LibraryRail should fetch when secondary token is provided")
+            compare(railModel.currentServerUrl, "https://secondary.invalid:32400")
+            compare(railModel.currentServerToken, "sec-tok")
+
+            // 4. ContinueWatchingRail
+            var cwComp = Qt.createComponent("qrc:/qt/qml/flex_player_test_module/src/ContinueWatchingRail.qml")
+            compare(cwComp.status, Component.Ready, "ContinueWatchingRail.qml must load cleanly")
+            var cw = createTemporaryObject(cwComp, testRoot, {
+                rootApp: fakeRootApp,
+                serverName: "Secondary",
+                serverUrl: "https://secondary.invalid:32400",
+                serverToken: ""
+            })
+            verify(cw !== null)
+            var cwModel = findChild(cw, "delegateCwModel")
+            verify(cwModel !== null)
+            compare(cw.refresh(), false, "ContinueWatchingRail must not fetch on secondary server with empty token")
+            compare(cwModel.currentServerToken, "", "ContinueWatchingRail must not inherit primary token")
+
+            cw.serverToken = "sec-tok"
+            compare(cw.refresh(), true, "ContinueWatchingRail should fetch when secondary token is provided")
+            compare(cwModel.currentServerUrl, "https://secondary.invalid:32400")
+            compare(cwModel.currentServerToken, "sec-tok")
+        } finally {
+            fakeRootApp.destroy()
+            fakeSettings.destroy()
+            fakeCtrl.destroy()
+            fakeConnMgr.destroy()
+        }
+    }
 }

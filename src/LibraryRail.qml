@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import flex.plex 1.0
 import "Theme.js" as Theme
+import "PlexUrlHelper.js" as PlexUrlHelper
 
 ColumnLayout {
     id: railRoot
@@ -27,6 +28,7 @@ ColumnLayout {
     property string lastFetchedEndpoint: ""
     property Component movieDelegate
     property bool hasItems: delegateRecentList.count > 0
+    property bool _initialized: false
 
     signal railLoaded(bool isLatest)
 
@@ -60,24 +62,30 @@ ColumnLayout {
         
 
 
-        var activeUrl = serverUrl !== "" ? serverUrl : (rootApp.controller.connectionManager ? rootApp.controller.connectionManager.activeUrl : "");
-        if (activeUrl !== "") {
-            delegateRecentModel.fetchEndpoint(activeUrl, serverToken !== "" ? serverToken : rootApp.appSettings.token, endpoint);
-            return true;
-        } else {
+        var cm = (rootApp && rootApp.controller) ? rootApp.controller.connectionManager : null;
+        var primaryUrl = cm ? cm.activeUrl : "";
+        var primaryToken = (rootApp && rootApp.appSettings) ? rootApp.appSettings.token : "";
+        var resolvedUrl = serverUrl !== "" ? serverUrl : primaryUrl;
+        if (resolvedUrl === "") {
             retryTimer.restart();
+            return false;
+        }
+        var ep = PlexUrlHelper.resolveServerEndpoint(serverUrl, serverToken, primaryUrl, primaryToken);
+        if (ep) {
+            delegateRecentModel.fetchEndpoint(ep.url, ep.token, endpoint);
+            return true;
         }
         return false;
     }
 
-    onRootAppChanged: refresh()
+    onRootAppChanged: if (_initialized) refresh()
     Connections {
-        target: rootApp && rootApp.controller.connectionManager ? rootApp.controller.connectionManager : null
+        target: rootApp && rootApp.controller && rootApp.controller.connectionManager ? rootApp.controller.connectionManager : null
         function onActiveUrlChanged() { railRoot.refresh() }
     }
-    onLibraryIdChanged: refresh()
-    onLibraryTypeChanged: refresh()
-    onLibraryTitleChanged: refresh()
+    onLibraryIdChanged: if (_initialized) refresh()
+    onLibraryTypeChanged: if (_initialized) refresh()
+    onLibraryTitleChanged: if (_initialized) refresh()
     
     Timer {
         id: retryTimer
@@ -86,7 +94,10 @@ ColumnLayout {
         onTriggered: railRoot.refresh()
     }
 
-    Component.onCompleted: refresh()
+    Component.onCompleted: {
+        _initialized = true;
+        refresh();
+    }
 
     Text {
         text: customTitle !== "" ? customTitle : "Recently Added in " + libraryTitle

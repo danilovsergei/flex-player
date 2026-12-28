@@ -94,7 +94,6 @@ public:
     Q_INVOKABLE quint64 replacePlaylistItems(const QString &serverUrl, const QString &token, const QString &playlistId, const QString &keysStr);
     Q_INVOKABLE quint64 appendPlaylistItems(const QString &serverUrl, const QString &token, const QString &playlistId, const QString &keysStr);
     Q_INVOKABLE quint64 deletePlaylist(const QString &serverUrl, const QString &token, const QString &playlistId);
-    Q_INVOKABLE void checkConnection(const QString &serverUrl, const QString &token, bool isTestMode = false);
     Q_INVOKABLE void loadMockData(const QStringList &mockPaths, const QString &type = "movie", qint64 mockViewOffset = 0, qint64 mockDuration = 0, bool mockIsWatched = false);
     Q_INVOKABLE void fetchItemDetails(const QString &serverUrl, const QString &token, const QString &ratingKey);
     Q_INVOKABLE void unmatchItem(const QString &serverUrl, const QString &token, const QString &ratingKey);
@@ -109,7 +108,6 @@ public:
 signals:
     void moviesLoaded(const QString &firstMediaUrl, const QString &firstTitle);
     void endpointLoaded(bool isLatest);
-    void connectionChecked(bool success, const QString &errorMessage);
     void itemDetailsLoaded(const QString &jsonString);
     void itemUnmatched(const QString &serverUrl, const QString &token, const QString &ratingKey, bool success, const QString &errorMessage);
     void itemMatched(const QString &serverUrl, const QString &token, const QString &ratingKey, bool success, const QString &errorMessage);

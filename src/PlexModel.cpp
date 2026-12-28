@@ -678,34 +678,6 @@ quint64 PlexModel::deletePlaylist(const QString &serverUrl, const QString &token
     return requestId;
 }
 
-void PlexModel::checkConnection(const QString &serverUrl, const QString &token, bool isTestMode) {
-    if (isTestMode) {
-        if (serverUrl == "http://test.url:32400" && token == "test_token") emit connectionChecked(true, "");
-        else emit connectionChecked(false, "Test mode: Connection failed");
-        return;
-    }
-    QUrl tokenUrl("https://plex.tv/api/v2/user");
-    QNetworkReply *tokenReply = m_networkManager->get(buildPlexRequest(tokenUrl, token));
-    connect(tokenReply, &QNetworkReply::finished, this, [this, tokenReply, serverUrl, token]() {
-        tokenReply->deleteLater();
-        if (tokenReply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 401) {
-            emit connectionChecked(false, "API Key is invalid or expired.");
-            return;
-        }
-        QUrl serverCheckUrl(normalizeServerUrl(serverUrl) + "/");
-        QNetworkReply *serverReply = m_networkManager->get(buildPlexRequest(serverCheckUrl, token));
-        attachSslIgnore(serverReply);
-        connect(serverReply, &QNetworkReply::finished, this, [this, serverReply]() {
-            serverReply->deleteLater();
-            if (serverReply->error() != QNetworkReply::NoError) {
-                emit connectionChecked(false, serverReply->errorString());
-            } else {
-                emit connectionChecked(true, "");
-            }
-        });
-    });
-}
-
 void PlexModel::updateTimeline(const QString &serverUrl, const QString &token, const QString &ratingKey, const QString &state, qint64 timeMs, qint64 durationMs) {
     if (serverUrl.isEmpty() || token.isEmpty() || ratingKey.isEmpty()) return;
     QString effectiveUrl = resolveUrl(serverUrl);

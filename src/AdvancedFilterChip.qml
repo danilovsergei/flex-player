@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import flex.plex 1.0
 import "Theme.js" as Theme
+import "PlexDetailsHelper.js" as PlexDetailsHelper
 
 Rectangle {
     id: chipRoot
@@ -122,6 +123,7 @@ Rectangle {
 
     PlexModel {
         id: filterOptionsModel
+        objectName: "filterOptionsModel"
         connectionManager: appCtrl ? appCtrl.connectionManager : null
         onModelReset: {
             var maxVW = 60;
@@ -208,10 +210,9 @@ Rectangle {
                 if (params.length > 0) {
                     endpoint += "?" + params.join("&")
                 }
-                var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : (appCtrl.connectionManager && appCtrl.connectionManager.activeUrl !== "" ? appCtrl.connectionManager.activeUrl : (appSet ? appSet.serverUrl : ""));
-                if (url !== "") {
-                    var token = appCtrl.currentServerToken !== "" ? appCtrl.currentServerToken : (appSet ? appSet.token : "");
-                    filterOptionsModel.fetchEndpoint(url, token, endpoint)
+                var ep = PlexDetailsHelper.resolveLibraryEndpoint(appCtrl, appSet);
+                if (ep) {
+                    filterOptionsModel.fetchEndpoint(ep.url, ep.token, endpoint)
                 }
             }
         }
@@ -463,6 +464,7 @@ Rectangle {
             }
 
             MouseArea {
+                objectName: "advValueClickArea"
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
                 onClicked: {
@@ -478,9 +480,10 @@ Rectangle {
                         if (params.length > 0) {
                             endpoint += "?" + params.join("&")
                         }
-                        var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : (appCtrl.connectionManager.activeUrl !== "" ? appCtrl.connectionManager.activeUrl : appSet.serverUrl);
-                        var token = appCtrl.currentServerToken !== "" ? appCtrl.currentServerToken : (appSet ? appSet.token : "");
-                    filterOptionsModel.fetchEndpoint(url, token, endpoint)
+                        var ep = PlexDetailsHelper.resolveLibraryEndpoint(appCtrl, appSet);
+                        if (ep) {
+                            filterOptionsModel.fetchEndpoint(ep.url, ep.token, endpoint)
+                        }
                     }
                 }
             }

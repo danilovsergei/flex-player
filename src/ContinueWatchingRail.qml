@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import flex.plex 1.0
 import "Theme.js" as Theme
+import "PlexUrlHelper.js" as PlexUrlHelper
 
 ColumnLayout {
     id: cwRoot
@@ -43,13 +44,18 @@ ColumnLayout {
     function refresh() {
         var cm = (rootApp && rootApp.controller) ? rootApp.controller.connectionManager : null;
         var node = (cm && serverName !== "") ? cm.getServer(serverName) : null;
-        var activeUrl = (node && node.activeUrl !== "") ? node.activeUrl : (serverUrl !== "" ? serverUrl : (cm ? cm.activeUrl : ""));
-        var token = serverToken !== "" ? serverToken : (rootApp && rootApp.appSettings ? rootApp.appSettings.token : "");
-        if (activeUrl !== "" && token !== "") {
-            delegateCwModel.fetchEndpoint(activeUrl, token, "/library/onDeck");
-            return true;
-        } else if (activeUrl === "") {
+        var primaryUrl = cm ? cm.activeUrl : "";
+        var primaryToken = (rootApp && rootApp.appSettings) ? rootApp.appSettings.token : "";
+        var overrideUrl = (node && node.activeUrl !== "") ? node.activeUrl : serverUrl;
+        var effectiveUrl = overrideUrl !== "" ? overrideUrl : primaryUrl;
+        if (effectiveUrl === "") {
             retryTimer.restart();
+            return false;
+        }
+        var ep = PlexUrlHelper.resolveServerEndpoint(overrideUrl, serverToken, primaryUrl, primaryToken);
+        if (ep) {
+            delegateCwModel.fetchEndpoint(ep.url, ep.token, "/library/onDeck");
+            return true;
         }
         return false;
     }

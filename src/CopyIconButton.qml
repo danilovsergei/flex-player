@@ -82,8 +82,6 @@ Button {
         var copiedOk = false;
         if (win && typeof win.copyToClipboard === "function") {
             copiedOk = win.copyToClipboard(control.copyText, false);
-        } else if (typeof mainWindow !== "undefined" && mainWindow && typeof mainWindow.copyToClipboard === "function") {
-            copiedOk = mainWindow.copyToClipboard(control.copyText, false);
         }
         if (!copiedOk) return;
         copiedTimer.restart();
