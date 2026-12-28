@@ -77,6 +77,12 @@ void PlexAuth::onPinRequested() {
         return;
     }
 
+    const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    if (httpStatus < 200 || httpStatus >= 300) {
+        emit authError(QStringLiteral("Failed to request PIN: HTTP %1").arg(httpStatus));
+        return;
+    }
+
     QJsonDocument doc = QJsonDocument::fromJson(reply->readAll());
     QJsonObject obj = doc.object();
     constexpr double kMaxSafeJsonInt = 9007199254740991.0;
@@ -129,6 +135,11 @@ void PlexAuth::onPollFinished() {
     }
 
     if (reply->error() != QNetworkReply::NoError) {
+        return;
+    }
+
+    const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    if (httpStatus < 200 || httpStatus >= 300) {
         return;
     }
 
@@ -202,7 +213,12 @@ void PlexAuth::onServersFetched() {
         return;
     }
 
-    QJsonDocument doc = QJsonDocument::fromJson(reply->readAll());
+    QJsonParseError parseError;
+    QJsonDocument doc = QJsonDocument::fromJson(reply->readAll(), &parseError);
+    if (parseError.error != QJsonParseError::NoError || !doc.isArray()) {
+        emit serversFetchError(QStringLiteral("Failed to fetch servers: Invalid response from Plex."));
+        return;
+    }
     QJsonArray array = doc.array();
     QVariantList servers;
 

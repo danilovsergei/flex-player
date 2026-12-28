@@ -231,7 +231,7 @@ Item {
         appCtrl.connectionManager.requestJson("GET", ep.url + endpoint, ep.token, function(responseText, statusCode, errorString) {
             var res = null;
             var errDetail = "";
-            if ((statusCode === undefined || statusCode === 200) && !(errorString && errorString !== "") && responseText !== "") {
+            if ((statusCode === undefined || statusCode === 200) && !(errorString && errorString !== "") && responseText) {
                 try {
                     res = JSON.parse(responseText);
                 } catch (e) {

@@ -28,6 +28,8 @@ Item {
     property string currentServerToken: ""
     property string currentServerName: ""
     property int sessionGen: 0
+    property double _lastFetchErrorToastMs: 0
+    property string _lastFetchErrorMsg: ""
     readonly property string primaryToken: (connectionManager && (connectionManager.token || "").trim() !== "")
         ? connectionManager.token.trim()
         : ((connectionManager && connectionManager.primaryServerOwned === false)
@@ -40,10 +42,21 @@ Item {
     signal sessionCleared()
 
     function handleModelRequestFailed(op, statusCode, errMsg) {
-        if (op === "fetchEndpoint") return;
         var detail = (errMsg && errMsg !== "") ? errMsg : "Request failed";
         if (statusCode > 0 && detail.indexOf("HTTP " + statusCode) !== 0) {
             detail = "HTTP " + statusCode + ": " + detail;
+        }
+        if (op === "fetchEndpoint") {
+            if (!statusCode || statusCode <= 0) return;
+            var fetchMsg = "Failed to load library data: " + detail;
+            var nowMs = Date.now();
+            if (fetchMsg === root._lastFetchErrorMsg && (nowMs - root._lastFetchErrorToastMs) < 3000) {
+                return;
+            }
+            root._lastFetchErrorMsg = fetchMsg;
+            root._lastFetchErrorToastMs = nowMs;
+            root.mutationError(fetchMsg);
+            return;
         }
         if (op === "fetchItemDetails") {
             detail = "Failed to load item details: " + detail;
@@ -61,14 +74,26 @@ Item {
         id: m_collectionMoviesModel
         onRequestFailed: function(op, status, err) { root.handleModelRequestFailed(op, status, err); }
     }
-    PlexModel { connectionManager: root.connectionManager; id: m_allLibrariesModel }
+    PlexModel {
+        connectionManager: root.connectionManager
+        id: m_allLibrariesModel
+        onRequestFailed: function(op, status, err) { root.handleModelRequestFailed(op, status, err); }
+    }
     PlexModel {
         connectionManager: root.connectionManager
         id: m_detailsModel
         onRequestFailed: function(op, status, err) { root.handleModelRequestFailed(op, status, err); }
     }
-    PlexModel { connectionManager: root.connectionManager; id: m_libraryRecentlyAddedModel }
-    PlexModel { connectionManager: root.connectionManager; id: m_libraryContinueWatchingModel }
+    PlexModel {
+        connectionManager: root.connectionManager
+        id: m_libraryRecentlyAddedModel
+        onRequestFailed: function(op, status, err) { root.handleModelRequestFailed(op, status, err); }
+    }
+    PlexModel {
+        connectionManager: root.connectionManager
+        id: m_libraryContinueWatchingModel
+        onRequestFailed: function(op, status, err) { root.handleModelRequestFailed(op, status, err); }
+    }
     PlexModel {
         connectionManager: root.connectionManager
         id: m_libraryCollectionsModel
@@ -400,6 +425,8 @@ Item {
 
     function clearActiveSession(clearPersistedServers) {
         root.sessionGen++;
+        root._lastFetchErrorMsg = "";
+        root._lastFetchErrorToastMs = 0;
         m_notificationListener.connectToServer("", "");
         homeLibrariesList = [];
         activeServersList = [];

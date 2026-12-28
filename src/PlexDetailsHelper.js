@@ -60,7 +60,7 @@ function rateItem(rootApp, ratingKey, ratingValue, label) {
     var sessGen = (rootApp.controller && rootApp.controller.sessionGen !== undefined) ? rootApp.controller.sessionGen : -1;
     var url = ep.url + "/:/rate?key=" + encodeURIComponent(ratingKey) + "&identifier=com.plexapp.plugins.library&rating=" + encodeURIComponent(ratingValue);
     rootApp.controller.connectionManager.requestJson("PUT", url, ep.token, function(responseText, statusCode, errorString) {
-        if (sessGen !== -1 && (!rootApp.controller || rootApp.controller.sessionGen !== sessGen)) return;
+        if (sessGen !== -1 && (!rootApp || !rootApp.controller || rootApp.controller.sessionGen !== sessGen)) return;
         if ((statusCode !== undefined && statusCode !== 200) || (errorString && errorString !== "")) {
             var detail = (errorString && errorString !== "")
                 ? errorString
@@ -114,7 +114,7 @@ function fetchMetadataList(rootApp, path, label, onSuccess, isStale, onError) {
         }
     }
     function handleResponse(responseText, statusCode, errorString) {
-        if ((sessGen !== -1 && (!rootApp.controller || rootApp.controller.sessionGen !== sessGen)) || (isStale && isStale())) return;
+        if ((sessGen !== -1 && (!rootApp || !rootApp.controller || rootApp.controller.sessionGen !== sessGen)) || (isStale && isStale())) return;
         if ((statusCode !== undefined && statusCode !== 200) || (errorString && errorString !== "") || !responseText) {
             var detail = (errorString && errorString !== "")
                 ? errorString

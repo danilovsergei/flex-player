@@ -124,6 +124,9 @@ ApplicationWindow {
             if (playerView && typeof playerView.resetSession === "function") {
                 playerView.resetSession();
             }
+            tabHistory = [];
+            previousTab = AppTabs.Home;
+            currentTab = AppTabs.Home;
             rootLayout.visible = true;
         }
     }

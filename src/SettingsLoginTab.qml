@@ -11,6 +11,7 @@ ColumnLayout {
     property var connectionManager: null
     property var plexAuth: null
     property var localServersList: []
+    property bool isPreviewList: false
     property bool authTokenExpired: false
     property int connectionState: 0
     property string connectionError: ""
@@ -106,7 +107,12 @@ ColumnLayout {
                 spacing: 15
                 FlexCheckBox {
                     checked: modelData.enabled
+                    enabled: !root.isPreviewList
                     onClicked: {
+                        if (root.isPreviewList) {
+                            checked = Boolean(modelData.enabled)
+                            return
+                        }
                         var list = null
                         try {
                             var parsed = JSON.parse((root.appSettings && root.appSettings.serverList) ? root.appSettings.serverList : "[]")
@@ -160,6 +166,7 @@ ColumnLayout {
                 FlexButton {
                     variant: "secondary"
                     text: "Test"
+                    enabled: !root.isPreviewList
                     minWidth: 80
                     implicitHeight: 32
                     font.pixelSize: 13

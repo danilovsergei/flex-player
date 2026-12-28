@@ -43,8 +43,14 @@ ColumnLayout {
     PlexModel {
         id: delegateRecentModel
         objectName: "delegateRecentModel"
+        connectionManager: railRoot.rootApp && railRoot.rootApp.controller ? railRoot.rootApp.controller.connectionManager : null
         onEndpointLoaded: function(isLatest) {
             railRoot.railLoaded(isLatest);
+        }
+        onRequestFailed: function(op, status, err) {
+            if (railRoot.rootApp && railRoot.rootApp.controller && typeof railRoot.rootApp.controller.handleModelRequestFailed === "function") {
+                railRoot.rootApp.controller.handleModelRequestFailed(op, status, err);
+            }
         }
     }
 

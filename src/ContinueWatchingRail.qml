@@ -45,6 +45,11 @@ ColumnLayout {
         onEndpointLoaded: function(isLatest) {
             cwRoot.railLoaded(isLatest);
         }
+        onRequestFailed: function(op, status, err) {
+            if (cwRoot.rootApp && cwRoot.rootApp.controller && typeof cwRoot.rootApp.controller.handleModelRequestFailed === "function") {
+                cwRoot.rootApp.controller.handleModelRequestFailed(op, status, err);
+            }
+        }
     }
 
     function refresh() {

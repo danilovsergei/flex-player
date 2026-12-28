@@ -936,4 +936,156 @@ TestCase {
             artistView.destroy()
         }
     }
+
+    function test_unsaved_preview_isolated_from_libraries_tab_and_fetch_endpoint_errors_surfaced() {
+        var settingsWindow = findChild(app, "settingsWindow")
+        var plexAuth = findChild(settingsWindow, "plexAuth")
+        verify(settingsWindow !== null && plexAuth !== null)
+        var mutErrSpy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "mutationError" }', this)
+        mutErrSpy.target = app.controller
+        try {
+            // Part A: Unsaved preview refresh must NOT leak Account B servers/tokens into Manage Libraries tab
+            app.appSettings.token = "acct-a-tok"
+            app.appSettings.serverList = JSON.stringify([
+                {
+                    name: "AcctAServer",
+                    enabled: true,
+                    owned: true,
+                    accessToken: "acct-a-srv-tok",
+                    connections: [{ protocol: "https", address: "127.0.0.1", port: 32400, local: true }]
+                }
+            ])
+            settingsWindow.openTab(0, "", "")
+            compare(settingsWindow.librariesTabCol.localServersList.length, 1)
+            compare(settingsWindow.librariesTabCol.localServersList[0].name, "AcctAServer")
+            compare(settingsWindow.librariesTabCol.localServersList[0].accessToken, "acct-a-srv-tok")
+
+            settingsWindow.requestServers("acct-b-preview-tok", true, false)
+            plexAuth.serversReceived([
+                {
+                    name: "AcctBServer",
+                    product: "Plex Media Server",
+                    accessToken: "acct-b-secret-tok",
+                    owned: true,
+                    sourceTitle: "",
+                    connections: [{ protocol: "https", address: "127.0.0.1", port: 32400, local: true }]
+                }
+            ])
+            compare(settingsWindow.localServersList[0].name, "AcctBServer", "Tab 0 preview still shows Account B servers")
+            compare(settingsWindow.librariesTabCol.localServersList.length, 1, "Tab 1 must stay pinned to saved servers during preview")
+            compare(settingsWindow.librariesTabCol.localServersList[0].name, "AcctAServer", "Tab 1 must never expose preview server")
+            compare(settingsWindow.librariesTabCol.localServersList[0].accessToken, "acct-a-srv-tok", "Tab 1 must never expose preview accessToken")
+
+            // Consecutive preview refresh (Account C) must keep Tab 1 pinned to Account A
+            settingsWindow.requestServers("acct-c-preview-tok", true, false)
+            plexAuth.serversReceived([
+                {
+                    name: "AcctCServer",
+                    product: "Plex Media Server",
+                    accessToken: "acct-c-secret-tok",
+                    owned: true,
+                    sourceTitle: "",
+                    connections: [{ protocol: "https", address: "127.0.0.1", port: 32400, local: true }]
+                }
+            ])
+            compare(settingsWindow.librariesTabCol.localServersList[0].name, "AcctAServer", "Consecutive previews must stay isolated from Tab 1")
+
+            // Re-opening Settings clears preview flag and restores saved server list
+            settingsWindow.openTab(0, "", "")
+            compare(settingsWindow.localServersList[0].name, "AcctAServer")
+            settingsWindow.closeSettings()
+
+            // Part B: fetchEndpoint HTTP 500 & 302 surface via mutationError; statusCode 0 & immediate dup suppressed
+            mutErrSpy.clear()
+            app.controller.libraryAllModel.fetchEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/http_500")
+            tryVerify(function() {
+                return mutErrSpy.count >= 1
+                    && mutErrSpy.signalArguments[0][0].indexOf("Failed to load library data:") === 0
+                    && mutErrSpy.signalArguments[0][0].indexOf("HTTP 500") !== -1
+                    && app.actionErrorToastMessage.indexOf("HTTP 500") !== -1
+            }, 5000, "fetchEndpoint HTTP 500 must surface via mutationError and toast")
+
+            var countAfter500 = mutErrSpy.count
+            var firstErrDetail = mutErrSpy.signalArguments[0][0].replace(/^Failed to load library data:\s*(HTTP 500:\s*)?/, "")
+            app.controller.handleModelRequestFailed("fetchEndpoint", 500, firstErrDetail)
+            compare(mutErrSpy.count, countAfter500, "Duplicate fetchEndpoint HTTP 500 within 3s must be deduplicated")
+
+            app.controller.handleModelRequestFailed("fetchEndpoint", 0, "Connection refused")
+            compare(mutErrSpy.count, countAfter500, "Transport connectivity error (statusCode 0) must be deferred to ServerOfflineOverlay")
+
+            app.controller.allLibrariesModel.fetchEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/redirect_302")
+            tryVerify(function() {
+                for (var i = countAfter500; i < mutErrSpy.count; i++) {
+                    if (mutErrSpy.signalArguments[i][0].indexOf("HTTP 302") !== -1) return true
+                }
+                return false
+            }, 5000, "allLibrariesModel fetchEndpoint HTTP 302 must surface via mutationError")
+        } finally {
+            mutErrSpy.destroy()
+            settingsWindow.closeSettings()
+        }
+    }
+
+    function test_preview_exit_paths_never_transiently_expose_preview_tokens() {
+        var settingsWindow = findChild(app, "settingsWindow")
+        var plexAuth = findChild(settingsWindow, "plexAuth")
+        verify(settingsWindow !== null && plexAuth !== null)
+        var origToken = app.appSettings.token
+        var origServerList = app.appSettings.serverList
+        var sawPreviewLeak = false
+        var leakedToken = ""
+        function recordTab1List() {
+            var list = settingsWindow.librariesTabCol.localServersList || []
+            for (var i = 0; i < list.length; i++) {
+                var tok = list[i] ? (list[i].accessToken || "") : ""
+                var name = list[i] ? (list[i].name || "") : ""
+                if (tok === "acct-b-secret-tok" || name === "AcctBServer") {
+                    sawPreviewLeak = true
+                    leakedToken = name + ":" + tok
+                }
+            }
+        }
+        settingsWindow.librariesTabCol.onLocalServersListChanged.connect(recordTab1List)
+        try {
+            app.appSettings.token = "acct-a-tok"
+            var savedAcctAList = JSON.stringify([
+                { name: "AcctAServer", enabled: true, owned: true, accessToken: "acct-a-srv-tok", connections: [{ protocol: "https", address: "127.0.0.1", port: 32400, local: true }] }
+            ])
+            app.appSettings.serverList = savedAcctAList
+            settingsWindow.openTab(0, "", "")
+
+            // Enter preview and exit via openTab(1)
+            settingsWindow.requestServers("acct-b-preview-tok", true, false)
+            plexAuth.serversReceived([{ name: "AcctBServer", product: "Plex Media Server", accessToken: "acct-b-secret-tok", owned: true, sourceTitle: "", connections: [] }])
+            compare(app.appSettings.serverList, savedAcctAList, "Preview must not modify persisted serverList")
+            settingsWindow.openTab(1, "", "")
+            compare(settingsWindow.localServersList[0].name, "AcctAServer")
+
+            // Enter preview and exit via saving unchanged token
+            settingsWindow.requestServers("acct-b-preview-tok", true, false)
+            plexAuth.serversReceived([{ name: "AcctBServer", product: "Plex Media Server", accessToken: "acct-b-secret-tok", owned: true, sourceTitle: "", connections: [] }])
+            settingsWindow.applyAccountToken("acct-a-tok")
+            compare(settingsWindow.localServersList[0].name, "AcctAServer", "Saving unchanged token must exit preview")
+
+            // Enter preview and exit via non-preview onServersReceived
+            settingsWindow.requestServers("acct-b-preview-tok", true, false)
+            plexAuth.serversReceived([{ name: "AcctBServer", product: "Plex Media Server", accessToken: "acct-b-secret-tok", owned: true, sourceTitle: "", connections: [] }])
+            settingsWindow.requestServers("acct-a-tok", false, false)
+            plexAuth.serversReceived([{ name: "AcctAServer", product: "Plex Media Server", accessToken: "acct-a-srv-tok", owned: true, sourceTitle: "", connections: [] }])
+            compare(settingsWindow.localServersList[0].name, "AcctAServer")
+
+            // Enter preview and exit via applyAccountToken switch
+            settingsWindow.requestServers("acct-b-preview-tok", true, false)
+            plexAuth.serversReceived([{ name: "AcctBServer", product: "Plex Media Server", accessToken: "acct-b-secret-tok", owned: true, sourceTitle: "", connections: [] }])
+            settingsWindow.applyAccountToken("acct-d-new-tok")
+            compare(settingsWindow.localServersList.length, 0)
+
+            compare(sawPreviewLeak, false, "Tab 1 must NEVER transiently observe preview server/token on enter or exit, saw: " + leakedToken)
+        } finally {
+            settingsWindow.librariesTabCol.onLocalServersListChanged.disconnect(recordTab1List)
+            app.appSettings.token = origToken
+            app.appSettings.serverList = origServerList
+            settingsWindow.closeSettings()
+        }
+    }
 }

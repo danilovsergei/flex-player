@@ -55,10 +55,21 @@ Rectangle {
     
     property var discoveredServers: []
     property var localServersList: []
+    property bool _localServersArePreview: false
+    property var _savedServersSnapshot: []
     property var appSettings: null
     property var connectionManager: null
     readonly property var _hostAppSettings: settingsWindow.appSettings ? settingsWindow.appSettings : ((settingsWindow.rootApp && settingsWindow.rootApp.appSettings) ? settingsWindow.rootApp.appSettings : null)
     readonly property var _hostConnectionManager: settingsWindow.connectionManager ? settingsWindow.connectionManager : ((settingsWindow.rootApp && settingsWindow.rootApp.controller && settingsWindow.rootApp.controller.connectionManager) ? settingsWindow.rootApp.controller.connectionManager : null)
+
+    function _readPersistedServerList() {
+        try {
+            var parsed = JSON.parse((settingsWindow._hostAppSettings && settingsWindow._hostAppSettings.serverList) ? settingsWindow._hostAppSettings.serverList : "[]");
+            return Array.isArray(parsed) ? parsed : [];
+        } catch(e) {
+            return [];
+        }
+    }
 
     function isPrivateIpv4(addr) {
         return PlexUrlHelper.isPrivateIpv4(addr);
@@ -85,11 +96,10 @@ Rectangle {
         
         tokenField.text = settingsWindow._hostAppSettings ? settingsWindow._hostAppSettings.token : ""
         
-        try {
-            settingsWindow.localServersList = JSON.parse((settingsWindow._hostAppSettings && settingsWindow._hostAppSettings.serverList) ? settingsWindow._hostAppSettings.serverList : "[]");
-        } catch(e) {
-            settingsWindow.localServersList = [];
-        }
+        var persisted = settingsWindow._readPersistedServerList();
+        settingsWindow._savedServersSnapshot = persisted;
+        settingsWindow.localServersList = persisted;
+        settingsWindow._localServersArePreview = false;
 
         if (settingsWindow.authTokenExpired) {
             connectionState = -1
@@ -145,7 +155,9 @@ Rectangle {
             settingsWindow.connectionError = ""
         }
         if (tokenChanged || trimmedToken === "") {
+            settingsWindow._savedServersSnapshot = []
             settingsWindow.localServersList = []
+            settingsWindow._localServersArePreview = false
             if (settingsWindow._hostAppSettings) {
                 settingsWindow._hostAppSettings.serverList = "[]"
                 settingsWindow._hostAppSettings.serverUrl = ""
@@ -153,6 +165,9 @@ Rectangle {
             if (settingsWindow.rootApp && settingsWindow.rootApp.controller && typeof settingsWindow.rootApp.controller.clearActiveSession === "function") {
                 settingsWindow.rootApp.controller.clearActiveSession(true)
             }
+        } else if (settingsWindow._localServersArePreview) {
+            settingsWindow.localServersList = settingsWindow._savedServersSnapshot
+            settingsWindow._localServersArePreview = false
         }
         if (settingsWindow._hostAppSettings) settingsWindow._hostAppSettings.token = trimmedToken
         return { trimmedToken: trimmedToken, tokenChanged: tokenChanged }
@@ -264,12 +279,21 @@ Rectangle {
                 })
             }
 
-            localServersList = updatedList
-            discoveredServers = servers
             if (isUnsavedPreview) {
+                if (!settingsWindow._localServersArePreview) {
+                    settingsWindow._savedServersSnapshot = settingsWindow._readPersistedServerList()
+                }
+                settingsWindow._localServersArePreview = true
+                localServersList = updatedList
+                discoveredServers = servers
                 settingsWindow.resumePendingSavedRefreshIfNeeded()
                 return
             }
+
+            settingsWindow._savedServersSnapshot = updatedList
+            localServersList = updatedList
+            settingsWindow._localServersArePreview = false
+            discoveredServers = servers
             
             if (settingsWindow._hostAppSettings) {
                 settingsWindow._hostAppSettings.serverList = JSON.stringify(updatedList)
@@ -460,6 +484,7 @@ Rectangle {
                     connectionManager: settingsWindow._hostConnectionManager
                     plexAuth: plexAuth
                     localServersList: settingsWindow.localServersList
+                    isPreviewList: settingsWindow._localServersArePreview
                     authTokenExpired: settingsWindow.authTokenExpired
                     connectionState: settingsWindow.connectionState
                     connectionError: settingsWindow.connectionError
@@ -469,9 +494,13 @@ Rectangle {
                         settingsWindow.requestServers(token, isUnsavedPreview, false)
                     }
                     onServerListUpdated: function(updatedList) {
-                        settingsWindow.localServersList = updatedList
+                        if (!settingsWindow._localServersArePreview) {
+                            settingsWindow._savedServersSnapshot = updatedList
+                            settingsWindow.localServersList = updatedList
+                        }
                     }
                     onTestServerRequested: function(serverData) {
+                        if (settingsWindow._localServersArePreview) return
                         settingsWindow.testAndSetBestConnection(serverData)
                     }
                     onCloseRequested: closeSettings()
@@ -503,7 +532,7 @@ Rectangle {
                     appSettings: settingsWindow._hostAppSettings
                     connectionManager: settingsWindow._hostConnectionManager
                     allLibrariesModel: settingsWindow.allLibrariesModel
-                    localServersList: settingsWindow.localServersList
+                    localServersList: settingsWindow._localServersArePreview ? settingsWindow._savedServersSnapshot : settingsWindow.localServersList
                     rootApp: settingsWindow.rootApp
                     onCloseRequested: closeSettings()
                     onApplyLibrariesRequested: {
