@@ -1020,13 +1020,32 @@ FlexMainTestCase {
         var trackDel = playlistView.itemAtIndex(0);
         verify(trackDel !== null, "track delegate 0 must exist");
 
-        // Emulate selection directly without simulating physical right clicks
-        playlistModel.setProperty(0, "isSelected", true);
+        // Switch to Playlists tab via real click first to verify leftViewMode binding stays intact
+        var playlistsBtn = findChild(musicView, "playlistsTabButton");
+        verify(playlistsBtn !== null, "playlistsTabButton must exist");
+        mouseClick(playlistsBtn);
+        compare(musicView.leftViewMode, 1, "Clicking Playlists tab should switch leftViewMode to 1");
+        tryCompare(treeView, "visible", false, 2000, "Clicking Playlists tab must hide treeView");
 
-        // Call the triggered() logic directly via the View component.
-        musicView.locateTrackInTree("603");
-        
-        // Wait for tab switch and tree expansion
+        // Trigger the Show in TreeView signal relay from PlaylistTrackRow -> PlaylistQueueView -> MusicBrowserView
+        playlistModel.setProperty(0, "isSelected", true);
+        var showInTreeItem = findChild(trackDel, "showInTreeMenuItem");
+        verify(showInTreeItem !== null, "showInTreeMenuItem must exist on PlaylistTrackRow");
+        var ctxMenu = findChild(trackDel, "playlistItemContextMenu");
+        verify(ctxMenu !== null, "playlistItemContextMenu must exist");
+        ctxMenu.trackRatingKey = "603";
+        ctxMenu.open();
+        try {
+            tryCompare(ctxMenu, "opened", true, 2000, "Context menu should open");
+            verify(showInTreeItem.visible, "showInTreeMenuItem must be visible in queue mode");
+            showInTreeItem.triggered();
+        } finally {
+            ctxMenu.close();
+        }
+
+        // Wait for tab switch back to Folders (leftViewMode === 0) and visible tree expansion
+        tryCompare(musicView, "leftViewMode", 0, 5000, "Show in TreeView must switch sidebar back to Folders even after clicking Playlists");
+        tryCompare(treeView, "visible", true, 5000, "Show in TreeView must switch sidebar StackLayout back to visible treeView");
         tryVerify(function() { return mainWindow.currentTab === 7; }, 5000, "Should switch to Music tab");
         
         tryVerify(function() {

@@ -24,7 +24,7 @@ Dialog {
 
         Text {
             text: label
-            color: "#B0B5D3"
+            color: Theme.textSecondary
             font.pixelSize: 13
             font.bold: true
         }
@@ -32,22 +32,22 @@ Dialog {
         Rectangle {
             width: parent.width
             height: wrapText ? Math.max(36, fieldEdit.contentHeight + 16) : 36
-            color: "#15161E"
+            color: Theme.bgBase
             radius: 6
-            border.color: "#4C566A"
+            border.color: Theme.border
             border.width: 1
 
             TextEdit {
                 id: fieldEdit
                 objectName: editObjectName
                 text: value
-                color: "#E2E8F0"
+                color: Theme.textPrimary
                 font.pixelSize: 14
                 wrapMode: wrapText ? Text.WrapAnywhere : Text.NoWrap
                 readOnly: true
                 selectByMouse: true
-                selectionColor: "#81A1C1"
-                selectedTextColor: "#2E3440"
+                selectionColor: Theme.accent
+                selectedTextColor: Theme.textOnAccent
                 anchors.fill: parent
                 anchors.margins: 8
                 verticalAlignment: TextEdit.AlignVCenter
@@ -101,9 +101,9 @@ Dialog {
     }
 
     background: Rectangle {
-        color: "#1A1B26"
+        color: Theme.bgSurface
         radius: 12
-        border.color: "#33354D"
+        border.color: Theme.borderStrong
         border.width: 1
 
         MouseArea {
@@ -134,7 +134,7 @@ Dialog {
 
         Text {
             text: "↘"
-            color: "#4C566A"
+            color: Theme.textMuted
             font.pixelSize: 14
             anchors.right: parent.right
             anchors.bottom: parent.bottom
@@ -157,7 +157,7 @@ Dialog {
         Rectangle {
             Layout.fillWidth: true
             height: 1
-            color: "#33354D"
+            color: Theme.border
         }
         ScrollView {
             Layout.fillWidth: true

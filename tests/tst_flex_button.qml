@@ -206,7 +206,7 @@ TestCase {
 
         var saveAsBtn = findChild(browserView, "saveAsBtn")
         verify(saveAsBtn !== null, "saveAsBtn should exist")
-        compare(saveAsBtn.color, primaryBtn.primaryColor, "saveAsBtn should reuse FlexButton primaryColor token")
+        compare(saveAsBtn.variant, "primary", "saveAsBtn should be a primary FlexButton")
 
         var saveSmartDialog = findChild(browserView, "saveSmartCollectionDialog")
         var saveSmartBtn = findInPopup(saveSmartDialog, "saveSmartBtn")

@@ -41,51 +41,68 @@ ColumnLayout {
     property bool unmatchedFilterActive: false
     property bool duplicatesFilterActive: false
 
-    property string genreFilterValue: ""
-    property string yearFilterValue: ""
-    property string decadeFilterValue: ""
-    property string contentRatingFilterValue: ""
-    property string collectionFilterValue: ""
-    property string directorFilterValue: ""
-    property string actorFilterValue: ""
-    property string writerFilterValue: ""
-    property string producerFilterValue: ""
-    property string countryFilterValue: ""
-    property string studioFilterValue: ""
-    property string resolutionFilterValue: ""
-    property string videoCodecFilterValue: ""
-    property string audioCodecFilterValue: ""
-    property string subtitleCodecFilterValue: ""
-    property string audioLayoutFilterValue: ""
-    property string audioLanguageFilterValue: ""
-    property string subtitleLanguageFilterValue: ""
-    property string editionTitleFilterValue: ""
-    property string labelFilterValue: ""
+    ListModel {
+        id: valueFiltersModel
+        ListElement { name: "Genre"; propKey: "genre"; added: false; selectedValue: "" }
+        ListElement { name: "Year"; propKey: "year"; added: false; selectedValue: "" }
+        ListElement { name: "Decade"; propKey: "decade"; added: false; selectedValue: "" }
+        ListElement { name: "Content Rating"; propKey: "contentRating"; added: false; selectedValue: "" }
+        ListElement { name: "Collection"; propKey: "collection"; added: false; selectedValue: "" }
+        ListElement { name: "Director"; propKey: "director"; added: false; selectedValue: "" }
+        ListElement { name: "Actor"; propKey: "actor"; added: false; selectedValue: "" }
+        ListElement { name: "Writer"; propKey: "writer"; added: false; selectedValue: "" }
+        ListElement { name: "Producer"; propKey: "producer"; added: false; selectedValue: "" }
+        ListElement { name: "Country"; propKey: "country"; added: false; selectedValue: "" }
+        ListElement { name: "Studio"; propKey: "studio"; added: false; selectedValue: "" }
+        ListElement { name: "Resolution"; propKey: "resolution"; added: false; selectedValue: "" }
+        ListElement { name: "Video Codec"; propKey: "videoCodec"; added: false; selectedValue: "" }
+        ListElement { name: "Audio Codec"; propKey: "audioCodec"; added: false; selectedValue: "" }
+        ListElement { name: "Subtitle Codec"; propKey: "subtitleCodec"; added: false; selectedValue: "" }
+        ListElement { name: "Audio Layout"; propKey: "audioLayout"; added: false; selectedValue: "" }
+        ListElement { name: "Audio Language"; propKey: "audioLanguage"; added: false; selectedValue: "" }
+        ListElement { name: "Subtitle Language"; propKey: "subtitleLanguage"; added: false; selectedValue: "" }
+        ListElement { name: "Edition"; propKey: "editionTitle"; added: false; selectedValue: "" }
+        ListElement { name: "Labels"; propKey: "label"; added: false; selectedValue: "" }
+    }
+
+    function findValueFilterIndex(propKey) {
+        for (var i = 0; i < valueFiltersModel.count; i++) {
+            if (valueFiltersModel.get(i).propKey === propKey) return i;
+        }
+        return -1;
+    }
+
+    function setValueFilterAdded(propKey, added) {
+        var idx = findValueFilterIndex(propKey);
+        if (idx === -1) return;
+        valueFiltersModel.setProperty(idx, "added", !!added);
+        if (!added) {
+            valueFiltersModel.setProperty(idx, "selectedValue", "");
+        }
+    }
+
+    function clearAllValueFilters() {
+        for (var i = 0; i < valueFiltersModel.count; i++) {
+            valueFiltersModel.setProperty(i, "added", false);
+            valueFiltersModel.setProperty(i, "selectedValue", "");
+        }
+    }
+
+    function resetAllFilters() {
+        advancedFiltersModel.clear();
+        unwatchedFilterActive = false;
+        hdrFilterActive = false;
+        doviFilterActive = false;
+        atmosFilterActive = false;
+        inProgressFilterActive = false;
+        unmatchedFilterActive = false;
+        duplicatesFilterActive = false;
+        advancedMatchAny = false;
+        clearAllValueFilters();
+    }
 
     property string editingCollectionId: ""
     property string editingCollectionTitle: ""
-
-
-    property bool genreFilterAdded: false
-    property bool yearFilterAdded: false
-    property bool decadeFilterAdded: false
-    property bool contentRatingFilterAdded: false
-    property bool collectionFilterAdded: false
-    property bool directorFilterAdded: false
-    property bool actorFilterAdded: false
-    property bool writerFilterAdded: false
-    property bool producerFilterAdded: false
-    property bool countryFilterAdded: false
-    property bool studioFilterAdded: false
-    property bool resolutionFilterAdded: false
-    property bool videoCodecFilterAdded: false
-    property bool audioCodecFilterAdded: false
-    property bool subtitleCodecFilterAdded: false
-    property bool audioLayoutFilterAdded: false
-    property bool audioLanguageFilterAdded: false
-    property bool subtitleLanguageFilterAdded: false
-    property bool editionTitleFilterAdded: false
-    property bool labelFilterAdded: false
 
     ListModel {
         id: advancedFiltersModel
@@ -246,34 +263,12 @@ ColumnLayout {
                                     active: parent.hovered || parent.moving
                                     policy: ScrollBar.AsNeeded
                                 }
-                                    model: ListModel {
-                                        id: availableFiltersModel
-                                        ListElement { name: "Genre"; propKey: "genre" }
-                                        ListElement { name: "Year"; propKey: "year" }
-                                        ListElement { name: "Decade"; propKey: "decade" }
-                                        ListElement { name: "Content Rating"; propKey: "contentRating" }
-                                        ListElement { name: "Collection"; propKey: "collection" }
-                                        ListElement { name: "Director"; propKey: "director" }
-                                        ListElement { name: "Actor"; propKey: "actor" }
-                                        ListElement { name: "Writer"; propKey: "writer" }
-                                        ListElement { name: "Producer"; propKey: "producer" }
-                                        ListElement { name: "Country"; propKey: "country" }
-                                        ListElement { name: "Studio"; propKey: "studio" }
-                                        ListElement { name: "Resolution"; propKey: "resolution" }
-                                        ListElement { name: "Video Codec"; propKey: "videoCodec" }
-                                        ListElement { name: "Audio Codec"; propKey: "audioCodec" }
-                                        ListElement { name: "Subtitle Codec"; propKey: "subtitleCodec" }
-                                        ListElement { name: "Audio Layout"; propKey: "audioLayout" }
-                                        ListElement { name: "Audio Language"; propKey: "audioLanguage" }
-                                        ListElement { name: "Subtitle Language"; propKey: "subtitleLanguage" }
-                                        ListElement { name: "Edition"; propKey: "editionTitle" }
-                                        ListElement { name: "Labels"; propKey: "label" }
-                                    }
+                                    model: valueFiltersModel
                                     
                                     delegate: ItemDelegate {
                                         width: implicitWidth
                                         height: visible ? 40 : 0
-                                        visible: !root[model.propKey + "FilterAdded"]
+                                        visible: !model.added
                                         text: model.name
                                         
                                         contentItem: Text {
@@ -288,7 +283,7 @@ ColumnLayout {
                                             color: parent.hovered ? Theme.bgSelected : "transparent"
                                         }
                                         onClicked: {
-                                            root[model.propKey + "FilterAdded"] = true;
+                                            valueFiltersModel.setProperty(index, "added", true);
                                             addFilterPopup.close();
                                         }
                                     }
@@ -338,26 +333,28 @@ ColumnLayout {
                 spacing: 10
                 visible: childrenRect.height > 0
 
-                ValueFilterChip { objectName: "genreFilterChip"; text: "Genre"; filterType: "genre"; appCtrl: root.appCtrl; appSet: root.appSet; isAdded: root.genreFilterAdded; selectedValue: root.genreFilterValue; onValueSelected: function(val) { root.genreFilterValue = val; applyFilters() }; onRemoveClicked: { root.genreFilterAdded = false; root.genreFilterValue = ""; applyFilters() } }
-                ValueFilterChip { objectName: "yearFilterChip"; text: "Year"; filterType: "year"; appCtrl: root.appCtrl; appSet: root.appSet; isAdded: root.yearFilterAdded; selectedValue: root.yearFilterValue; onValueSelected: function(val) { root.yearFilterValue = val; applyFilters() }; onRemoveClicked: { root.yearFilterAdded = false; root.yearFilterValue = ""; applyFilters() } }
-                ValueFilterChip { objectName: "decadeFilterChip"; text: "Decade"; filterType: "decade"; appCtrl: root.appCtrl; appSet: root.appSet; isAdded: root.decadeFilterAdded; selectedValue: root.decadeFilterValue; onValueSelected: function(val) { root.decadeFilterValue = val; applyFilters() }; onRemoveClicked: { root.decadeFilterAdded = false; root.decadeFilterValue = ""; applyFilters() } }
-                ValueFilterChip { objectName: "contentRatingFilterChip"; text: "Content Rating"; filterType: "contentRating"; appCtrl: root.appCtrl; appSet: root.appSet; isAdded: root.contentRatingFilterAdded; selectedValue: root.contentRatingFilterValue; onValueSelected: function(val) { root.contentRatingFilterValue = val; applyFilters() }; onRemoveClicked: { root.contentRatingFilterAdded = false; root.contentRatingFilterValue = ""; applyFilters() } }
-                ValueFilterChip { objectName: "collectionFilterChip"; text: "Collection"; filterType: "collection"; appCtrl: root.appCtrl; appSet: root.appSet; isAdded: root.collectionFilterAdded; selectedValue: root.collectionFilterValue; onValueSelected: function(val) { root.collectionFilterValue = val; applyFilters() }; onRemoveClicked: { root.collectionFilterAdded = false; root.collectionFilterValue = ""; applyFilters() } }
-                ValueFilterChip { objectName: "directorFilterChip"; text: "Director"; filterType: "director"; appCtrl: root.appCtrl; appSet: root.appSet; isAdded: root.directorFilterAdded; selectedValue: root.directorFilterValue; onValueSelected: function(val) { root.directorFilterValue = val; applyFilters() }; onRemoveClicked: { root.directorFilterAdded = false; root.directorFilterValue = ""; applyFilters() } }
-                ValueFilterChip { objectName: "actorFilterChip"; text: "Actor"; filterType: "actor"; appCtrl: root.appCtrl; appSet: root.appSet; isAdded: root.actorFilterAdded; selectedValue: root.actorFilterValue; onValueSelected: function(val) { root.actorFilterValue = val; applyFilters() }; onRemoveClicked: { root.actorFilterAdded = false; root.actorFilterValue = ""; applyFilters() } }
-                ValueFilterChip { objectName: "writerFilterChip"; text: "Writer"; filterType: "writer"; appCtrl: root.appCtrl; appSet: root.appSet; isAdded: root.writerFilterAdded; selectedValue: root.writerFilterValue; onValueSelected: function(val) { root.writerFilterValue = val; applyFilters() }; onRemoveClicked: { root.writerFilterAdded = false; root.writerFilterValue = ""; applyFilters() } }
-                ValueFilterChip { objectName: "producerFilterChip"; text: "Producer"; filterType: "producer"; appCtrl: root.appCtrl; appSet: root.appSet; isAdded: root.producerFilterAdded; selectedValue: root.producerFilterValue; onValueSelected: function(val) { root.producerFilterValue = val; applyFilters() }; onRemoveClicked: { root.producerFilterAdded = false; root.producerFilterValue = ""; applyFilters() } }
-                ValueFilterChip { objectName: "countryFilterChip"; text: "Country"; filterType: "country"; appCtrl: root.appCtrl; appSet: root.appSet; isAdded: root.countryFilterAdded; selectedValue: root.countryFilterValue; onValueSelected: function(val) { root.countryFilterValue = val; applyFilters() }; onRemoveClicked: { root.countryFilterAdded = false; root.countryFilterValue = ""; applyFilters() } }
-                ValueFilterChip { objectName: "studioFilterChip"; text: "Studio"; filterType: "studio"; appCtrl: root.appCtrl; appSet: root.appSet; isAdded: root.studioFilterAdded; selectedValue: root.studioFilterValue; onValueSelected: function(val) { root.studioFilterValue = val; applyFilters() }; onRemoveClicked: { root.studioFilterAdded = false; root.studioFilterValue = ""; applyFilters() } }
-                ValueFilterChip { objectName: "resolutionFilterChip"; text: "Resolution"; filterType: "resolution"; appCtrl: root.appCtrl; appSet: root.appSet; isAdded: root.resolutionFilterAdded; selectedValue: root.resolutionFilterValue; onValueSelected: function(val) { root.resolutionFilterValue = val; applyFilters() }; onRemoveClicked: { root.resolutionFilterAdded = false; root.resolutionFilterValue = ""; applyFilters() } }
-                ValueFilterChip { objectName: "videoCodecFilterChip"; text: "Video Codec"; filterType: "videoCodec"; appCtrl: root.appCtrl; appSet: root.appSet; isAdded: root.videoCodecFilterAdded; selectedValue: root.videoCodecFilterValue; onValueSelected: function(val) { root.videoCodecFilterValue = val; applyFilters() }; onRemoveClicked: { root.videoCodecFilterAdded = false; root.videoCodecFilterValue = ""; applyFilters() } }
-                ValueFilterChip { objectName: "audioCodecFilterChip"; text: "Audio Codec"; filterType: "audioCodec"; appCtrl: root.appCtrl; appSet: root.appSet; isAdded: root.audioCodecFilterAdded; selectedValue: root.audioCodecFilterValue; onValueSelected: function(val) { root.audioCodecFilterValue = val; applyFilters() }; onRemoveClicked: { root.audioCodecFilterAdded = false; root.audioCodecFilterValue = ""; applyFilters() } }
-                ValueFilterChip { objectName: "subtitleCodecFilterChip"; text: "Subtitle Codec"; filterType: "subtitleCodec"; appCtrl: root.appCtrl; appSet: root.appSet; isAdded: root.subtitleCodecFilterAdded; selectedValue: root.subtitleCodecFilterValue; onValueSelected: function(val) { root.subtitleCodecFilterValue = val; applyFilters() }; onRemoveClicked: { root.subtitleCodecFilterAdded = false; root.subtitleCodecFilterValue = ""; applyFilters() } }
-                ValueFilterChip { objectName: "audioLayoutFilterChip"; text: "Audio Layout"; filterType: "audioLayout"; appCtrl: root.appCtrl; appSet: root.appSet; isAdded: root.audioLayoutFilterAdded; selectedValue: root.audioLayoutFilterValue; onValueSelected: function(val) { root.audioLayoutFilterValue = val; applyFilters() }; onRemoveClicked: { root.audioLayoutFilterAdded = false; root.audioLayoutFilterValue = ""; applyFilters() } }
-                ValueFilterChip { objectName: "audioLanguageFilterChip"; text: "Audio Language"; filterType: "audioLanguage"; appCtrl: root.appCtrl; appSet: root.appSet; isAdded: root.audioLanguageFilterAdded; selectedValue: root.audioLanguageFilterValue; onValueSelected: function(val) { root.audioLanguageFilterValue = val; applyFilters() }; onRemoveClicked: { root.audioLanguageFilterAdded = false; root.audioLanguageFilterValue = ""; applyFilters() } }
-                ValueFilterChip { objectName: "subtitleLanguageFilterChip"; text: "Subtitle Language"; filterType: "subtitleLanguage"; appCtrl: root.appCtrl; appSet: root.appSet; isAdded: root.subtitleLanguageFilterAdded; selectedValue: root.subtitleLanguageFilterValue; onValueSelected: function(val) { root.subtitleLanguageFilterValue = val; applyFilters() }; onRemoveClicked: { root.subtitleLanguageFilterAdded = false; root.subtitleLanguageFilterValue = ""; applyFilters() } }
-                ValueFilterChip { objectName: "editionTitleFilterChip"; text: "Edition"; filterType: "editionTitle"; appCtrl: root.appCtrl; appSet: root.appSet; isAdded: root.editionTitleFilterAdded; selectedValue: root.editionTitleFilterValue; onValueSelected: function(val) { root.editionTitleFilterValue = val; applyFilters() }; onRemoveClicked: { root.editionTitleFilterAdded = false; root.editionTitleFilterValue = ""; applyFilters() } }
-                ValueFilterChip { objectName: "labelFilterChip"; text: "Labels"; filterType: "label"; appCtrl: root.appCtrl; appSet: root.appSet; isAdded: root.labelFilterAdded; selectedValue: root.labelFilterValue; onValueSelected: function(val) { root.labelFilterValue = val; applyFilters() }; onRemoveClicked: { root.labelFilterAdded = false; root.labelFilterValue = ""; applyFilters() } }
+                Repeater {
+                    id: valueFilterRepeater
+                    model: valueFiltersModel
+                    delegate: ValueFilterChip {
+                        objectName: model.propKey + "FilterChip"
+                        text: model.name
+                        filterType: model.propKey
+                        appCtrl: root.appCtrl
+                        appSet: root.appSet
+                        isAdded: model.added
+                        selectedValue: model.selectedValue
+                        onValueSelected: function(val) {
+                            valueFiltersModel.setProperty(index, "selectedValue", val);
+                            root.applyFilters();
+                        }
+                        onRemoveClicked: {
+                            valueFiltersModel.setProperty(index, "added", false);
+                            valueFiltersModel.setProperty(index, "selectedValue", "");
+                            root.applyFilters();
+                        }
+                    }
+                }
 
             } // End valueFilterRow
 
@@ -470,60 +467,29 @@ ColumnLayout {
                         }
                     }
                 }
-                // Kept as Rectangle so tst_library_filters_collections.qml's saveAsBtn.children[0].children[0] and saveAsMouse continue to work
-                Rectangle {
+                FlexButton {
                     id: saveAsBtn
                     objectName: "saveAsBtn"
-                    visible: advancedFilterRow.hasValidAdvancedFilter && (root.appCtrl.currentServerToken === "" || root.appCtrl.currentServerToken === root.appSet.token)
-                    height: 40
-                    width: saveAsRow.implicitWidth + 40
-                    radius: 8
-                    color: saveAsMouse.pressed ? primaryStyleRef.primaryPressedColor : (saveAsMouse.containsMouse ? primaryStyleRef.primaryHoverColor : primaryStyleRef.primaryColor)
-                    
-                    RowLayout {
-                        id: saveAsRow
-                        anchors.centerIn: parent
-                        spacing: 8
-                        Text {
-                            text: root.editingCollectionId !== "" ? "Update Collection" : "Save As"
-                            color: primaryStyleRef.primaryTextColor
-                            font.pixelSize: 16
-                            font.bold: true
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                        Text {
-                            text: "▾"
-                            color: primaryStyleRef.primaryTextColor
-                            font.pixelSize: 16
-                            verticalAlignment: Text.AlignVCenter
-                            visible: root.editingCollectionId === ""
+                    variant: "primary"
+                    visible: advancedFilterRow.hasValidAdvancedFilter && !!(root.appCtrl && root.appSet && (root.appCtrl.currentServerToken === "" || root.appCtrl.currentServerToken === root.appSet.token))
+                    minWidth: 120
+                    text: root.editingCollectionId !== "" ? "Update Collection" : "Save As ▾"
+                    Accessible.name: root.editingCollectionId !== "" ? "Update Collection" : "Save As"
+                    onClicked: {
+                        if (root.editingCollectionId !== "") {
+                            var ep = PlexDetailsHelper.resolveLibraryEndpoint(root.appCtrl, root.appSet);
+                            if (!ep) return;
+                            var params = root.buildFilterParams();
+                            params.push("sort=addedAt:desc");
+                            var q = params.join("&");
+                            root.appCtrl.libraryAllModel.updateSmartCollection(ep.url, ep.token, root.editingCollectionId, root.appCtrl.currentLibraryId, q);
+                            root.editingCollectionId = "";
+                            root.editingCollectionTitle = "";
+                        } else {
+                            saveAsPopup.open();
                         }
                     }
-                    
-                    MouseArea {
-                        id: saveAsMouse
-                        objectName: "saveAsMouse"
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            if (root.editingCollectionId !== "") {
-                                // Update collection directly
-                                var ep = PlexDetailsHelper.resolveLibraryEndpoint(root.appCtrl, root.appSet);
-                                if (!ep) return;
-                                var params = root.buildFilterParams();
-                                params.push("sort=addedAt:desc");
-                                var q = params.join("&");
-                                root.appCtrl.libraryAllModel.updateSmartCollection(ep.url, ep.token, root.editingCollectionId, root.appCtrl.currentLibraryId, q);
-                                // Exit editing mode
-                                root.editingCollectionId = "";
-                                root.editingCollectionTitle = "";
-                            } else {
-                                saveAsPopup.open()
-                            }
-                        }
-                    }
-                    
+
                     Popup {
                         id: saveAsPopup
                         objectName: "saveAsPopup"
@@ -533,13 +499,13 @@ ColumnLayout {
                         padding: 0
                         background: Rectangle {
                             color: Theme.bgElevated
-                            border.color: "#555"
+                            border.color: Theme.border
                             radius: 8
                         }
-                        
+
                         Column {
                             anchors.fill: parent
-                            
+
                         ItemDelegate {
                             objectName: "saveAsOpt_addToCollection"
                             width: parent.width
@@ -547,7 +513,7 @@ ColumnLayout {
                             text: "Add to Collection"
                             contentItem: Text {
                                 text: parent.text
-                                color: "white"
+                                color: Theme.textPrimary
                                 verticalAlignment: Text.AlignVCenter
                                 leftPadding: 10
                             }
@@ -560,7 +526,7 @@ ColumnLayout {
                                 addToCollectionDialog.open()
                             }
                         }
-                        
+
                         ItemDelegate {
                             objectName: "saveAsOpt_saveSmartCollection"
                             width: parent.width
@@ -568,7 +534,7 @@ ColumnLayout {
                             text: "Save as Smart Collection"
                             contentItem: Text {
                                 text: parent.text
-                                color: "white"
+                                color: Theme.textPrimary
                                 verticalAlignment: Text.AlignVCenter
                                 leftPadding: 10
                             }
@@ -582,14 +548,6 @@ ColumnLayout {
                             }
                         }
                         }
-                    }
-
-                    // Pull primary color tokens from FlexButton so colors stay in one place
-                    FlexButton {
-                        id: primaryStyleRef
-                        variant: "primary"
-                        visible: false
-                        enabled: false
                     }
                 }
                 FlexButton {
@@ -640,76 +598,15 @@ ColumnLayout {
         if (editingCollectionId === "") return;
         editingCollectionId = "";
         editingCollectionTitle = "";
-        
-        advancedFiltersModel.clear();
-        unwatchedFilterActive = false;
-        hdrFilterActive = false;
-        doviFilterActive = false;
-        atmosFilterActive = false;
-        inProgressFilterActive = false;
-        unmatchedFilterActive = false;
-        duplicatesFilterActive = false;
-        
-        genreFilterValue = ""; genreFilterAdded = false;
-        yearFilterValue = ""; yearFilterAdded = false;
-        decadeFilterValue = ""; decadeFilterAdded = false;
-        contentRatingFilterValue = ""; contentRatingFilterAdded = false;
-        collectionFilterValue = ""; collectionFilterAdded = false;
-        directorFilterValue = ""; directorFilterAdded = false;
-        actorFilterValue = ""; actorFilterAdded = false;
-        writerFilterValue = ""; writerFilterAdded = false;
-        producerFilterValue = ""; producerFilterAdded = false;
-        countryFilterValue = ""; countryFilterAdded = false;
-        studioFilterValue = ""; studioFilterAdded = false;
-        resolutionFilterValue = ""; resolutionFilterAdded = false;
-        videoCodecFilterValue = ""; videoCodecFilterAdded = false;
-        audioCodecFilterValue = ""; audioCodecFilterAdded = false;
-        subtitleCodecFilterValue = ""; subtitleCodecFilterAdded = false;
-        audioLayoutFilterValue = ""; audioLayoutFilterAdded = false;
-        audioLanguageFilterValue = ""; audioLanguageFilterAdded = false;
-        subtitleLanguageFilterValue = ""; subtitleLanguageFilterAdded = false;
-        editionTitleFilterValue = ""; editionTitleFilterAdded = false;
-        labelFilterValue = ""; labelFilterAdded = false;
-        
-        advancedMatchAny = false;
+        resetAllFilters();
         applyFilters();
     }
 
     function loadSmartCollection(ratingKey, title, contentUri) {
         editingCollectionId = ratingKey;
         editingCollectionTitle = title;
-        
-        // Reset existing
-        advancedFiltersModel.clear();
-        unwatchedFilterActive = false;
-        hdrFilterActive = false;
-        doviFilterActive = false;
-        atmosFilterActive = false;
-        inProgressFilterActive = false;
-        unmatchedFilterActive = false;
-        duplicatesFilterActive = false;
-        
-        genreFilterValue = ""; genreFilterAdded = false;
-        yearFilterValue = ""; yearFilterAdded = false;
-        decadeFilterValue = ""; decadeFilterAdded = false;
-        contentRatingFilterValue = ""; contentRatingFilterAdded = false;
-        collectionFilterValue = ""; collectionFilterAdded = false;
-        directorFilterValue = ""; directorFilterAdded = false;
-        actorFilterValue = ""; actorFilterAdded = false;
-        writerFilterValue = ""; writerFilterAdded = false;
-        producerFilterValue = ""; producerFilterAdded = false;
-        countryFilterValue = ""; countryFilterAdded = false;
-        studioFilterValue = ""; studioFilterAdded = false;
-        resolutionFilterValue = ""; resolutionFilterAdded = false;
-        videoCodecFilterValue = ""; videoCodecFilterAdded = false;
-        audioCodecFilterValue = ""; audioCodecFilterAdded = false;
-        subtitleCodecFilterValue = ""; subtitleCodecFilterAdded = false;
-        audioLayoutFilterValue = ""; audioLayoutFilterAdded = false;
-        audioLanguageFilterValue = ""; audioLanguageFilterAdded = false;
-        subtitleLanguageFilterValue = ""; subtitleLanguageFilterAdded = false;
-        editionTitleFilterValue = ""; editionTitleFilterAdded = false;
-        labelFilterValue = ""; labelFilterAdded = false;
-        
+        resetAllFilters();
+
         var parsed = LibraryFilterHelper.parseSmartCollectionUri(contentUri);
         advancedMatchAny = parsed.matchAny;
         for (var i = 0; i < parsed.filters.length; i++) {
@@ -741,26 +638,12 @@ ColumnLayout {
             return key + "=" + encodeURIComponent(LibraryFilterHelper.safeDecode(rawVal));
         }
         
-        if (root.genreFilterValue !== "") params.push(_safeEncode("genre", root.genreFilterValue))
-        if (root.yearFilterValue !== "") params.push(_safeEncode("year", root.yearFilterValue))
-        if (root.decadeFilterValue !== "") params.push(_safeEncode("decade", root.decadeFilterValue))
-        if (root.contentRatingFilterValue !== "") params.push(_safeEncode("contentRating", root.contentRatingFilterValue))
-        if (root.collectionFilterValue !== "") params.push(_safeEncode("collection", root.collectionFilterValue))
-        if (root.directorFilterValue !== "") params.push(_safeEncode("director", root.directorFilterValue))
-        if (root.actorFilterValue !== "") params.push(_safeEncode("actor", root.actorFilterValue))
-        if (root.writerFilterValue !== "") params.push(_safeEncode("writer", root.writerFilterValue))
-        if (root.producerFilterValue !== "") params.push(_safeEncode("producer", root.producerFilterValue))
-        if (root.countryFilterValue !== "") params.push(_safeEncode("country", root.countryFilterValue))
-        if (root.studioFilterValue !== "") params.push(_safeEncode("studio", root.studioFilterValue))
-        if (root.resolutionFilterValue !== "") params.push(_safeEncode("resolution", root.resolutionFilterValue))
-        if (root.videoCodecFilterValue !== "") params.push(_safeEncode("videoCodec", root.videoCodecFilterValue))
-        if (root.audioCodecFilterValue !== "") params.push(_safeEncode("audioCodec", root.audioCodecFilterValue))
-        if (root.subtitleCodecFilterValue !== "") params.push(_safeEncode("subtitleCodec", root.subtitleCodecFilterValue))
-        if (root.audioLayoutFilterValue !== "") params.push(_safeEncode("audioLayout", root.audioLayoutFilterValue))
-        if (root.audioLanguageFilterValue !== "") params.push(_safeEncode("audioLanguage", root.audioLanguageFilterValue))
-        if (root.subtitleLanguageFilterValue !== "") params.push(_safeEncode("subtitleLanguage", root.subtitleLanguageFilterValue))
-        if (root.editionTitleFilterValue !== "") params.push(_safeEncode("editionTitle", root.editionTitleFilterValue))
-        if (root.labelFilterValue !== "") params.push(_safeEncode("label", root.labelFilterValue))
+        for (var vf = 0; vf < valueFiltersModel.count; vf++) {
+            var f = valueFiltersModel.get(vf);
+            if (f.selectedValue !== "") {
+                params.push(_safeEncode(f.propKey, f.selectedValue));
+            }
+        }
 
         for (var i = 0; i < advancedFilterRepeater.count; i++) {
             var chip = advancedFilterRepeater.itemAt(i)
@@ -809,10 +692,8 @@ ColumnLayout {
             fullEndpoint += "?" + params.join("&")
         }
 
-        var url = appCtrl.currentServerUrl !== "" ? appCtrl.currentServerUrl : (appCtrl.connectionManager.activeUrl !== "" ? appCtrl.connectionManager.activeUrl : appSet.serverUrl);
-        
-        if (appCtrl.libraryAllModel) {
-            appCtrl.libraryAllModel.fetchEndpoint(url, appCtrl.currentServerToken !== "" ? appCtrl.currentServerToken : appSet.token, fullEndpoint)
-        }
+        var ep = PlexDetailsHelper.resolveLibraryEndpoint(appCtrl, appSet);
+        if (!ep) return;
+        appCtrl.libraryAllModel.fetchEndpoint(ep.url, ep.token, fullEndpoint);
     }
 }

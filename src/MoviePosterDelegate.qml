@@ -335,7 +335,7 @@ Item {
             objectName: "editFilterMenuItem"
             visible: {
                 var mSmart = (typeof model !== "undefined" && model !== null && model.smart !== undefined) ? model.smart : ((typeof smart !== "undefined") ? smart : false)
-                var isGlobal = (root.mServerToken === "" || (typeof appSettings !== "undefined" && root.mServerToken === appSettings.token))
+                var isGlobal = (root.mServerToken === "" || (root.rootApp && root.rootApp.appSettings && root.mServerToken === root.rootApp.appSettings.token))
                 return root.mType === "collection" && mSmart && isGlobal
             }
             enabled: visible
@@ -395,7 +395,7 @@ Item {
             text: "Delete Collection"
             objectName: "deleteCollectionMenuItem"
             visible: {
-                var isGlobal = (root.mServerToken === "" || (typeof appSettings !== "undefined" && root.mServerToken === appSettings.token))
+                var isGlobal = (root.mServerToken === "" || (root.rootApp && root.rootApp.appSettings && root.mServerToken === root.rootApp.appSettings.token))
                 return root.mType === "collection" && isGlobal
             }
             enabled: visible

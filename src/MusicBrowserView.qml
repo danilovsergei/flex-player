@@ -14,18 +14,6 @@ Item {
     property var rootApp: null
 
     FlexWheelHandler {
-        objectName: "musicTreeWheelHandler"
-        parent: treeListView
-        appSettings: root.appSettings
-    }
-
-    FlexWheelHandler {
-        objectName: "plexPlaylistsWheelHandler"
-        parent: plexPlaylistsListView
-        appSettings: root.appSettings
-    }
-
-    FlexWheelHandler {
         objectName: "musicRecommendedWheelHandler"
         parent: musicRecommendedTab.flickable
         appSettings: root.appSettings
@@ -186,6 +174,8 @@ Item {
     ListModel { id: treeModel }
     property int leftViewMode: 0
     property alias plexPlaylistsModel: playlistQueue.plexPlaylistsModel
+    property alias treeListView: musicSidebarPanel.treeListView
+    property alias plexPlaylistsListView: musicSidebarPanel.plexPlaylistsListView
     function loadPlexPlaylists() { playlistQueue.loadPlexPlaylists(); }
     property alias currentlyPlayingMediaUrl: playlistQueue.currentlyPlayingMediaUrl
     property alias currentlyPlayingIndex: playlistQueue.currentlyPlayingIndex
@@ -600,302 +590,57 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
         
-        Rectangle {
+        MusicLibrarySidebarPanel {
+            id: musicSidebarPanel
             SplitView.preferredWidth: 350
             SplitView.minimumWidth: 200
-            color: "#1a1a1a"
-            
-            ColumnLayout {
-                anchors.fill: parent
-                spacing: 0
-                
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 40
-                    Layout.margins: 10
-                    
-                    Button {
-                        objectName: "foldersTabButton"
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 30
-                        background: Rectangle { 
-                            color: root.leftViewMode === 0 ? Theme.bgSelected : "transparent"
-                            radius: 4 
-                        }
-                        contentItem: RowLayout {
-                            anchors.centerIn: parent
-                            Image {
-                                source: Qt.resolvedUrl("../assets/folder.svg")
-                                width: 16; height: 16; sourceSize.width: 16; sourceSize.height: 16
-                            }
-                            Text { text: "Folders"; color: "white"; font.pixelSize: 14 }
-                        }
-                        onClicked: root.leftViewMode = 0
-                    }
-                    Button {
-                        objectName: "playlistsTabButton"
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 30
-                        background: Rectangle { 
-                            color: root.leftViewMode === 1 ? Theme.bgSelected : "transparent"
-                            radius: 4 
-                        }
-                        contentItem: RowLayout {
-                            anchors.centerIn: parent
-                            Image {
-                                source: Qt.resolvedUrl("../assets/list-ul.svg")
-                                width: 16; height: 16; sourceSize.width: 16; sourceSize.height: 16
-                            }
-                            Text { text: "Playlists"; color: "white"; font.pixelSize: 14 }
-                        }
-                        onClicked: {
-                            root.leftViewMode = 1;
-                            if (plexPlaylistsModel.count === 0) {
-                                root.loadPlexPlaylists();
-                            }
-                        }
-                    }
-                }
-                
-                StackLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    currentIndex: root.leftViewMode
-                    
-                    ListView {
-                        id: treeListView
-                        objectName: "musicTreeView"
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        model: treeModel
-                        clip: true
-                        Layout.margins: 10
-                        
-                        ScrollBar.vertical: ScrollBar {
-                            active: hovered || treeListView.moving
-                            policy: ScrollBar.AsNeeded
-                            background: Rectangle { color: "transparent" }
-                            contentItem: Rectangle {
-                                implicitWidth: 6
-                                radius: 3
-                                color: parent.active ? "#80ffffff" : "#40ffffff"
-                            }
-                        }
-                
-                delegate: Item {
-                    width: treeListView.width
-                    height: 40
-                    
-                    Rectangle {
-                        anchors.fill: parent
-                        color: treeListView.currentIndex === index ? Theme.bgSelected : (mouseArea.containsMouse ? Theme.bgHover : "transparent")
-                        radius: 4
-                        
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: model.depth * 20
-                            spacing: 10
-                            
-                            Text {
-                                text: model.isFolder ? (model.expanded ? "-" : "+") : "🎵"
-                                color: "white"
-                                font.pixelSize: 16
-                            }
-                            
-                            Text {
-                                text: model.title
-                                color: "white"
-                                font.pixelSize: 16
-                                Layout.fillWidth: true
-                                elide: Text.ElideRight
-                            }
-                        }
-                        
-                        MouseArea {
-                            id: mouseArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            acceptedButtons: Qt.LeftButton | Qt.RightButton
-                            
-                            drag.target: dragProxyItem
-                            
-                            onPressed: function(mouse) {
-                                treeListView.currentIndex = index;
-                                treeListView.forceActiveFocus();
-                                globalOverlay.activeDragItem = dragProxyItem;
-                            }
-                            
-                            onReleased: function(mouse) {
-                                globalOverlay.activeDragItem = null;
-                                if (dragProxyItem.Drag.active) {
-                                    dragProxyItem.Drag.drop();
-                                }
-                                dragProxyItem.x = 0; dragProxyItem.y = 0;
-                            }
-                            
-                            onDoubleClicked: function(mouse) {
-                                if (mouse.button !== Qt.RightButton && !model.isFolder) {
-                                    root.enqueueAndPlayTreeTrack(model);
-                                }
-                            }
-                            
-                            onClicked: function(mouse) {
-                                if (mouse.button === Qt.RightButton) {
-                                    root.getPlayerView().fetchLatestPlaylist();
-                                    if (model.isFolder) {
-                                        contextMenu.folderId = model.parentId;
-                                        contextMenu.folderTitle = model.title || "";
-                                        contextMenu.popup();
-                                    } else {
-                                        trackContextMenu.trackId = model.nodeId || "";
-                                        trackContextMenu.trackTitle = model.title || "";
-                                        trackContextMenu.trackAlbum = model.album !== undefined ? model.album : "";
-                                        trackContextMenu.trackArtist = model.artist !== undefined ? model.artist : "";
-                                        trackContextMenu.trackMediaUrl = model.mediaUrl || "";
-                                        trackContextMenu.trackDuration = model.duration || 0;
-                                        trackContextMenu.popup();
-                                    }
-                                } else {
-                                    if (model.isFolder) {
-                                        if (model.expanded) {
-                                            root.collapseNode(index);
-                                        } else {
-                                            treeModel.setProperty(index, "expanded", true);
-                                            root.loadFolder(root.appCtrl.currentLibraryId, model.parentId, model.depth + 1, index + 1, model.nodeId);
-                                        }
-                                    } else {
-                                        if (root.appSettings && root.appSettings.singleClickToPlaylist) {
-                                            root.enqueueAndPlayTreeTrack(model);
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    
-                    Item {
-                        id: dragProxyItem
-                        width: parent.width; height: parent.height
-                        visible: false
-                        Drag.active: mouseArea.drag.active
-                        Drag.dragType: Drag.Internal
-                        Drag.supportedActions: Qt.CopyAction
-                        Drag.keys: ["text/plain"]
-                        Drag.hotSpot.x: width / 2
-                        Drag.hotSpot.y: height / 2
-                        property var dragData: {"title": model.title, "album": model.album !== undefined ? model.album : "", "artist": model.artist !== undefined ? model.artist : "", "mediaUrl": model.mediaUrl, "duration": model.duration, "isFolder": model.isFolder, "parentId": model.parentId, "ratingKey": model.nodeId || ""}
-                    }
-                    
-
-
-
+            treeDataModel: treeModel
+            playlistsDataModel: playlistQueue.plexPlaylistsModel
+            appSettings: root.appSettings
+            globalOverlay: globalOverlay
+            leftViewMode: root.leftViewMode
+            onLeftViewModeRequested: function(mode) {
+                root.leftViewMode = mode;
+                if (mode === 1 && plexPlaylistsModel.count === 0) {
+                    root.loadPlexPlaylists();
                 }
             }
-            
-            ListView {
-                id: plexPlaylistsListView
-                objectName: "plexPlaylistsListView"
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                model: plexPlaylistsModel
-                clip: true
-                Layout.margins: 10
-                
-                ScrollBar.vertical: ScrollBar {
-                    active: hovered || plexPlaylistsListView.moving
-                    policy: ScrollBar.AsNeeded
-                    background: Rectangle { color: "transparent" }
-                    contentItem: Rectangle {
-                        implicitWidth: 6
-                        radius: 3
-                        color: parent.active ? "#80ffffff" : "#40ffffff"
-                    }
-                }
-                
-                delegate: Item {
-                    width: plexPlaylistsListView.width
-                    height: 40
-                    
-                    Rectangle {
-                        anchors.fill: parent
-                        color: plMouseArea.containsMouse ? Theme.bgHover : "transparent"
-                        radius: 4
-                        
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 10
-                            spacing: 10
-                            
-                            Image {
-                                source: Qt.resolvedUrl("../assets/list-ul.svg")
-                                width: 16; height: 16; sourceSize.width: 16; sourceSize.height: 16
-                            }
-                            
-                            Text {
-                                text: model.title
-                                color: "white"
-                                font.pixelSize: 16
-                                Layout.fillWidth: true
-                                elide: Text.ElideRight
-                            }
-                            
-                            Text {
-                                text: model.leafCount + " tracks"
-                                color: Theme.textSecondary
-                                font.pixelSize: 12
-                                Layout.rightMargin: 10
-                            }
-                        }
-                        
-                        MouseArea {
-                            id: plMouseArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            acceptedButtons: Qt.LeftButton | Qt.RightButton
-                            
-                            drag.target: plDragProxyItem
-                            
-                            onPressed: function(mouse) {
-                                globalOverlay.activeDragItem = plDragProxyItem;
-                            }
-                            
-                            onReleased: function(mouse) {
-                                globalOverlay.activeDragItem = null;
-                                if (plDragProxyItem.Drag.active) {
-                                    plDragProxyItem.Drag.drop();
-                                }
-                                plDragProxyItem.x = 0; plDragProxyItem.y = 0;
-                            }
-                            
-                            onClicked: function(mouse) {
-                                if (mouse.button === Qt.RightButton) {
-                                    plContextMenu.playlistId = model.ratingKey;
-                                    plContextMenu.playlistTitle = model.title || "";
-                                    plContextMenu.popup();
-                                }
-                            }
-                        }
-                    }
-                    
-                    Item {
-                        id: plDragProxyItem
-                        width: parent.width; height: parent.height
-                        visible: false
-                        Drag.active: plMouseArea.drag.active
-                        Drag.dragType: Drag.Internal
-                        Drag.supportedActions: Qt.CopyAction
-                        Drag.keys: ["text/plain"]
-                        Drag.hotSpot.x: width / 2
-                        Drag.hotSpot.y: height / 2
-                        property var dragData: {"title": model.title, "isPlexPlaylist": true, "ratingKey": model.ratingKey || ""}
-                    }
-                    
-
+            onFolderToggled: function(rowIndex, expanded, parentId, depth, nodeId) {
+                if (expanded) {
+                    root.collapseNode(rowIndex);
+                } else {
+                    treeModel.setProperty(rowIndex, "expanded", true);
+                    root.loadFolder(root.appCtrl.currentLibraryId, parentId, depth + 1, rowIndex + 1, nodeId);
                 }
             }
-        } // end StackLayout
-        } // end ColumnLayout
-        } // end Rectangle
+            onTrackDoubleClicked: function(trackNode) {
+                root.enqueueAndPlayTreeTrack(trackNode);
+            }
+            onTrackSingleClicked: function(trackNode) {
+                root.enqueueAndPlayTreeTrack(trackNode);
+            }
+            onFolderContextMenuRequested: function(folderId, folderTitle) {
+                root.getPlayerView().fetchLatestPlaylist();
+                contextMenu.folderId = folderId;
+                contextMenu.folderTitle = folderTitle;
+                contextMenu.popup();
+            }
+            onTrackContextMenuRequested: function(trackNode) {
+                root.getPlayerView().fetchLatestPlaylist();
+                trackContextMenu.trackId = trackNode.nodeId;
+                trackContextMenu.trackTitle = trackNode.title;
+                trackContextMenu.trackAlbum = trackNode.album;
+                trackContextMenu.trackArtist = trackNode.artist;
+                trackContextMenu.trackMediaUrl = trackNode.mediaUrl;
+                trackContextMenu.trackDuration = trackNode.duration;
+                trackContextMenu.popup();
+            }
+            onPlaylistContextMenuRequested: function(playlistId, playlistTitle) {
+                plContextMenu.playlistId = playlistId;
+                plContextMenu.playlistTitle = playlistTitle;
+                plContextMenu.popup();
+            }
+        }
         
         PlaylistQueueView {
             id: playlistQueue
@@ -903,6 +648,9 @@ Item {
             rootApp: root.rootApp
             appCtrl: root.appCtrl
             appSettings: root.appSettings
+            onLocateTrackInTreeRequested: function(rk) {
+                root.locateTrackInTree(rk);
+            }
         }
     }
     

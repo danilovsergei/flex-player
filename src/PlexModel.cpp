@@ -325,12 +325,6 @@ void PlexModel::createSmartCollection(const QString &serverUrl, const QString &t
         });
     });
 }
-void PlexModel::playVideo(const QString &mediaUrl) {
-    if (mediaUrl.isEmpty()) return;
-    QStringList args;
-    args << "--fs" << "--target-colorspace-hint=yes" << "--hwdec=auto" << mediaUrl;
-    QProcess::startDetached("mpv", args);
-}
 
 
 void PlexModel::setConnectionManager(PlexConnectionManager *cm) {
@@ -402,10 +396,6 @@ void PlexModel::onReplyFinished(QNetworkReply *reply) {
     }
 
     QByteArray rawData = reply->readAll();
-    qDebug() << "[PlexModel] Received response for:" << reply->url().toString() << "Size:" << rawData.size();
-    
-    QString sanitizedStr = QString::fromUtf8(rawData);
-    rawData = sanitizedStr.toUtf8();
     
     QJsonParseError parseError;
     QJsonDocument jsonDoc = QJsonDocument::fromJson(rawData, &parseError);
@@ -421,8 +411,6 @@ void PlexModel::onReplyFinished(QNetworkReply *reply) {
     if (directory.isEmpty()) {
         directory = mediaContainer["Directory"].toArray(); // /library/sections uses Directory
     }
-
-    qDebug() << "[PlexModel] Found" << directory.size() << "items in MediaContainer";
 
     beginResetModel();
     m_movies.clear();
@@ -511,7 +499,6 @@ void PlexModel::onReplyFinished(QNetworkReply *reply) {
         m_movies.append(m);
     }
     endResetModel();
-    qDebug() << "[PlexModel] Model updated. New row count:" << m_movies.size();
     emit endpointLoaded(true);
 
     reply->deleteLater();

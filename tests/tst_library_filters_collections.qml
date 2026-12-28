@@ -92,7 +92,7 @@ FlexMainTestCase {
         // The fact that addFilterBtn handles the click means it is visible and working.
         // We will manually add the Genre filter to simulate the popup selection.
         var browserView = findChild(recommendView, "libraryBrowserView")
-        browserView.genreFilterAdded = true
+        browserView.setValueFilterAdded("genre", true)
         wait(200)
         
         var genreChip = findChild(recommendView, "genreFilterChip")
@@ -108,7 +108,7 @@ FlexMainTestCase {
         tryVerify(function() { return libraryBrowserModel.rowCount() === 1; }, 5000, "Grid should filter down to exactly 1 Action movie")
         
         // Remove the chip by setting the added state and value to empty
-        browserView.genreFilterAdded = false
+        browserView.setValueFilterAdded("genre", false)
         genreChip.valueSelected("")
         tryVerify(function() { return libraryBrowserModel.rowCount() > 1; }, 5000, "Grid should restore to all movies after removing filter")
     }
@@ -169,7 +169,7 @@ FlexMainTestCase {
             tryVerify(function() { return libraryBrowserModel.rowCount() > 1; }, 5000, "Should load all movies initially")
             
             // Add the filter
-            browserView[filter.propKey + "FilterAdded"] = true
+            browserView.setValueFilterAdded(filter.propKey, true)
             wait(200)
             
             var chip = findChild(recommendView, filter.chipName)
@@ -448,9 +448,9 @@ FlexMainTestCase {
         wait(500)
         tryVerify(function() { return libraryBrowserModel.rowCount() === 1; }, 5000, "Grid should filter down to exactly 1 movie")
         
-        var saveAsMouse = findChild(recommendView, "saveAsMouse")
-        verify(saveAsMouse !== null, "saveAsMouse should exist")
-        mouseClick(saveAsMouse)
+        var saveAsBtn = findChild(recommendView, "saveAsBtn")
+        verify(saveAsBtn !== null, "saveAsBtn should exist")
+        mouseClick(saveAsBtn)
         wait(500)
         
         var addToColOpt = findChild(mainWindow, "saveAsOpt_addToCollection")
@@ -489,9 +489,9 @@ FlexMainTestCase {
         valInput.text = "Matrix"
         wait(500)
         
-        var saveAsMouse = findChild(recommendView, "saveAsMouse")
-        verify(saveAsMouse !== null, "saveAsMouse should exist")
-        mouseClick(saveAsMouse)
+        var saveAsBtn = findChild(recommendView, "saveAsBtn")
+        verify(saveAsBtn !== null, "saveAsBtn should exist")
+        mouseClick(saveAsBtn)
         wait(500)
         
         var addToColOpt = findChild(mainWindow, "saveAsOpt_addToCollection")
@@ -530,9 +530,9 @@ FlexMainTestCase {
         valInput.text = "Matrix"
         wait(500)
         
-        var saveAsMouse = findChild(recommendView, "saveAsMouse")
-        verify(saveAsMouse !== null, "saveAsMouse should exist")
-        mouseClick(saveAsMouse)
+        var saveAsBtn = findChild(recommendView, "saveAsBtn")
+        verify(saveAsBtn !== null, "saveAsBtn should exist")
+        mouseClick(saveAsBtn)
         wait(500)
         
         var addToColOpt = findChild(mainWindow, "saveAsOpt_addToCollection")
@@ -567,9 +567,9 @@ FlexMainTestCase {
         valInput.text = "Matrix"
         wait(500)
         
-        var saveAsMouse = findChild(recommendView, "saveAsMouse")
-        verify(saveAsMouse !== null, "saveAsMouse should exist")
-        mouseClick(saveAsMouse)
+        var saveAsBtn = findChild(recommendView, "saveAsBtn")
+        verify(saveAsBtn !== null, "saveAsBtn should exist")
+        mouseClick(saveAsBtn)
         wait(500)
         
         var smartColOpt = findChild(mainWindow, "saveAsOpt_saveSmartCollection")
@@ -800,12 +800,9 @@ FlexMainTestCase {
         // Verify button says "Update Collection"
         var saveAsBtn = findChild(browserView, "saveAsBtn")
         verify(saveAsBtn !== null, "Save As button should exist")
-        var textElem = saveAsBtn.children[0].children[0]
-        verify(textElem.text === "Update Collection", "Button should be Update Collection")
-        
+        compare(saveAsBtn.text, "Update Collection", "Button should be Update Collection")
+
         // Let's click Update Collection and verify smartCollectionUpdated fires (no ReferenceError)
-        var saveMouse = findChild(browserView, "saveAsMouse")
-        verify(saveMouse !== null, "Save As MouseArea should exist")
         browserView.advancedMatchAny = true
         var params = browserView.buildFilterParams()
         var orCount = 0
@@ -817,10 +814,10 @@ FlexMainTestCase {
         var updateSpy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "smartCollectionUpdated" }', mainWindow, "updateColSpy")
         updateSpy.target = mainWindow.controller.libraryAllModel
         try {
-            saveMouse.clicked(null)
+            saveAsBtn.clicked()
             tryCompare(updateSpy, "count", 1, 5000, "Updating smart collection must emit smartCollectionUpdated (no ReferenceError)")
             compare(browserView.editingCollectionId, "", "Editing mode should clear after updating smart collection")
-            compare(textElem.text, "Save As", "Button label should revert to Save As after updating")
+            compare(saveAsBtn.text, "Save As ▾", "Button label should revert to Save As after updating")
         } finally {
             updateSpy.destroy()
         }

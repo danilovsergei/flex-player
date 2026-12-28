@@ -55,19 +55,19 @@ Rectangle {
     
     property var discoveredServers: []
     property var localServersList: []
-    readonly property var _hostAppSettings: typeof appSettings !== "undefined" ? appSettings : null
-    readonly property var _hostConnectionManager: typeof connectionManager !== "undefined" ? connectionManager : null
+    readonly property var _hostAppSettings: (settingsWindow.rootApp && settingsWindow.rootApp.appSettings) ? settingsWindow.rootApp.appSettings : (typeof appSettings !== "undefined" ? appSettings : null)
+    readonly property var _hostConnectionManager: (settingsWindow.rootApp && settingsWindow.rootApp.controller && settingsWindow.rootApp.controller.connectionManager) ? settingsWindow.rootApp.controller.connectionManager : (typeof connectionManager !== "undefined" ? connectionManager : null)
 
     function isPrivateIpv4(addr) {
         return PlexUrlHelper.isPrivateIpv4(addr);
     }
 
     Component.onCompleted: {
-        if (appSettings.token && appSettings.token !== "") {
+        if (settingsWindow._hostAppSettings && settingsWindow._hostAppSettings.token && settingsWindow._hostAppSettings.token !== "") {
             if (!settingsWindow.isTestEnvironment) {
-                settingsWindow.requestServers(appSettings.token, false, false);
+                settingsWindow.requestServers(settingsWindow._hostAppSettings.token, false, false);
             } else {
-                if (appSettings.token === "fake_test_token_for_auto_fetch") {
+                if (settingsWindow._hostAppSettings.token === "fake_test_token_for_auto_fetch") {
                     settingsWindow.connectionState = -1;
                 }
             }
@@ -81,10 +81,10 @@ Rectangle {
             settingsSidebarColumn.settingsTab = 0
         }
         
-        tokenField.text = appSettings.token
+        tokenField.text = settingsWindow._hostAppSettings ? settingsWindow._hostAppSettings.token : ""
         
         try {
-            settingsWindow.localServersList = JSON.parse(appSettings.serverList || "[]");
+            settingsWindow.localServersList = JSON.parse((settingsWindow._hostAppSettings && settingsWindow._hostAppSettings.serverList) ? settingsWindow._hostAppSettings.serverList : "[]");
         } catch(e) {
             settingsWindow.localServersList = [];
         }
@@ -100,13 +100,13 @@ Rectangle {
         }
         visible = true
 
-        if (appSettings.token && appSettings.token !== "") {
+        if (settingsWindow._hostAppSettings && settingsWindow._hostAppSettings.token && settingsWindow._hostAppSettings.token !== "") {
             if (!settingsWindow.isTestEnvironment) {
                 if (!settingsWindow.authTokenExpired) {
-                    settingsWindow.requestServers(appSettings.token, false, false);
+                    settingsWindow.requestServers(settingsWindow._hostAppSettings.token, false, false);
                 }
             } else {
-                if (appSettings.token === "fake_test_token_for_auto_fetch") {
+                if (settingsWindow._hostAppSettings.token === "fake_test_token_for_auto_fetch") {
                     settingsWindow.connectionState = -1;
                 }
             }
@@ -142,7 +142,7 @@ Rectangle {
             settingsWindow.connectionError = ""
             tokenField.text = token
             if (!settingsWindow.isTestEnvironment) {
-                appSettings.token = token
+                if (settingsWindow._hostAppSettings) settingsWindow._hostAppSettings.token = token
                 settingsWindow.requestServers(token, false, true)
             }
         }
@@ -221,7 +221,7 @@ Rectangle {
             }
             
             var currentList = []
-            try { currentList = JSON.parse(appSettings.serverList || "[]") } catch(e) { currentList = [] }
+            try { currentList = JSON.parse((settingsWindow._hostAppSettings && settingsWindow._hostAppSettings.serverList) ? settingsWindow._hostAppSettings.serverList : "[]") } catch(e) { currentList = [] }
             
             var updatedList = []
             var serverTokensChanged = false
@@ -249,7 +249,9 @@ Rectangle {
                 return
             }
             
-            appSettings.serverList = JSON.stringify(updatedList)
+            if (settingsWindow._hostAppSettings) {
+                settingsWindow._hostAppSettings.serverList = JSON.stringify(updatedList)
+            }
             var tokenByServer = {}
             for (var ti = 0; ti < updatedList.length; ti++) {
                 if (updatedList[ti].accessToken) {
@@ -258,7 +260,7 @@ Rectangle {
             }
             var libsChanged = false
             try {
-                var libs = JSON.parse(appSettings.enabledLibraries || "{}")
+                var libs = JSON.parse((settingsWindow._hostAppSettings && settingsWindow._hostAppSettings.enabledLibraries) ? settingsWindow._hostAppSettings.enabledLibraries : "{}")
                 if (libs && typeof libs === "object") {
                     var libKeys = Object.keys(libs)
                     for (var li = 0; li < libKeys.length; li++) {
@@ -268,25 +270,25 @@ Rectangle {
                             libsChanged = true
                         }
                     }
-                    if (libsChanged) {
-                        appSettings.enabledLibraries = JSON.stringify(libs)
+                    if (libsChanged && settingsWindow._hostAppSettings) {
+                        settingsWindow._hostAppSettings.enabledLibraries = JSON.stringify(libs)
                     }
                 }
             } catch (e) {
                 console.warn("[Settings] Failed to refresh enabledLibraries tokens:", e)
             }
             try {
-                var savedPlaylist = JSON.parse(appSettings.defaultPlaylist || "[]")
+                var savedPlaylist = JSON.parse((settingsWindow._hostAppSettings && settingsWindow._hostAppSettings.defaultPlaylist) ? settingsWindow._hostAppSettings.defaultPlaylist : "[]")
                 if (Array.isArray(savedPlaylist)) {
                     var playlistChanged = false
                     for (var pi = 0; pi < savedPlaylist.length; pi++) {
                         var track = savedPlaylist[pi]
-                        if (track && track.mediaUrl) {
+                        if (track && track.mediaUrl && settingsWindow._hostAppSettings) {
                             var freshTrackUrl = PlexUrlHelper.refreshMediaUrlToken(
                                 track.mediaUrl,
-                                appSettings.serverList,
-                                appSettings.serverUrl,
-                                appSettings.token,
+                                settingsWindow._hostAppSettings.serverList,
+                                settingsWindow._hostAppSettings.serverUrl,
+                                settingsWindow._hostAppSettings.token,
                                 null
                             )
                             if (freshTrackUrl !== track.mediaUrl) {
@@ -295,8 +297,8 @@ Rectangle {
                             }
                         }
                     }
-                    if (playlistChanged) {
-                        appSettings.defaultPlaylist = JSON.stringify(savedPlaylist)
+                    if (playlistChanged && settingsWindow._hostAppSettings) {
+                        settingsWindow._hostAppSettings.defaultPlaylist = JSON.stringify(savedPlaylist)
                     }
                 }
             } catch (e) {
@@ -306,8 +308,8 @@ Rectangle {
             var shouldRunStartup = wasExpired || serverTokensChanged || libsChanged || forceStartup
             if (!settingsWindow.isTestEnvironment && shouldRunStartup && settingsWindow.rootApp && typeof settingsWindow.rootApp.startupLogic === "function") {
                 settingsWindow.rootApp.startupLogic()
-                if (settingsWindow.visible && enabledServers.length > 0 && typeof connectionManager !== "undefined" && connectionManager) {
-                    var activeNode = connectionManager.getServer(enabledServers[0].name)
+                if (settingsWindow.visible && enabledServers.length > 0 && settingsWindow._hostConnectionManager) {
+                    var activeNode = settingsWindow._hostConnectionManager.getServer(enabledServers[0].name)
                     if (activeNode) {
                         currentlyTestingNode = activeNode
                         if (activeNode.isResolving) {
@@ -320,8 +322,8 @@ Rectangle {
                     }
                 }
             } else {
-                if (settingsWindow.isTestEnvironment && typeof connectionManager !== "undefined" && connectionManager && typeof connectionManager.syncServers === "function") {
-                    connectionManager.syncServers(appSettings.serverList, appSettings.token)
+                if (settingsWindow.isTestEnvironment && settingsWindow._hostConnectionManager && settingsWindow._hostAppSettings && typeof settingsWindow._hostConnectionManager.syncServers === "function") {
+                    settingsWindow._hostConnectionManager.syncServers(settingsWindow._hostAppSettings.serverList, settingsWindow._hostAppSettings.token)
                 }
                 if (settingsWindow.visible && enabledServers.length > 0) {
                     testAndSetBestConnection(enabledServers[0])
@@ -337,7 +339,7 @@ Rectangle {
         settingsWindow.connectionState = 1
         discoverStatusText.text = "Testing connection to " + serverData.name + "..."
         
-        var node = connectionManager.getServer(serverData.name);
+        var node = settingsWindow._hostConnectionManager ? settingsWindow._hostConnectionManager.getServer(serverData.name) : null;
         if (node) {
             currentlyTestingNode = node;
             node.forceProbe();
@@ -452,7 +454,7 @@ Rectangle {
                     }
                     onCloseRequested: closeSettings()
                     onSaveRequested: function(token) {
-                        var tokenChanged = (token !== appSettings.token)
+                        var tokenChanged = !!(settingsWindow._hostAppSettings && token !== settingsWindow._hostAppSettings.token)
                         if (tokenChanged) {
                             settingsWindow.authTokenExpired = false
                             settingsWindow.authErrorMessage = ""
@@ -460,7 +462,7 @@ Rectangle {
                             settingsWindow.connectionState = 0
                             settingsWindow.connectionError = ""
                         }
-                        appSettings.token = token
+                        if (settingsWindow._hostAppSettings) settingsWindow._hostAppSettings.token = token
                         closeSettings()
                         if (!isTestEnvironment) {
                             if (tokenChanged && token !== "") {
@@ -573,19 +575,20 @@ Rectangle {
         property string actionToBind: ""
         focus: visible
         function bindKey(newKey) {
-            if (!newKey || newKey === "") return
-            if (actionToBind === "refresh") appSettings.refreshHotkey = newKey
-            else if (actionToBind === "fullscreen") appSettings.fullscreenHotkey = newKey
-            else if (actionToBind === "playpause") appSettings.playPauseHotkey = newKey
-            else if (actionToBind === "volup") appSettings.volumeUpHotkey = newKey
-            else if (actionToBind === "voldown") appSettings.volumeDownHotkey = newKey
-            else if (actionToBind === "mUp") appSettings.musicUpHotkey = newKey
-            else if (actionToBind === "mDown") appSettings.musicDownHotkey = newKey
-            else if (actionToBind === "mSelAll") appSettings.musicSelectAllHotkey = newKey
-            else if (actionToBind === "mDel") appSettings.musicDeleteHotkey = newKey
-            else if (actionToBind === "mSDown") appSettings.musicShiftDownHotkey = newKey
-            else if (actionToBind === "mSUp") appSettings.musicShiftUpHotkey = newKey
-            else if (actionToBind === "mPP") appSettings.musicPlayPauseHotkey = newKey
+            if (!newKey || newKey === "" || !settingsWindow._hostAppSettings) return
+            var s = settingsWindow._hostAppSettings
+            if (actionToBind === "refresh") s.refreshHotkey = newKey
+            else if (actionToBind === "fullscreen") s.fullscreenHotkey = newKey
+            else if (actionToBind === "playpause") s.playPauseHotkey = newKey
+            else if (actionToBind === "volup") s.volumeUpHotkey = newKey
+            else if (actionToBind === "voldown") s.volumeDownHotkey = newKey
+            else if (actionToBind === "mUp") s.musicUpHotkey = newKey
+            else if (actionToBind === "mDown") s.musicDownHotkey = newKey
+            else if (actionToBind === "mSelAll") s.musicSelectAllHotkey = newKey
+            else if (actionToBind === "mDel") s.musicDeleteHotkey = newKey
+            else if (actionToBind === "mSDown") s.musicShiftDownHotkey = newKey
+            else if (actionToBind === "mSUp") s.musicShiftUpHotkey = newKey
+            else if (actionToBind === "mPP") s.musicPlayPauseHotkey = newKey
             visible = false
         }
         Keys.onPressed: function(event) {

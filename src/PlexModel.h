@@ -96,7 +96,6 @@ public:
     Q_INVOKABLE quint64 deletePlaylist(const QString &serverUrl, const QString &token, const QString &playlistId);
     Q_INVOKABLE void checkConnection(const QString &serverUrl, const QString &token, bool isTestMode = false);
     Q_INVOKABLE void loadMockData(const QStringList &mockPaths, const QString &type = "movie", qint64 mockViewOffset = 0, qint64 mockDuration = 0, bool mockIsWatched = false);
-    Q_INVOKABLE void playVideo(const QString &mediaUrl);
     Q_INVOKABLE void fetchItemDetails(const QString &serverUrl, const QString &token, const QString &ratingKey);
     Q_INVOKABLE void unmatchItem(const QString &serverUrl, const QString &token, const QString &ratingKey);
     Q_INVOKABLE void matchItem(const QString &serverUrl, const QString &token, const QString &ratingKey, const QString &guid, const QString &name, const QString &year = QString());

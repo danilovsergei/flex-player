@@ -554,4 +554,110 @@ TestCase {
         }
         compare(orCount, 1, "SaveSmartCollectionDialog must not duplicate or=1: " + capturedQuery);
     }
+
+    function test_sse_refresh_coordinator_helpers() {
+        var coordComponent = Qt.createComponent("../src/SseRefreshCoordinator.qml");
+        verify(coordComponent.status === Component.Ready, "SseRefreshCoordinator should load");
+        var coord = createTemporaryObject(coordComponent, testRoot.Window.contentItem, {
+            hostWindow: {
+                controller: {
+                    connectionManager: { activeUrl: "https://192.0.2.5:32400/" }
+                }
+            }
+        });
+        verify(coord !== null);
+
+        verify(coord.sseTabMatchesType(AppTabs.SeriesDetails, "show"));
+        verify(!coord.sseTabMatchesType(AppTabs.SeriesDetails, "movie"));
+        verify(coord.sseTabMatchesType(AppTabs.SeasonDetails, "season"));
+        verify(coord.sseTabMatchesType(AppTabs.PlaylistDetails, "playlist"));
+        verify(coord.sseTabMatchesType(AppTabs.MovieDetails, "movie"));
+        verify(!coord.sseTabMatchesType(AppTabs.MovieDetails, "artist"));
+        verify(!coord.sseTabMatchesType(AppTabs.MovieDetails, "album"));
+        verify(!coord.sseTabMatchesType(AppTabs.Home, "movie"));
+
+        verify(coord.isPrimaryServer(""));
+        verify(coord.isPrimaryServer("https://192.0.2.5:32400"));
+        verify(coord.isPrimaryServer("https://192.0.2.5:32400///"));
+        verify(!coord.isPrimaryServer("https://other.invalid:32400"));
+
+        // Null-view safety: calling with all view refs null (and invoking async callback) must not throw
+        var tabTypes = {};
+        tabTypes[AppTabs.MovieDetails] = "movie";
+        tabTypes[AppTabs.SeriesDetails] = "show";
+        tabTypes[AppTabs.SeasonDetails] = "season";
+        tabTypes[AppTabs.PlaylistDetails] = "playlist";
+        var tabs = [AppTabs.Library, AppTabs.MovieDetails, AppTabs.SeriesDetails, AppTabs.SeasonDetails, AppTabs.PlaylistDetails, AppTabs.Music];
+        var nullCbCount = 0;
+        for (var ti = 0; ti < tabs.length; ti++) {
+            var curTab = tabs[ti];
+            var curType = tabTypes[curTab] || "movie";
+            var nullCoord = createTemporaryObject(coordComponent, testRoot.Window.contentItem, {
+                hostWindow: {
+                    currentTab: curTab,
+                    currentCollectionId: "",
+                    appSettings: mockAppSet,
+                    resolveDetailsServerUrl: function() { return "https://192.0.2.5:32400"; },
+                    resolveDetailsServerToken: function() { return "tok"; },
+                    controller: {
+                        currentLibraryId: "1",
+                        currentLibraryType: "movie",
+                        currentServerUrl: "https://192.0.2.5:32400",
+                        currentServerToken: "tok",
+                        connectionManager: {
+                            activeUrl: "https://192.0.2.5:32400",
+                            fetchJson: function(url, tok, cb) {
+                                if (tabTypes[curTab]) {
+                                    nullCbCount++;
+                                    cb(JSON.stringify({ MediaContainer: { Metadata: [{ ratingKey: "100", type: curType }] } }));
+                                }
+                            }
+                        },
+                        libraryDeckModel: { fetchEndpoint: function() {} },
+                        libraryRecentModel: { fetchEndpoint: function() {} },
+                        libraryCollectionsModel: { fetchEndpoint: function() {} }
+                    }
+                }
+            });
+            nullCoord.handleRealtimeUpdate("timeline");
+            nullCoord.startSseDetailsRefresh(curTab, "100");
+        }
+        compare(nullCbCount, 4, "Null-view safety test must execute startSseDetailsRefresh callback for all 4 details tabs");
+
+        // Stale-gen invalidation: clearPendingSseDetailsRefresh must discard in-flight response
+        var capturedCb = null;
+        var fakeMovieView = Qt.createQmlObject('import QtQuick; QtObject { property bool isMutating: false; property string unmatchError: ""; property string rawJson: "initial" }', testRoot);
+        try {
+            var genCoord = createTemporaryObject(coordComponent, testRoot.Window.contentItem, {
+                movieDetailsView: fakeMovieView,
+                hostWindow: {
+                    currentTab: AppTabs.MovieDetails,
+                    playerView: { visible: false },
+                    resolveDetailsServerUrl: function() { return "https://192.0.2.5:32400"; },
+                    resolveDetailsServerToken: function() { return "tok"; },
+                    controller: {
+                        connectionManager: {
+                            activeUrl: "https://192.0.2.5:32400",
+                            fetchJson: function(url, tok, cb) { capturedCb = cb; }
+                        }
+                    }
+                }
+            });
+            var moviePayload = JSON.stringify({ MediaContainer: { Metadata: [{ ratingKey: "100", type: "movie" }] } });
+            genCoord.startSseDetailsRefresh(AppTabs.MovieDetails, "100");
+            verify(capturedCb !== null, "fetchJson callback should be captured");
+            genCoord.clearPendingSseDetailsRefresh();
+            capturedCb(moviePayload);
+            compare(fakeMovieView.rawJson, "initial", "Stale SSE response must be ignored after clearPendingSseDetailsRefresh");
+
+            // Positive control: non-cancelled callback updates movieDetailsView.rawJson
+            capturedCb = null;
+            genCoord.startSseDetailsRefresh(AppTabs.MovieDetails, "100");
+            verify(capturedCb !== null, "Second fetchJson callback should be captured");
+            capturedCb(moviePayload);
+            compare(fakeMovieView.rawJson, moviePayload, "Active SSE response must update movieDetailsView.rawJson when not cancelled");
+        } finally {
+            fakeMovieView.destroy();
+        }
+    }
 }

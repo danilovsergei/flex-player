@@ -13,6 +13,7 @@ Item {
     property var rootApp: null
     property var appCtrl: null
     property var appSettings: null
+    signal locateTrackInTreeRequested(string ratingKey)
     readonly property var resolvedPlayerView: boundPlayerView ? boundPlayerView : (rootApp ? rootApp.playerView : null)
 
     FlexWheelHandler {
@@ -378,9 +379,7 @@ Item {
     
     
     function getPlayerView() {
-        if (root.resolvedPlayerView) return root.resolvedPlayerView;
-        if (typeof app !== "undefined" && app.playerView) return app.playerView;
-        return null;
+        return root.resolvedPlayerView ? root.resolvedPlayerView : null;
     }
 
     function mediaEndedHandler() {
@@ -569,210 +568,17 @@ Item {
                 
                 property int hoveredDropIndex: -1
                 
-                delegate: Item {
-                    width: playlistView.width
-                    height: 50 + (playlistView.hoveredDropIndex === index ? 40 : 0)
-                    
-                    Behavior on height { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
-                    
-                    property bool isContextMenuOpen: false
-                    
-                    property bool isPlayingTrack: {
-                        var pw = root.resolvedPlayerView ? root.resolvedPlayerView : ((typeof app !== "undefined" && app.playerView) ? app.playerView : null);
-                        if (!pw && root.appCtrl && root.appCtrl.parent) pw = root.appCtrl.parent.playerView;
-                        return pw ? (pw.currentMediaUrl === model.mediaUrl && index === root.currentlyPlayingIndex) : false;
+                delegate: PlaylistTrackRow {
+                    queueView: root
+                    queueModel: playlistModel
+                    listView: playlistView
+                    columnContainer: playlistContainer
+                    rootApp: root.rootApp
+                    rowIndex: index
+                    rowModel: model
+                    onLocateTrackInTreeRequested: function(rk) {
+                        root.locateTrackInTreeRequested(rk);
                     }
-                    
-                    Rectangle {
-                        width: parent.width
-                        height: 40
-                        y: 0
-                        visible: playlistView.hoveredDropIndex === index
-                        color: "transparent"
-                        Rectangle {
-                            width: parent.width - 20
-                            height: 2
-                            anchors.centerIn: parent
-                            color: root.rootApp ? root.rootApp.plexOrange : Theme.accent
-                        }
-                    }
-                    
-                    Rectangle {
-                        objectName: "trackRowBackground"
-                        width: parent.width
-                        height: 50
-                        y: playlistView.hoveredDropIndex === index ? 40 : 0
-                        color: (isContextMenuOpen || model.isSelected || playlistView.currentIndex === index) ? Theme.bgSelected : (isPlayingTrack ? "#3d2200" : (index % 2 === 0 ? Theme.bgElevated : "#1a1a1a"))
-                        Behavior on y { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
-                    }
-                    
-                    RowLayout {
-                        width: parent.width
-                        height: 50
-                        y: playlistView.hoveredDropIndex === index ? 40 : 0
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
-                        Behavior on y { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
-                        
-                        Text {
-                            text: (isPlayingTrack ? "🔊 " : "🎵 ") + model.title
-                            color: isPlayingTrack ? (root.rootApp ? root.rootApp.plexOrange : Theme.accent) : "white"
-                            font.bold: isPlayingTrack
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: playlistContainer.width * playlistContainer.colTitleWidth
-                            elide: Text.ElideRight
-                            font.pixelSize: 16
-                        }
-                        
-                        Text {
-                            text: model.album !== undefined ? model.album : ""
-                            color: "#ccc"
-                            Layout.preferredWidth: playlistContainer.width * playlistContainer.colAlbumWidth
-                            elide: Text.ElideRight
-                            font.pixelSize: 14
-                        }
-                        
-                        Text {
-                            text: model.artist !== undefined ? model.artist : ""
-                            color: "#ccc"
-                            Layout.preferredWidth: playlistContainer.width * playlistContainer.colArtistWidth
-                            elide: Text.ElideRight
-                            font.pixelSize: 14
-                        }
-                        
-                        Text {
-                            text: (root.rootApp && model.duration) ? root.rootApp.formatTime(model.duration / 1000) : "00:00"
-                            color: Theme.textSecondary
-                            Layout.preferredWidth: playlistContainer.width * playlistContainer.colTimeWidth
-                            font.pixelSize: 14
-                        }
-                    }
-                    
-                    MouseArea {
-                        objectName: "itemMouseArea"
-                        anchors.fill: parent
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton
-                        onClicked: function(mouse) {
-                            root.forceActiveFocus();
-                            if (mouse.button === Qt.LeftButton) {
-                                if (mouse.modifiers & Qt.ControlModifier) {
-                                    var curSel = model.isSelected || false;
-                                    playlistModel.setProperty(index, "isSelected", !curSel);
-                                    root.selectionAnchor = -1;
-                                    playlistView.currentIndex = index;
-                                } else if (mouse.modifiers & Qt.ShiftModifier) {
-                                    root.selectRangeTo(index);
-                                } else {
-                                    root.selectionAnchor = -1;
-                                    for (var k = 0; k < playlistModel.count; k++) {
-                                        playlistModel.setProperty(k, "isSelected", false);
-                                    }
-                                    playlistView.currentIndex = index;
-                                }
-                            }
-                            if (mouse.button === Qt.RightButton) {
-                                if (!model.isSelected) {
-                                    root.selectionAnchor = -1;
-                                    for (var k2 = 0; k2 < playlistModel.count; k2++) {
-                                        playlistModel.setProperty(k2, "isSelected", false);
-                                    }
-                                    playlistModel.setProperty(index, "isSelected", true);
-                                    playlistView.currentIndex = index;
-                                }
-                                isContextMenuOpen = true;
-                                var pt = mapToItem(null, mouse.x, mouse.y);
-                                var clickedItem = playlistModel.get(index);
-                                playlistItemContextMenu.trackRatingKey = clickedItem ? (clickedItem.ratingKey || "") : "";
-                                playlistItemContextMenu.trackTitle = (clickedItem && clickedItem.title) ? clickedItem.title : "";
-                                playlistItemContextMenu.clickX = pt.x;
-                                playlistItemContextMenu.clickY = pt.y;
-                                root.fetchLatestPlaylist();
-                                playlistItemContextMenu.popup();
-                            }
-                        }
-                        onDoubleClicked: function(mouse) {
-                            if (mouse.button === Qt.LeftButton) {
-                                playTrackAtIndex(index);
-                            }
-                        }
-                    }
-                    
-                    FlexMenu {
-                        id: playlistItemContextMenu
-                        objectName: "playlistItemContextMenu"
-                        menuMinWidth: 220
-                        property string trackRatingKey: ""
-                        property string trackTitle: ""
-                        property real clickX: 0
-                        property real clickY: 0
-                        onClosed: {
-                            isContextMenuOpen = false;
-                        }
-                        FlexMenuItem {
-                            objectName: "showInTreeMenuItem"
-                            text: "Show in TreeView"
-                            onTriggered: {
-                                var rk = playlistItemContextMenu.trackRatingKey;
-                                if (root.boundPlayerView && root.boundPlayerView.parent && root.boundPlayerView.parent.locateTrackInTree) {
-                                    root.boundPlayerView.parent.locateTrackInTree(rk);
-                                } else {
-                                    var p = root;
-                                    while (p && p.objectName !== "musicBrowserView") {
-                                        p = p.parent;
-                                    }
-                                    if (p && p.locateTrackInTree) {
-                                        p.locateTrackInTree(rk);
-                                    }
-                                }
-                            }
-                        }
-                        FlexMenuItem {
-                            objectName: "detailsMenuItem"
-                            text: "Details"
-                            onTriggered: {
-                                root.openTrackDetails(playlistItemContextMenu.trackRatingKey, playlistItemContextMenu.clickX, playlistItemContextMenu.clickY);
-                            }
-                        }
-                        FlexMenuItem {
-                            objectName: "appendLatestContextMenuBtn"
-                            visible: root.latestPlaylistId !== ""
-                            text: "Append to \"" + root.latestPlaylistTitle + "\" Playlist"
-                            onTriggered: {
-                                var keysStr = root.getSelectedOrCurrentRatingKeys();
-                                root.appendQueueToPlaylist(root.latestPlaylistId, keysStr);
-                            }
-                        }
-                        FlexMenuItem {
-                            objectName: "appendContextMenuBtn"
-                            text: "Append to Playlist"
-                            onTriggered: {
-                                saveQueueDialog.targetKeys = root.getSelectedOrCurrentRatingKeys();
-                                saveQueueDialog.isSelectionMode = true;
-                                if (plexPlaylistsModel.count === 0) root.loadPlexPlaylists();
-                                saveQueueDialog.open();
-                            }
-                        }
-                        FlexMenuItem {
-                            objectName: "queueCopyTitleMenuItem"
-                            text: "Copy Title"
-                            onTriggered: {
-                                if (root.rootApp && root.rootApp.copyToClipboard) {
-                                    root.rootApp.copyToClipboard(playlistItemContextMenu.trackTitle);
-                                }
-                            }
-                        }
-                        FlexMenuItem {
-                            text: "Delete"
-                            danger: true
-                            onTriggered: {
-                                root.deleteSelectedItems();
-                            }
-                        }
-                    }
-                    
-
                 }
             }
         }
@@ -869,16 +675,19 @@ Item {
         var token = ep.token;
         var state = { currentIndex: insertIndex !== undefined ? insertIndex : playlistModel.count };
         var pendingFolders = [folderId];
-        var visited = {};
+        var visited = Object.create(null);
 
         function processNext() {
-            if (pendingFolders.length === 0) return;
-            var pId = pendingFolders.shift();
-            if (visited[pId]) {
-                processNext();
-                return;
+            var pId = null;
+            while (pendingFolders.length > 0) {
+                var candidate = pendingFolders.shift();
+                if (!visited[candidate]) {
+                    visited[candidate] = true;
+                    pId = candidate;
+                    break;
+                }
             }
-            visited[pId] = true;
+            if (pId === null) return;
             var endpoint = "/library/sections/" + encodeURIComponent(libId) + "/folder";
             if (pId !== "") endpoint += "?parent=" + encodeURIComponent(pId);
             appCtrl.connectionManager.requestJson("GET", url + endpoint, token, function(responseText, statusCode, errorString) {
