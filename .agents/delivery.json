@@ -1,6 +1,6 @@
 {
   "prod_regexes": [
-    "^src/.*\\.(cpp|h|hpp|qml)$",
+    "^src/.*\\.(cpp|h|hpp|qml|js)$",
     "^CMakeLists\\.txt$",
     "^assets/.*\\.svg$",
     "^io\\.github\\.danilovsergei\\.flex-player\\.(json|desktop|metainfo\\.xml)$"
@@ -33,8 +33,8 @@
     {
       "name": "app-headless",
       "match": "^(src/|tests/|assets/|3rdparty/mpvqt/|CMakeLists\\.txt$|Dockerfile\\.test$|flatpak/patches/)",
-      "command": "([ -f build/CMakeCache.txt ] || cmake -B build) && cmake --build build -j \"$(nproc)\" && mkdir -p tests/results && docker build -t flex-player-test -f Dockerfile.test . && ./tests/run_headless_suite.sh -j \"$(nproc)\"",
-      "timeout": 300
+      "command": "BUILD_JOBS=\"$(./tests/calc_build_jobs.sh)\" && ([ -f build/CMakeCache.txt ] || cmake -B build) && cmake --build build -j \"$BUILD_JOBS\" && mkdir -p tests/results && docker build -t flex-player-test -f Dockerfile.test . && ./tests/run_headless_suite.sh -j \"$(nproc)\"",
+      "timeout": 600
     }
   ],
   "review_gate": {

@@ -5,9 +5,9 @@ set -euo pipefail
 IMAGE_NAME="flex-player-test"
 LOCAL_TEST_EXE="./build/flex_player_test"
 PARALLEL_JOBS=4
-MIN_FREE_RAM_MB="${MIN_FREE_RAM_MB:-4096}"
-PER_TEST_RAM_MB="${PER_TEST_RAM_MB:-768}"
-RAM_WARMUP_SEC="${RAM_WARMUP_SEC:-4}"
+MIN_FREE_RAM_MB="${MIN_FREE_RAM_MB:-6144}"
+PER_TEST_RAM_MB="${PER_TEST_RAM_MB:-1024}"
+RAM_WARMUP_SEC="${RAM_WARMUP_SEC:-8}"
 MEMINFO_PATH="${MEMINFO_PATH:-/proc/meminfo}"
 LAUNCH_TIMES=()
 POSITIONALS=()
@@ -189,11 +189,14 @@ for FUNC in $FUNCS; do
         
         # Run test in docker
         local_ret=0
-        timeout 120s docker run --rm --pull=never --add-host mock-remote.test:127.0.0.1 "$IMAGE_NAME" "$FNAME" > "$LOG_FILE" 2>&1 || local_ret=$?
+        timeout 120s docker run --rm --memory=2g --pull=never --add-host mock-remote.test:127.0.0.1 "$IMAGE_NAME" "$FNAME" > "$LOG_FILE" 2>&1 || local_ret=$?
         
         if [[ $local_ret -eq 0 ]] && grep -Fq "PASS   : FlexPlayerTest::${FNAME}(" "$LOG_FILE"; then
             echo "PASS" > "$RES_FILE"
             echo "  [ PASS ] $FNAME"
+        elif [[ $local_ret -eq 137 ]]; then
+            echo "FAIL" > "$RES_FILE"
+            echo "  [ FAIL ] $FNAME (exit 137 - possible OOM)"
         else
             echo "FAIL" > "$RES_FILE"
             echo "  [ FAIL ] $FNAME"

@@ -35,12 +35,15 @@ RUN patch -p1 < flatpak/patches/mpvqt-flatpak-fixes.patch
 # Patch MpvQt to accept Fedora 40's ECM version (6.13 instead of 6.15)
 RUN sed -i 's/ECM 6.15.0/ECM 6.13.0/g' 3rdparty/mpvqt/CMakeLists.txt
 
-# Build the project (including tests)
-RUN mkdir build_container && cd build_container && \
+# Build the project (including tests) using live RAM-aware parallelism
+RUN chmod +x /app/tests/calc_build_jobs.sh && \
+    mkdir build_container && cd build_container && \
+    BUILD_JOBS="$(/app/tests/calc_build_jobs.sh)" && \
+    echo "[Dockerfile.test] Building with BUILD_JOBS=${BUILD_JOBS}" && \
     cmake -G Ninja .. \
     -DCMAKE_BUILD_TYPE=Release \
     -DECM_DIR=/usr/share/ECM/cmake && \
-    ninja
+    ninja -j "${BUILD_JOBS}"
 
 RUN chmod +x /app/tests/docker_entrypoint.sh
 RUN cp /app/tests/mock_cert.pem /etc/pki/ca-trust/source/anchors/flex-player-mock.crt && update-ca-trust extract
