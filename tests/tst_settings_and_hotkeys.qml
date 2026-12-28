@@ -8,13 +8,14 @@ FlexMainTestCase {
 
     function test_8_settings_window() {
         var settingsButton = findChild(mainWindow, "settingsButton")
-        settingsButton.clicked(); wait(200);
+        settingsButton.clicked()
         var settingsWindow = findChild(mainWindow, "settingsWindow")
+        tryCompare(settingsWindow, "visible", true, 2000)
         var tokenField = findChild(settingsWindow, "tokenField")
         var saveSettingsButton = findChild(settingsWindow, "saveSettingsButton")
         tokenField.text = "test_token_8"
-        saveSettingsButton.clicked(); wait(200);
-        verify(!settingsWindow.visible, "Settings window should be closed after save")
+        saveSettingsButton.clicked()
+        tryCompare(settingsWindow, "visible", false, 2000, "Settings window should be closed after save")
     }
 
     function test_10_check_connection() {
@@ -73,9 +74,11 @@ FlexMainTestCase {
     function test_26_plex_login_flow() {
         var settingsWindow = findChild(mainWindow, "settingsWindow");
         settingsWindow.visible = true;
-        wait(500);
-        var plexAuth = findChild(settingsWindow, "plexAuth");
-        verify(plexAuth !== null, "plexAuth should exist");
+        var plexAuth = null;
+        tryVerify(function() {
+            plexAuth = findChild(settingsWindow, "plexAuth");
+            return plexAuth !== null;
+        }, 5000, "plexAuth should exist");
         plexAuth.setPinCode("ABCD");
         plexAuth.setIsPolling(true);
         var pinOverlay = findChild(settingsWindow, "pinOverlay");
@@ -89,7 +92,6 @@ FlexMainTestCase {
     function test_27_settings_sidebar_items() {
         var settingsWindow = findChild(mainWindow, "settingsWindow");
         settingsWindow.visible = true;
-        wait(1500);
         tryVerify(function() { return findChild(settingsWindow, "settingsTab1") !== null; }, 5000, "Libraries tab should exist in the sidebar");
         settingsWindow.visible = false;
     }
@@ -105,64 +107,47 @@ FlexMainTestCase {
     function test_29_settings_libraries_save() {
         var settingsWindow = findChild(mainWindow, "settingsWindow")
         settingsWindow.visible = true
-        wait(1500)
         
-        var settingsSidebarColumn = findChild(settingsWindow, "settingsSidebarColumn")
-        if (settingsSidebarColumn) settingsSidebarColumn.settingsTab = 1
-        else findChild(mainWindow, "controller").openSettings(1) // fallback
-        wait(1500)
+        var settingsSidebarColumn = null
+        tryVerify(function() {
+            settingsSidebarColumn = findChild(settingsWindow, "settingsSidebarColumn")
+            return settingsSidebarColumn !== null
+        }, 5000)
+        settingsSidebarColumn.settingsTab = 1
         
-        var saveLibsButton = findChild(settingsWindow, "saveLibrariesButton")
-        verify(saveLibsButton !== null, "Save button should exist on Libraries tab")
-        verify(saveLibsButton.visible, "Save button on Libraries tab should be visible")
+        var saveLibsButton = null
+        tryVerify(function() {
+            saveLibsButton = findChild(settingsWindow, "saveLibrariesButton")
+            return saveLibsButton !== null && saveLibsButton.visible
+        }, 5000, "Save button on Libraries tab should be visible")
         
         settingsWindow.visible = false
     }
 
     function test_57_hotkey_settings() {
-        // Find SettingsWindow from the main window
         var settingsWin = findChild(mainWindow, "settingsWindow");
         verify(settingsWin !== null, "settingsWindow should exist");
         
-        // Open the settings window explicitly to Hotkeys tab
         settingsWin.openTab(2, "", "");
-        wait(200);
-        
-
         var sidebarCol = findChild(settingsWin, "settingsSidebarColumn");
         verify(sidebarCol !== null, "sidebarCol should exist");
-        verify(sidebarCol.settingsTab === 2, "Tab should be 2 (Hotkeys)");
+        tryCompare(sidebarCol, "settingsTab", 2, 2000, "Tab should be 2 (Hotkeys)");
         
-        // Find Set button
         var setBtn = findChild(settingsWin, "setFsHotkeyBtn");
         verify(setBtn !== null, "setFsHotkeyBtn should exist");
-        
-        // Click Set button
         mouseClick(setBtn, setBtn.width / 2, setBtn.height / 2);
-        wait(100);
-        
 
         var overlay = findChild(settingsWin, "hotkeyOverlay");
         verify(overlay !== null, "hotkeyOverlay should exist");
-        verify(overlay.visible === true, "hotkeyOverlay should be visible after clicking Set");
-        
+        tryCompare(overlay, "visible", true, 2000, "hotkeyOverlay should be visible after clicking Set");
 
-        // Qt.Key_X is just an arbitrary key for testing
         overlay.forceActiveFocus();
-        wait(100);
-        
         overlay.bindKey("x");
-        wait(100);
-        
+        tryCompare(overlay, "visible", false, 2000, "hotkeyOverlay should close after key press");
 
-        verify(overlay.visible === false, "hotkeyOverlay should close after key press");
-        
-
-        
-        // Find the hotkey text in UI
         var fsHotkeyText = findChild(settingsWin, "fsHotkeyText");
         verify(fsHotkeyText !== null, "fsHotkeyText should exist");
-        verify(fsHotkeyText.text === "x", "UI should update to show new hotkey \"x\"");
+        tryCompare(fsHotkeyText, "text", "x", 2000, "UI should update to show new hotkey \"x\"");
         
         settingsWin.visible = false;
     }
@@ -172,66 +157,41 @@ FlexMainTestCase {
         verify(settingsWin !== null, "settingsWindow should exist");
         
         settingsWin.openTab(2, "", "");
-        wait(200);
-        
-        // Find play/pause set button
         var setBtnPP = findChild(settingsWin, "setPpHotkeyBtn");
         verify(setBtnPP !== null, "setPpHotkeyBtn should exist");
+        tryCompare(setBtnPP, "visible", true, 2000);
         mouseClick(setBtnPP, setBtnPP.width / 2, setBtnPP.height / 2);
-        wait(100);
         
         var overlay = findChild(settingsWin, "hotkeyOverlay");
+        tryCompare(overlay, "visible", true, 2000);
         overlay.forceActiveFocus();
-        wait(100);
-        
         keyClick(Qt.Key_K, Qt.NoModifier, 0);
-        wait(100);
-        if (overlay.visible) {
-            overlay.bindKey("K");
-            wait(100);
-        }
-        
-        verify(overlay.visible === false, "hotkeyOverlay should close after key press");
-        // Because of test mocking scope, we might need to check the UI instead of mainWindow directly for the appSettings if mainWindow is mocked differently
+        if (overlay.visible) overlay.bindKey("K");
+        tryCompare(overlay, "visible", false, 2000, "hotkeyOverlay should close after key press");
+
         var ppHotkeyText = findChild(settingsWin, "ppHotkeyText");
         verify(ppHotkeyText !== null, "ppHotkeyText should exist");
-        verify(ppHotkeyText.text === "K", "UI should update to show new hotkey \"K\"");
+        tryCompare(ppHotkeyText, "text", "K", 2000, "UI should update to show new hotkey \"K\"");
         
-        // Find vol up set button
         var setBtnVolUp = findChild(settingsWin, "setVolUpHotkeyBtn");
         verify(setBtnVolUp !== null, "setVolUpHotkeyBtn should exist");
         mouseClick(setBtnVolUp, setBtnVolUp.width / 2, setBtnVolUp.height / 2);
-        wait(100);
-        
+        tryCompare(overlay, "visible", true, 2000);
         overlay.forceActiveFocus();
-        wait(100);
-        
         keyClick(Qt.Key_Up, Qt.NoModifier, 0);
-        wait(100);
-        if (overlay.visible) {
-            overlay.bindKey("Up");
-            wait(100);
-        }
-                var volUpText = findChild(settingsWin, "volUpHotkeyText");
-        verify(volUpText.text === "Up", "UI should update to show new hotkey \"Up\"");
+        if (overlay.visible) overlay.bindKey("Up");
+        var volUpText = findChild(settingsWin, "volUpHotkeyText");
+        tryCompare(volUpText, "text", "Up", 2000, "UI should update to show new hotkey \"Up\"");
         
-        // Find vol down set button
         var setBtnVolDown = findChild(settingsWin, "setVolDownHotkeyBtn");
         verify(setBtnVolDown !== null, "setVolDownHotkeyBtn should exist");
         mouseClick(setBtnVolDown, setBtnVolDown.width / 2, setBtnVolDown.height / 2);
-        wait(100);
-        
+        tryCompare(overlay, "visible", true, 2000);
         overlay.forceActiveFocus();
-        wait(100);
-        
         keyClick(Qt.Key_Down, Qt.NoModifier, 0);
-        wait(100);
-        if (overlay.visible) {
-            overlay.bindKey("Down");
-            wait(100);
-        }
-                var volDownText = findChild(settingsWin, "volDownHotkeyText");
-        verify(volDownText.text === "Down", "UI should update to show new hotkey \"Down\"");
+        if (overlay.visible) overlay.bindKey("Down");
+        var volDownText = findChild(settingsWin, "volDownHotkeyText");
+        tryCompare(volDownText, "text", "Down", 2000, "UI should update to show new hotkey \"Down\"");
         
         settingsWin.visible = false;
     }
@@ -244,16 +204,11 @@ FlexMainTestCase {
         verify(settingsWin !== null, "settingsWindow should exist");
         
         settingsWin.visible = true;
-        wait(50);
-        
         tryVerify(function() { return findChild(settingsWin, "settingsTab3") !== null; }, 5000, "Playback tab should exist");
         var playbackTab = findChild(settingsWin, "settingsTab3");
         
         mouseClick(playbackTab);
-        wait(50);
-        
-        var hdrEnableCheckbox = findChild(settingsWin, "hdrEnableCheckbox");
-        verify(hdrEnableCheckbox !== null, "HDR enable checkbox should exist");
+        tryVerify(function() { return findChild(settingsWin, "hdrEnableCheckbox") !== null; }, 5000, "HDR enable checkbox should exist");
         
         var hdrEnableCommand = findChild(settingsWin, "hdrEnableCommand");
         verify(hdrEnableCommand !== null, "HDR enable command input should exist");

@@ -60,21 +60,16 @@ FlexMainTestCase {
         verify(!initialCollapsed, "Sidebar should not be collapsed initially")
         
         hamburgerButton.clicked()
-        wait(200)
-        verify(mainWindow.sidebarCollapsed, "Sidebar should be collapsed after clicking hamburger")
+        tryCompare(mainWindow, "sidebarCollapsed", true, 2000, "Sidebar should be collapsed after clicking hamburger")
         
         hamburgerButton.clicked()
-        wait(200)
-        verify(!mainWindow.sidebarCollapsed, "Sidebar should be expanded again")
+        tryCompare(mainWindow, "sidebarCollapsed", false, 2000, "Sidebar should be expanded again")
     }
 
     function test_17_home_multiple_libraries() {
         mainWindow.currentTab = 0;
-        wait(1500);
-        
-        verify(findChild(mainWindow, "homeView").homeLibrariesList.length === 2, "Home should have 2 library sections");
-        
-        var homeV = findChild(mainWindow, "homeView"); var lib1 = homeV.homeLibrariesList[0];
+        var homeV = findChild(mainWindow, "homeView");
+        tryVerify(function() { return homeV.homeLibrariesList.length === 2; }, 5000, "Home should have 2 library sections"); var lib1 = homeV.homeLibrariesList[0];
         var lib2 = homeV.homeLibrariesList[1];
         
         verify(lib1.id === "1" && lib1.title === "Test Movies", "First section should be Test Movies");
@@ -85,7 +80,6 @@ FlexMainTestCase {
 
     function test_18_click_movie_poster() {
         mainWindow.currentTab = 0;
-        wait(1000);
         
         var homeView = findChild(mainWindow, "homeView");
         verify(homeView !== null, "homeView should exist");
@@ -112,7 +106,6 @@ FlexMainTestCase {
         
         console.log("Clicking poster in recently added rail...");
         mouseClick(poster);
-        wait(1000);
         
         var movieDetailsView = findChild(mainWindow, "movieDetailsView");
         verify(movieDetailsView !== null, "Movie details view should exist");
@@ -120,17 +113,13 @@ FlexMainTestCase {
         tryVerify(function() { return mainWindow.currentTab === 3; }, 5000, "App should switch to Movie Details tab");
     }
 
-        function test_19_home_recently_added_rails() {
+    function test_19_home_recently_added_rails() {
         mainWindow.currentTab = 0;
-        wait(500);
         var homeView = findChild(mainWindow, "homeView");
         verify(homeView !== null, "homeView should exist");
         
-        var movieRail = findChild(homeView, "libraryRail_1");
-        verify(movieRail !== null, "Movie rail libraryRail_1 should exist");
-        
-        var seriesRail = findChild(homeView, "libraryRail_2");
-        verify(seriesRail !== null, "Series rail libraryRail_2 should exist");
+        tryVerify(function() { return findChild(homeView, "libraryRail_1") !== null; }, 5000, "Movie rail libraryRail_1 should exist");
+        tryVerify(function() { return findChild(homeView, "libraryRail_2") !== null; }, 5000, "Series rail libraryRail_2 should exist");
     }
 
     function test_20_movie_poster_delegate_extraction() {
@@ -162,7 +151,6 @@ FlexMainTestCase {
             function test_23_library_recommend_view_content() {
         mainWindow.loadLibraryContent("1", "Movies", "movie");
         mainWindow.currentTab = 1;
-        wait(500);
         var libraryView = findChild(mainWindow, "libraryView");
         verify(libraryView !== null, "libraryView should exist");
         var cwList = findChild(libraryView, "continueWatchingListLib");
@@ -175,7 +163,7 @@ FlexMainTestCase {
         var poster = raList.itemAtIndex(0);
         verify(poster !== null, "Poster should exist");
         mainWindow.height = 1500;
-        wait(200);
+        waitForRendering(mainWindow.contentItem);
         mouseClick(poster);
         mainWindow.height = 720;
         tryVerify(function() { return mainWindow.currentTab === 3; }, 5000, "App should switch to Details view after clicking a movie poster");
@@ -184,10 +172,8 @@ FlexMainTestCase {
     function test_24_collections_view_content() {
         mainWindow.loadLibraryContent("1", "Movies", "movie");
         mainWindow.currentTab = 1;
-        wait(500);
         var libraryView = findChild(mainWindow, "libraryView");
         libraryView.libraryTab = 1; // Collections
-        wait(200);
         var collGrid = findChild(libraryView, "collectionsGrid");
         verify(collGrid !== null, "Collections grid should exist");
         tryVerify(function() { return collGrid.count > 0; }, 5000, "Collections grid should have items");
@@ -204,7 +190,6 @@ FlexMainTestCase {
 
     function test_30_empty_state_visibility() {
         mainWindow.currentTab = 0
-        wait(1500)
         
         var homeView = findChild(mainWindow, "homeView")
         verify(homeView !== null, "HomeView should exist")
@@ -214,22 +199,22 @@ FlexMainTestCase {
         
         // Mock no libraries
         homeView.enabledLibraries = "{}"
-        wait(100)
-        verify(emptyState.visible, "Empty state should be visible when no libraries are enabled")
+        tryCompare(emptyState, "visible", true, 2000, "Empty state should be visible when no libraries are enabled")
         
         // Mock libraries
         homeView.enabledLibraries = '{"1": {"title": "Movies", "type": "movie"}}'
-        wait(100)
-        verify(!emptyState.visible, "Empty state should be hidden when libraries are enabled")
+        tryCompare(emptyState, "visible", false, 2000, "Empty state should be hidden when libraries are enabled")
     }
 
     function test_56_poster_episode_titles() {
         var qml = "import QtQuick; import QtQuick.Controls; import \"qrc:/qt/qml/flex_player_test_module/src/\" as App; ListView { width: 200; height: 300; model: ListModel { ListElement { type: \"episode\"; ratingKey: \"1000\"; grandparentTitle: \"Dinotrux\"; parentIndex: 3; index: 16; title: \"The Big Showdown\"; thumbUrl: \"\" } } delegate: App.MoviePosterDelegate {} }";
         var pvComponent = Qt.createQmlObject(qml, mainWindow, "test56");
         try {
-            wait(200);
-            var pTitle = findChild(pvComponent, "posterTitle");
-            verify(pTitle !== null, "posterTitle should exist");
+            var pTitle = null;
+            tryVerify(function() {
+                pTitle = findChild(pvComponent, "posterTitle");
+                return pTitle !== null;
+            }, 2000, "posterTitle should exist");
             verify(pTitle.text === "Dinotrux - S3", "Top title should be Dinotrux - S3. Actual: " + pTitle.text);
 
             var pSubTitle = findChild(pvComponent, "posterSubTitle");
@@ -250,8 +235,6 @@ FlexMainTestCase {
         
         // We can just verify the QRC path works without error.
         var img = Qt.createQmlObject("import QtQuick; Image { source: \"qrc:/qt/qml/flex_player/assets/flex_icon.svg\" }", mainWindow, "testImg");
-        wait(100);
-        // If it compiles and runs without QML errors, the asset is included in QRC correctly.
         verify(img !== null, "Image component should load");
         img.destroy();
     }
@@ -262,14 +245,12 @@ FlexMainTestCase {
         
         // 1. Home is selected
         mainWindow.currentTab = 0;
-        wait(200);
         
         var homeBtn = findChild(sidebar, "homeTabButton");
         var homeText = homeBtn.contentItem;
         
         mainWindow.sidebarCollapsed = false;
-        wait(200);
-        verify(homeBtn.text === "🏠 Home", "Home tab should explicitly include the house icon when expanded to match others");
+        tryCompare(homeBtn, "text", "🏠 Home", 2000, "Home tab should explicitly include the house icon when expanded to match others");
         
         verify(homeText.color.toString() === mainWindow.plexOrange.toString(), "Home tab should be orange when selected");
         
@@ -280,8 +261,6 @@ FlexMainTestCase {
         
         // 2. Click library
         mouseClick(libBtn1, libBtn1.width/2, libBtn1.height/2);
-        wait(200);
-        
         tryVerify(function() { return mainWindow.currentTab === 1; }, 5000, "Should switch to library");
         
         verify(libText1.color.toString() === mainWindow.plexOrange.toString(), "Library tab 1 should become orange after being clicked");
@@ -317,21 +296,15 @@ FlexMainTestCase {
         // Load Series
         mainWindow.loadLibraryContent("4", "Series", "show");
         mainWindow.currentTab = 1;
-        wait(200);
-        
-        verify(collectionsTab.visible === false, "Collections tab should be hidden for Series");
+        tryCompare(collectionsTab, "visible", false, 2000, "Collections tab should be hidden for Series");
         
         // Load Movies
         mainWindow.loadLibraryContent("1", "Movies", "movie");
-        wait(200);
-        
-        verify(collectionsTab.visible === true, "Collections tab should be visible for Movies");
+        tryCompare(collectionsTab, "visible", true, 2000, "Collections tab should be visible for Movies");
     }
 
     function test_66_home_global_recently_added_removed() {
         mainWindow.currentTab = 0;
-        wait(50);
-        
         var globalList = findChild(mainWindow, "globalRecentlyAddedList");
         verify(globalList === null, "Global Recently Added list should be removed from Home page to avoid duplication");
     }
@@ -343,36 +316,33 @@ FlexMainTestCase {
         // Load Movies and switch to Collections tab
         mainWindow.loadLibraryContent("1", "Movies", "movie");
         mainWindow.currentTab = 1;
-        wait(200);
         libraryView.libraryTab = 1; // Collections
-        wait(200);
-        verify(libraryView.libraryTab === 1, "Should be on Collections tab");
+        tryCompare(libraryView, "libraryTab", 1, 2000, "Should be on Collections tab");
         
         // Switch to Series
         mainWindow.loadLibraryContent("4", "Series", "show");
-        wait(200);
-        
-        verify(libraryView.libraryTab === 0, "Library view should automatically reset to Recommended (0) when switching to Series");
+        tryCompare(libraryView, "libraryTab", 0, 2000, "Library view should automatically reset to Recommended (0) when switching to Series");
     }
 
     function test_67_multi_library_home_rails() {
         mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:32400", true);
         mainWindow.startupLogic();
         mainWindow.currentTab = 0;
-        wait(500);
         
         var homeView = findChild(mainWindow, "homeView");
         verify(homeView !== null, "Home view should exist");
         
 
-        var movieRail = findChild(homeView, "libraryRail_1"); 
-        verify(movieRail !== null, "Movie LibraryRail should be found");
+        var movieRail = null;
+        tryVerify(function() {
+            movieRail = findChild(homeView, "libraryRail_1");
+            return movieRail !== null;
+        }, 5000, "Movie LibraryRail should be found");
         compare(movieRail.lastFetchedEndpoint, "/library/sections/1/all?type=1&sort=addedAt:desc", "Movie rail endpoint should be correct");
         verify(movieRail.serverUrl === "", "Movie rail primary server should dynamically fallback to connectionManager by having empty serverUrl");
 
         var movieModel = findChild(movieRail, "delegateRecentModel");
         verify(movieModel !== null, "Movie rail model should be found");
-        wait(100);
         
         var movieList = findChild(movieRail, "recentlyAddedList");
         tryVerify(function() { return movieList.count > 0; }, 5000, "Movie rail should show items");
@@ -386,7 +356,6 @@ FlexMainTestCase {
 
         var seriesModel = findChild(seriesRail, "delegateRecentModel");
         verify(seriesModel !== null, "Series rail model should be found");
-        wait(100);
         
         var seriesList = findChild(seriesRail, "recentlyAddedList");
         tryVerify(function() { return seriesList.count > 0; }, 5000, "Series rail should show items");
@@ -422,13 +391,14 @@ FlexMainTestCase {
         
         mainWindow.startupLogic();
         
-        wait(500);
-        
         var sidebar = findChild(mainWindow, "sidebarView");
         verify(sidebar !== null, "Sidebar should exist");
         
-        var btn10 = findChild(sidebar, "libTabButton_omv_10");
-        verify(btn10 !== null, "btn10 should exist");
+        var btn10 = null;
+        tryVerify(function() {
+            btn10 = findChild(sidebar, "libTabButton_omv_10");
+            return btn10 !== null;
+        }, 5000, "btn10 should exist");
         verify(btn10.text.indexOf("Movies (omv)") !== -1, "Button 10 should have server name 'omv'");
         
         var btn11 = findChild(sidebar, "libTabButton_omv_11");
@@ -455,35 +425,28 @@ FlexMainTestCase {
         mainWindow.appSettings.enabledLibraries = JSON.stringify(fakeEnabled);
         mainWindow.appSettings.serverList = JSON.stringify([{name: "Server 1", enabled: true, connections: [{address: "127.0.0.1", port: 32400, local: true}]}, {name: "Server 2", enabled: true, connections: [{address: "127.0.0.1", port: 32401, local: true}]}]);
         mainWindow.startupLogic();
-        wait(500);
 
         var sidebar = findChild(mainWindow, "sidebarView");
         verify(sidebar !== null, "Sidebar should exist");
 
-        var btnS1 = findChild(sidebar, "libTabButton_server1_100");
-        verify(btnS1 !== null, "Button for Server 1 should exist");
-
-        var btnS2 = findChild(sidebar, "libTabButton_server2_200");
-        verify(btnS2 !== null, "Button for Server 2 should exist");
+        var btnS1 = null;
+        var btnS2 = null;
+        tryVerify(function() {
+            btnS1 = findChild(sidebar, "libTabButton_server1_100");
+            btnS2 = findChild(sidebar, "libTabButton_server2_200");
+            return btnS1 !== null && btnS2 !== null && btnS1.y !== btnS2.y;
+        }, 5000, "Buttons for Server 1 and Server 2 should exist and be laid out");
+        waitForRendering(sidebar);
 
         // Click Server 1 Library
-        console.log("Clicking Server 1 Library...");
         mouseClick(btnS1, btnS1.width / 2, btnS1.height / 2);
-        wait(200);
-
+        tryCompare(mainWindow.controller, "currentLibraryUniqueId", "server1_100", 5000, "Global Controller should track unique ID for Server 1");
         verify(mainWindow.controller.currentServerUrl === "", "Global Controller primary server should dynamically fallback to connectionManager by having empty currentServerUrl");
-        verify(mainWindow.controller.currentLibraryUniqueId === "server1_100", "Global Controller should track unique ID for Server 1");
-        
-        // Wait for fetch
-        wait(100);
         
         // Click Server 2 Library
-        console.log("Clicking Server 2 Library...");
         mouseClick(btnS2, btnS2.width / 2, btnS2.height / 2);
-        wait(200);
-
+        tryCompare(mainWindow.controller, "currentLibraryUniqueId", "server2_200", 5000, "Global Controller should track unique ID for Server 2");
         verify(mainWindow.controller.currentServerUrl === "http://10.0.0.2:32400", "Global Controller should have routed to Server 2 IP");
-        verify(mainWindow.controller.currentLibraryUniqueId === "server2_200", "Global Controller should track unique ID for Server 2");
 
         // Cleanup
         mainWindow.appSettings.enabledLibraries = "{}";
@@ -525,7 +488,7 @@ FlexMainTestCase {
         settingsWindow.localServersList = fakeServers;
         settingsWindow.testAndSetBestConnection(fakeServers[0]);
         
-        // tryVerify(function() { return settingsWindow.connectionState === 2; }, 5000, "SettingsWindow should hit state 2 (Connected)");
+        tryCompare(settingsWindow, "connectionState", 2, 5000, "SettingsWindow should hit state 2 (Connected)");
         
         // Check if the property binding trickled down to the library checkbox model
         var foundCheckboxes = false;
@@ -551,31 +514,37 @@ FlexMainTestCase {
         mainWindow.testAppSettings.token = "test_token" // Global token doesn't match shared_token_123
         
         mainWindow.startupLogic()
-        wait(500)
-        
         mainWindow.loadLibraryContent("1", "Shared Movies", "movie", "https://127.0.0.1:32400", "Shared_Server_1", "shared_token_123")
         mainWindow.currentTab = 1 // Library Recommend View
-        wait(500)
         
         var recommendView = findChild(mainWindow, "libraryView")
         var libraryTabBtn = findChild(recommendView, "libraryTab")
-        mouseClick(libraryTabBtn)
-        wait(500)
+        tryVerify(function() { return recommendView.visible && libraryTabBtn !== null && libraryTabBtn.visible; }, 5000)
+        waitForRendering(recommendView)
+        mouseClick(libraryTabBtn, libraryTabBtn.width / 2, libraryTabBtn.height / 2)
+        tryCompare(recommendView, "libraryTab", 2, 5000)
         
         var browserView = findChild(recommendView, "libraryBrowserView")
         verify(browserView !== null, "Browser view should load for shared library")
         
-        var addAdvMouse = findChild(recommendView, "addAdvancedFilterMouse")
+        var addAdvMouse = null
+        tryVerify(function() {
+            addAdvMouse = findChild(recommendView, "addAdvancedFilterMouse")
+            return addAdvMouse !== null && addAdvMouse.visible
+        }, 5000)
+        waitForRendering(addAdvMouse)
         mouseClick(addAdvMouse)
-        wait(500)
-        var valInput = findChild(recommendView, "advValueInput")
+        var valInput = null
+        tryVerify(function() {
+            valInput = findChild(recommendView, "advValueInput")
+            return valInput !== null
+        }, 5000)
         valInput.text = "Matrix"
-        wait(500)
         
         var saveAsBtn = findChild(recommendView, "saveAsBtn")
         verify(saveAsBtn !== null, "saveAsBtn should exist in the DOM")
         
-        verify(!saveAsBtn.visible, "Save As button MUST be hidden for shared libraries to prevent 403 errors!")
+        tryCompare(saveAsBtn, "visible", false, 2000, "Save As button MUST be hidden for shared libraries to prevent 403 errors!")
         console.log("Shared library restrictions applied successfully in headless test.")
     }
 
@@ -601,7 +570,6 @@ FlexMainTestCase {
         mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:9999", false); // Force offline
         
         mainWindow.startupLogic();
-        wait(1000);
         
         // 2. Verify Sidebar UI states
         var sidebar = findChild(mainWindow, "sidebarView");
@@ -624,19 +592,14 @@ FlexMainTestCase {
         verify(onlineBtn !== null, "onlineBtn should exist");
         verify(offlineBtn !== null, "offlineBtn should exist");
         
-        // The text should reflect the offline state
-        console.warn("DEBUG offlineBtn text is: '" + offlineBtn.text + "'");
-        console.warn("DEBUG mServerName is: " + offlineBtn.mServerName);
-        console.warn("DEBUG serverNode is: " + offlineBtn.serverNode);
-        if (offlineBtn.serverNode) console.warn("DEBUG isOnline: " + offlineBtn.serverNode.isOnline);
-        
-        verify(onlineBtn.contentItem.text.indexOf("❌") === -1, "Online server should not have disconnected icon");
-        verify(offlineBtn.contentItem.text.indexOf("❌") !== -1, "Offline server MUST have disconnected icon in sidebar");
+        tryVerify(function() {
+            return onlineBtn.contentItem.text.indexOf("❌") === -1 && offlineBtn.contentItem.text.indexOf("❌") !== -1;
+        }, 5000, "Offline server MUST have disconnected icon in sidebar and online server must not");
         
         // 3. Verify interaction blocking in sidebar
         mainWindow.currentTab = 0; // Home tab
         mouseClick(offlineBtn);
-        wait(500);
+        waitForRendering(mainWindow.contentItem);
         
         verify(mainWindow.currentTab === 0, "Clicking an offline library in the sidebar should do nothing (blocked)");
         
@@ -660,7 +623,6 @@ FlexMainTestCase {
         for (var k = 0; k < offlineRail.children.length; k++) {
             if (offlineRail.children[k].toString().indexOf("ServerOfflineOverlay") !== -1) {
                 foundOverlay = true;
-                // overlay is injected, visibility depends on rail visibility which might be hidden if 0 items
                 break;
             }
         }
@@ -671,7 +633,7 @@ FlexMainTestCase {
         tryVerify(function() { return mainWindow.currentTab === 1; }, 5000, "Should navigate to online library");
         
         mainWindow.loadLibraryContent("2", "Offline Movies", "movie", "https://127.0.0.1:9999", "offline_lib", "mockToken", "Offline Server");
-        wait(1000);
+        waitForRendering(mainWindow.contentItem);
         
         var recommendView = findChild(mainWindow, "libraryView");
         var browserView = findChild(recommendView, "libraryBrowserView");

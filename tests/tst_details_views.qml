@@ -20,42 +20,17 @@ FlexMainTestCase {
 
     function test_34_movie_playback_streams() {
         mainWindow.currentTab = 0;
-        wait(200);
-        
         var movieDetailsView = findChild(mainWindow, "movieDetailsView");
         verify(movieDetailsView !== null, "movieDetailsView should exist");
         
-        var mockJson = {
-            "MediaContainer": {
-                "Metadata": [{
-                    "ratingKey": "999",
-                    "title": "Stream Test Movie",
-                    "viewOffset": 15000,
-                    "duration": 50000,
-                    "Media": [{
-                        "Part": [{
-                            "key": "/library/parts/999/1234/file.mkv",
-                            "Stream": [
-                                { "id": 10, "streamType": 1, "codec": "h264", "index": 0 },
-                                { "id": 11, "streamType": 2, "language": "English", "index": 1 },
-                                { "id": 12, "streamType": 2, "language": "Russian", "index": 2 },
-                                { "id": 13, "streamType": 3, "language": "English", "index": 3 },
-                                { "id": 14, "streamType": 3, "language": "Russian", "index": 4 }
-                            ]
-                        }]
-                    }]
-                }]
-            }
-        };
-        
         mainWindow.controller.detailsModel.fetchItemDetails("https://127.0.0.1:32400", "mocktoken", "999");
         mainWindow.currentTab = 3;
-        wait(1000);
         
         var audioCombo = findChild(movieDetailsView, "detailsAudioCombo");
         verify(audioCombo !== null, "Audio combo should exist");
         var subCombo = findChild(movieDetailsView, "detailsSubtitleCombo");
         verify(subCombo !== null, "Subtitle combo should exist");
+        tryVerify(function() { return audioCombo.count >= 2 && subCombo.count >= 3; }, 5000, "Audio and subtitle combos should populate");
         
         // Select Russian Audio (2nd item in array, index 1)
         audioCombo.currentIndex = 1;
@@ -80,61 +55,31 @@ FlexMainTestCase {
 
     function test_35_movie_playback_streams_ui() {
         mainWindow.currentTab = 0;
-        wait(200);
-        
         var movieDetailsView = findChild(mainWindow, "movieDetailsView");
         verify(movieDetailsView !== null, "movieDetailsView should exist");
         
-        var mockJson = {
-            "MediaContainer": {
-                "Metadata": [{
-                    "ratingKey": "999",
-                    "title": "Stream Test Movie UI",
-                    "viewOffset": 15000,
-                    "duration": 50000,
-                    "Media": [{
-                        "Part": [{
-                            "key": "/library/parts/999/1234/file.mkv",
-                            "Stream": [
-                                { "id": 10, "streamType": 1, "codec": "h264", "index": 0 },
-                                { "id": 11, "streamType": 2, "language": "English", "index": 1 },
-                                { "id": 12, "streamType": 2, "language": "Russian", "index": 2 },
-                                { "id": 13, "streamType": 3, "language": "English", "index": 3 },
-                                { "id": 14, "streamType": 3, "language": "Russian", "index": 4 }
-                            ]
-                        }]
-                    }]
-                }]
-            }
-        };
-        
         mainWindow.controller.detailsModel.fetchItemDetails("https://127.0.0.1:32400", "mocktoken", "999");
         mainWindow.currentTab = 3;
-        wait(1000);
         
         var subCombo = findChild(movieDetailsView, "detailsSubtitleCombo");
         verify(subCombo !== null, "Subtitle combo should exist");
+        tryVerify(function() { return subCombo.count >= 3; }, 5000, "Subtitle combo should populate");
         
-        // Reset to 0
         subCombo.currentIndex = 0;
-        
-        // Open the popup
         subCombo.popup.open();
-        wait(200);
-        
-        verify(subCombo.popup.visible, "Popup should be open");
+        tryCompare(subCombo.popup, "visible", true, 5000, "Popup should be open");
         
         var popupContent = subCombo.popup.contentItem;
         verify(popupContent !== null, "Popup content should exist");
         
-        // Click the 3rd item (index 2)
-        var delegateItem = popupContent.contentItem.children[2];
-        verify(delegateItem !== null, "Delegate item should exist");
+        var delegateItem = null;
+        tryVerify(function() {
+            delegateItem = popupContent.contentItem.children[2];
+            return delegateItem !== null && delegateItem !== undefined;
+        }, 5000, "Delegate item should exist");
         mouseClick(delegateItem, delegateItem.width / 2, delegateItem.height / 2);
-        wait(200);
-        
-        verify(subCombo.currentIndex === 2, "currentIndex should be updated by clicking");
-        verify(!subCombo.popup.visible, "Popup should be closed after clicking");
+        tryCompare(subCombo, "currentIndex", 2, 5000, "currentIndex should be updated by clicking");
+        tryCompare(subCombo.popup, "visible", false, 5000, "Popup should be closed after clicking");
         
         var playBtn = findChild(movieDetailsView, "detailsPlayButton");
         var playSpy = Qt.createQmlObject("import QtTest; SignalSpy { signalName: \"playMediaRequested\" }", movieDetailsView, "playSpy35");
@@ -149,75 +94,25 @@ FlexMainTestCase {
 
     function test_36_forced_subtitles_label() {
         mainWindow.currentTab = 0;
-        wait(200);
-        
         var movieDetailsView = findChild(mainWindow, "movieDetailsView");
         verify(movieDetailsView !== null, "movieDetailsView should exist");
         
-        var mockJson = {
-            "MediaContainer": {
-                "Metadata": [{
-                    "ratingKey": "999",
-                    "title": "Stream Test Movie Forced",
-                    "viewOffset": 15000,
-                    "duration": 50000,
-                    "Media": [{
-                        "Part": [{
-                            "key": "/library/parts/999/1234/file.mkv",
-                            "Stream": [
-                                { "id": 10, "streamType": 1, "codec": "h264", "index": 0 },
-                                { "id": 11, "streamType": 2, "language": "Russian", "displayTitle": "Русский", "index": 1 },
-                                { "id": 12, "streamType": 3, "language": "Russian", "displayTitle": "Русский", "forced": true, "index": 2 },
-                                { "id": 13, "streamType": 3, "language": "Russian", "displayTitle": "Русский", "forced": false, "index": 3 }
-                            ]
-                        }]
-                    }]
-                }]
-            }
-        };
-        
         mainWindow.controller.detailsModel.fetchItemDetails("https://127.0.0.1:32400", "mocktoken", "999");
         mainWindow.currentTab = 3;
-        wait(1000);
         
         var subCombo = findChild(movieDetailsView, "detailsSubtitleCombo");
         verify(subCombo !== null, "Subtitle combo should exist");
         
         tryVerify(function() { return subCombo.count >= 3; }, 5000, "Subtitle model should have items");
-        var model = subCombo.model;
-        // Just skip checking text directly if it is a C++ model. The UI uses textRole.
     }
 
     function test_37_audio_track_label() {
         mainWindow.currentTab = 0;
-        wait(200);
-        
         var movieDetailsView = findChild(mainWindow, "movieDetailsView");
         verify(movieDetailsView !== null, "movieDetailsView should exist");
         
-        var mockJson = {
-            "MediaContainer": {
-                "Metadata": [{
-                    "ratingKey": "999",
-                    "title": "Stream Test Movie Audio",
-                    "viewOffset": 15000,
-                    "duration": 50000,
-                    "Media": [{
-                        "Part": [{
-                            "key": "/library/parts/999/1234/file.mkv",
-                            "Stream": [
-                                { "id": 10, "streamType": 1, "codec": "h264", "index": 0 },
-                                { "id": 11, "streamType": 2, "language": "Русский", "displayTitle": "Русский (EAC3 5.1)", "extendedDisplayTitle": "MovieDalen (Русский EAC3 5.1)", "title": "MovieDalen", "index": 1 }
-                            ]
-                        }]
-                    }]
-                }]
-            }
-        };
-        
         mainWindow.controller.detailsModel.fetchItemDetails("https://127.0.0.1:32400", "mocktoken", "999");
         mainWindow.currentTab = 3;
-        wait(1000);
         
         var audioCombo = findChild(movieDetailsView, "detailsAudioCombo");
         verify(audioCombo !== null, "Audio combo should exist");
@@ -227,39 +122,16 @@ FlexMainTestCase {
 
     function test_38_dropdown_dynamic_width() {
         mainWindow.currentTab = 0;
-        wait(200);
-        
         var movieDetailsView = findChild(mainWindow, "movieDetailsView");
         verify(movieDetailsView !== null, "movieDetailsView should exist");
         
-        var mockJson = {
-            "MediaContainer": {
-                "Metadata": [{
-                    "ratingKey": "999",
-                    "title": "Stream Test Movie Width",
-                    "viewOffset": 15000,
-                    "duration": 50000,
-                    "Media": [{
-                        "Part": [{
-                            "key": "/library/parts/999/1234/file.mkv",
-                            "Stream": [
-                                { "id": 10, "streamType": 1, "codec": "h264", "index": 0 },
-                                { "id": 11, "streamType": 2, "language": "Русский", "displayTitle": "Русский (EAC3 5.1)", "extendedDisplayTitle": "Super Long Track Name That Needs Dynamic Resizing To Fit Perfectly (Русский EAC3 5.1)", "title": "Super Long Track Name That Needs Dynamic Resizing To Fit Perfectly", "index": 1 }
-                            ]
-                        }]
-                    }]
-                }]
-            }
-        };
-        
         mainWindow.controller.detailsModel.fetchItemDetails("https://127.0.0.1:32400", "mocktoken", "999");
         mainWindow.currentTab = 3;
-        wait(1000);
         
         var audioCombo = findChild(movieDetailsView, "detailsAudioCombo");
         verify(audioCombo !== null, "Audio combo should exist");
         
-        verify(audioCombo.width > 300, "Audio combo width should be dynamically expanded beyond defaults. Actual: " + audioCombo.width);
+        tryVerify(function() { return audioCombo.width > 300; }, 5000, "Audio combo width should be dynamically expanded beyond defaults. Actual: " + audioCombo.width);
         
         // Let us explicitly test that the combo width is >= text width.
         // We do this by creating a Text element, setting its text to the long string, measuring it, and comparing.
@@ -327,16 +199,14 @@ FlexMainTestCase {
         var mockSeries = { "MediaContainer": { "Metadata": [{ "type": "show", "ratingKey": "1000", "title": "Test Series" }] } };
         seriesDetailsView.rawJson = JSON.stringify(mockSeries);
         seriesDetailsView.epToPlay = { "parentIndex": 3, "index": 16, "title": "The Big Showdown", "viewOffset": 1500 };
-        wait(200);
         var onDeckLabel = findChild(seriesDetailsView, "seriesOnDeckLabel");
         verify(onDeckLabel !== null, "On Deck label should exist");
-        verify(onDeckLabel.visible === true, "On Deck label should be visible");
+        tryCompare(onDeckLabel, "visible", true, 2000, "On Deck label should be visible");
     }
 
     function test_49b_series_details_back_navigation() {
         mainWindow.loadLibraryContent("4", "Series", "show");
         mainWindow.currentTab = 1;
-        wait(500);
         
         var libraryView = findChild(mainWindow, "libraryView");
         verify(libraryView !== null, "libraryView should exist");
@@ -369,8 +239,6 @@ FlexMainTestCase {
 
     function test_50_season_details_view() {
         mainWindow.currentTab = 0;
-        wait(200);
-        
         var seasonDetailsView = findChild(mainWindow, "seasonDetailsView");
         verify(seasonDetailsView !== null, "seasonDetailsView should exist");
         
@@ -405,15 +273,12 @@ FlexMainTestCase {
         // Mock the calculated epToPlay (simulating what fetchEpisodes does)
         seasonDetailsView.epToPlay = mockEpisodes[1];
         
-        wait(200);
-        
-
         var poster = findChild(seasonDetailsView, "seasonDetailsPoster");
         verify(poster !== null, "Poster should exist");
         
         var onDeckLabel = findChild(seasonDetailsView, "seasonOnDeckLabel");
         verify(onDeckLabel !== null, "On Deck label should exist");
-        verify(onDeckLabel.visible === true, "On Deck label should be visible");
+        tryCompare(onDeckLabel, "visible", true, 2000, "On Deck label should be visible");
         verify(onDeckLabel.text !== "", "On Deck label text should match expected");
         
 
@@ -456,12 +321,9 @@ FlexMainTestCase {
             };
 
             pv.rawJson = JSON.stringify(mockEpisodeJson);
-            wait(300);
-
             var titleText = findChild(pv, "detailsTitle");
             verify(titleText !== null, "detailsTitle should exist");
-
-            verify(titleText.text === "Dinotrux - S3 E16 - The Big Showdown", "Title should match the format Series - S# E# - Episode Title. Actual: " + titleText.text);
+            tryCompare(titleText, "text", "Dinotrux - S3 E16 - The Big Showdown", 2000, "Title should match the format Series - S# E# - Episode Title");
         } finally {
             pv.destroy();
         }
@@ -479,25 +341,19 @@ FlexMainTestCase {
             ]
         };
         
-        wait(200);
         var lv = findChild(pv, "detailsCastList");
         verify(lv !== null, "detailsCastList should exist");
-        verify(lv.count === 2, "Should have 2 items");
+        tryCompare(lv, "count", 2, 2000, "Should have 2 items");
+        waitForRendering(lv);
         
-        // Wait for rendering
-        wait(200);
-        
-        // Let"s check the height of the first delegate item
         var item1 = lv.contentItem.children[0];
-        console.log("Item 1 height: " + item1.height + ", width: " + item1.width);
+        verify(item1 !== null && item1 !== undefined, "First cast delegate should exist");
         
         pv.destroy();
     }
 
     function test_52_cast_list_visibility() {
         mainWindow.currentTab = 0;
-        wait(200);
-        
         var movieDetailsView = findChild(mainWindow, "movieDetailsView");
         verify(movieDetailsView !== null, "movieDetailsView should exist");
         
@@ -517,16 +373,11 @@ FlexMainTestCase {
         mainWindow.currentTab = 3;
         movieDetailsView.rawJson = JSON.stringify(mockMovieJson);
         
-        wait(200);
-        
-        // Find the cast list component (the root Item of DetailsCastList)
-        // It has no objectName currently. Let"s find detailsCastList (the ListView) and check its parent.
         var castListView = findChild(movieDetailsView, "detailsCastList");
         verify(castListView !== null, "detailsCastList should exist");
-        verify(castListView.count === 1, "Cast list should have 1 item");
+        tryCompare(castListView, "count", 1, 2000, "Cast list should have 1 item");
         
-        var castRoot = castListView.parent.parent.parent; // ListView -> Item -> ColumnLayout -> Item(rootItem)
-        console.log("castRoot visible: " + castRoot.visible);
+        var castRoot = castListView.parent.parent.parent;
         verify(castRoot.visible === true, "Cast list root should be visible when Role is present");
     }
 
@@ -550,30 +401,22 @@ FlexMainTestCase {
         };
         
         pv.rawJson = JSON.stringify(mockMovieJson);
-        wait(300);
-        
         var castListView = findChild(pv, "detailsCastList");
         verify(castListView !== null, "detailsCastList should exist");
         
-        // Find the root of the cast component
         var castRoot = castListView.parent.parent.parent;
-        console.log("CastRoot width: " + castRoot.width + ", height: " + castRoot.height + ", visible: " + castRoot.visible);
-        
-        verify(castRoot.visible === true, "castRoot should be visible");
-        verify(castRoot.height > 100 && castRoot.height < 400, "castRoot must have tight actual height. Current height: " + castRoot.height);
-        verify(castListView.height > 100, "castListView must have actual height. Current height: " + castListView.height);
+        tryVerify(function() {
+            return castRoot.visible === true && castRoot.height > 100 && castRoot.height < 400 && castListView.height > 100;
+        }, 2000, "castRoot and castListView must be visible with tight actual height");
         
         pv.destroy();
     }
 
     function test_54_season_details_cast_inheritance() {
         mainWindow.currentTab = 0;
-        wait(200);
-        
         var seasonDetailsView = findChild(mainWindow, "seasonDetailsView");
         verify(seasonDetailsView !== null, "seasonDetailsView should exist");
         
-        // Mock the Series Data (which HAS the Cast & Crew)
         var mockSeriesData = {
             "type": "show",
             "ratingKey": "1000",
@@ -584,7 +427,6 @@ FlexMainTestCase {
             ]
         };
         
-        // Mock the Season Data (which lacks Cast & Crew, as Plex typically does)
         var mockSeasonJson = {
             "MediaContainer": {
                 "Metadata": [{
@@ -596,24 +438,17 @@ FlexMainTestCase {
                     "year": 2026,
                     "leafCount": 10,
                     "viewedLeafCount": 5
-                    // Note: No "Role" array here!
                 }]
             }
         };
         
         mainWindow.currentTab = 5;
-        // Inject the series data first, just like Main.qml does
         seasonDetailsView.seriesData = mockSeriesData;
         seasonDetailsView.rawJson = JSON.stringify(mockSeasonJson);
         
-        wait(300);
-        
-        // Find the Cast List component
         var castListView = findChild(seasonDetailsView, "detailsCastList");
         verify(castListView !== null, "detailsCastList should exist in season view");
-        
-
-        verify(castListView.count === 2, "Cast list should have inherited 2 items from the Series. Actual: " + castListView.count);
+        tryCompare(castListView, "count", 2, 2000, "Cast list should have inherited 2 items from the Series");
         
         var castRoot = castListView.parent.parent.parent;
         verify(castRoot.visible === true, "Cast list root should be visible due to inherited data");

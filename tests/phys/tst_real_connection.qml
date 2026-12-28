@@ -451,7 +451,8 @@ TestCase {
         var folderNodeIndex = -1;
         for (var k = 0; k < treeView.count; k++) {
             var tn = treeView.itemAtIndex(k);
-            if (tn && tn.children[0] && tn.children[0].children[0] && tn.children[0].children[0].children[0] && tn.children[0].children[0].children[0].text.indexOf("+") !== -1) {
+            var iconNode = tn ? findChild(tn, "treeNodeIcon") : null;
+            if (iconNode && iconNode.text.indexOf("+") !== -1) {
                 folderNode = tn;
                 folderNodeIndex = k;
                 break;

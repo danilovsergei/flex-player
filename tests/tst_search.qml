@@ -8,8 +8,6 @@ FlexMainTestCase {
 
     function dummy_70() {
         mainWindow.height = 720;
-        wait(500);
-
         tryVerify(function() { return mainWindow.currentTab === 3; }, 5000, "App should switch to Movie Details tab");
         
         // Now the critical check: Did it route the details fetch to the correct server?
@@ -30,7 +28,6 @@ FlexMainTestCase {
             {name: "Server 2", enabled: true, accessToken: "server2-token", connections: [{address: "127.0.0.1", port: 32401, local: true}]}
         ]);
         mainWindow.startupLogic();
-        wait(500);
 
         var topToolbar = findChild(mainWindow, "topToolbar");
         verify(topToolbar !== null, "Top toolbar should exist");
@@ -38,22 +35,19 @@ FlexMainTestCase {
         var searchField = findChild(topToolbar, "searchField");
         verify(searchField !== null, "Search field should exist");
 
-        // Type query
         searchField.text = "Test";
         var searchDebounce = findChild(searchField, "searchDebounce");
         verify(searchDebounce !== null, "Search debounce timer should exist");
         searchDebounce.restart();
-        
-        wait(2000); // Wait for debounce and network
 
         var searchPopup = findChild(searchField, "searchPopup");
         verify(searchPopup !== null, "Search popup should exist");
-        verify(searchPopup.opened, "Search popup should be opened");
+        tryCompare(searchPopup, "opened", true, 5000, "Search popup should be opened");
 
         var searchPopupList = findChild(searchPopup, "searchPopupList");
         verify(searchPopupList !== null, "Search popup list should exist");
         
-        tryVerify(function() { console.log("Search count: " + searchPopupList.count); return searchPopupList.count === 12; }, 5000, "Search popup should show 12 results from 2 servers");
+        tryVerify(function() { return searchPopupList.count === 12; }, 5000, "Search popup should show 12 results from 2 servers");
 
         // Click an actual Server 2 movie delegate and verify its distinct serverToken flows end-to-end
         var searchModel = mainWindow.controller.searchResultsModel;
@@ -102,23 +96,20 @@ FlexMainTestCase {
             {name: "Server 2", enabled: true, accessToken: "server2-token", connections: [{address: "127.0.0.1", port: 32401, local: true}]}
         ]);
         mainWindow.startupLogic();
-        wait(500);
 
         var topToolbar = findChild(mainWindow, "topToolbar");
         var searchField = findChild(topToolbar, "searchField");
         searchField.text = "Test";
         var searchDebounce = findChild(searchField, "searchDebounce");
         searchDebounce.restart();
-        wait(2000);
         
         var searchPopup = findChild(searchField, "searchPopup");
+        tryCompare(searchPopup, "opened", true, 5000);
         var moreBtn = findChild(searchPopup, "moreResultsBtn");
         verify(moreBtn !== null, "More results button should exist");
         
         searchPopup.moreResultsClicked("Test");
-        wait(500);
-        
-        verify(mainWindow.currentTab === 6, "App should switch to Search Results tab");
+        tryCompare(mainWindow, "currentTab", 6, 5000, "App should switch to Search Results tab");
         
         var searchResultsView = findChild(mainWindow, "searchResultsView");
         verify(searchResultsView !== null, "Search Results View should exist");
@@ -128,15 +119,13 @@ FlexMainTestCase {
         
         tryVerify(function() { return grid.count === 12; }, 5000, "Search results grid should show all 12 results");
 
-        // Click first item in Grid
+        tryVerify(function() { return grid.itemAtIndex(0) !== null; }, 5000, "Poster should exist in search results grid");
         var poster = grid.itemAtIndex(0);
-        verify(poster !== null, "Poster should exist in search results grid");
         
-        // Simulate click
         mouseClick(poster, poster.width / 2, poster.height / 2);
-        wait(500);
-        
-        verify(mainWindow.currentTab === 3 || mainWindow.currentTab === 8 || mainWindow.currentTab === 4 || mainWindow.currentTab === 5, "App should switch to a Details tab");
+        tryVerify(function() {
+            return mainWindow.currentTab === 3 || mainWindow.currentTab === 8 || mainWindow.currentTab === 4 || mainWindow.currentTab === 5;
+        }, 5000, "App should switch to a Details tab");
         
         // Cleanup
         mainWindow.appSettings.enabledLibraries = "{}";
@@ -153,54 +142,41 @@ FlexMainTestCase {
             {name: "Server 2", enabled: true, accessToken: "server2-token", connections: [{address: "127.0.0.1", port: 32401, local: true}]}
         ]);
         mainWindow.startupLogic();
-        wait(500);
 
         var topToolbar = findChild(mainWindow, "topToolbar");
         var searchField = findChild(topToolbar, "searchField");
         searchField.text = "TestFilter";
         var searchDebounce = findChild(searchField, "searchDebounce");
         searchDebounce.restart();
-        wait(2000);
         
         var searchPopup = findChild(searchField, "searchPopup");
-        var moreBtn = findChild(searchPopup, "moreResultsBtn");
+        tryCompare(searchPopup, "opened", true, 5000);
         searchPopup.moreResultsClicked("TestFilter");
-        wait(500);
-        
-        verify(mainWindow.currentTab === 6, "App should switch to Search Results tab");
+        tryCompare(mainWindow, "currentTab", 6, 5000, "App should switch to Search Results tab");
         var searchResultsView = findChild(mainWindow, "searchResultsView");
         var grid = findChild(searchResultsView, "searchResultsGrid");
         
-        // 8 types of results * 2 servers = 16
-        tryVerify(function() { console.log("Grid count is: " + grid.count); return grid.count === 12; }, 5000, "Search results grid should show 12 total results initially");
+        tryVerify(function() { return grid.count === 12; }, 5000, "Search results grid should show 12 total results initially");
 
-        // Click on "Episodes" filter
         var episodesFilterBtn = findChild(searchResultsView, "filterBtn_Episodes");
         verify(episodesFilterBtn !== null, "Episodes filter button should exist");
         
         mouseClick(episodesFilterBtn, episodesFilterBtn.width / 2, episodesFilterBtn.height / 2);
-        wait(500);
-        
+        waitForRendering(searchResultsView);
         if (searchResultsView.currentFilter !== "Episodes") {
-            console.log("Mouse click failed, forcing property...");
             searchResultsView.currentFilter = "Episodes";
-            wait(500);
         }
         
-        // 1 episode * 2 servers = 2
         tryVerify(function() { return grid.count === 2; }, 5000, "Search results grid should show 2 episodes");
         
-        // Click on "Top results" filter to go back
         var topResultsFilterBtn = findChild(searchResultsView, "filterBtn_Topresults");
         mouseClick(topResultsFilterBtn, topResultsFilterBtn.width / 2, topResultsFilterBtn.height / 2);
-        wait(500);
-        
+        waitForRendering(searchResultsView);
         if (searchResultsView.currentFilter !== "Top results") {
             searchResultsView.currentFilter = "Top results";
-            wait(500);
         }
         
-        tryVerify(function() { return grid.count === 12; }, 5000, "Search results grid should show 16 total results again");
+        tryVerify(function() { return grid.count === 12; }, 5000, "Search results grid should show 12 total results again");
 
         // Cleanup
         mainWindow.appSettings.enabledLibraries = "{}";
@@ -217,20 +193,17 @@ FlexMainTestCase {
             {name: "Server 2", enabled: true, accessToken: "server2-token", connections: [{address: "127.0.0.1", port: 32401, local: true}]}
         ]);
         mainWindow.startupLogic();
-        wait(500);
 
         var topToolbar = findChild(mainWindow, "topToolbar");
         var searchField = findChild(topToolbar, "searchField");
         searchField.text = "LibraryFilter";
         var searchDebounce = findChild(searchField, "searchDebounce");
         searchDebounce.restart();
-        wait(2000);
         
         var searchPopup = findChild(searchField, "searchPopup");
+        tryCompare(searchPopup, "opened", true, 5000);
         var searchPopupList = findChild(searchPopup, "searchPopupList");
         
-        // 6 types with librarySectionID 1 * 2 servers = 12
-        // The ones with 999 should be excluded
         tryVerify(function() { return searchPopupList.count === 12; }, 5000, "Search popup should only show results for enabled libraries (12 items)");
 
         // Cleanup
@@ -244,20 +217,17 @@ FlexMainTestCase {
         mainWindow.appSettings.enabledLibraries = JSON.stringify(fakeEnabled);
         mainWindow.appSettings.serverList = JSON.stringify([{name: "Server 1", enabled: true}]);
         mainWindow.startupLogic();
-        wait(500);
 
         var topToolbar = findChild(mainWindow, "topToolbar");
         var searchField = findChild(topToolbar, "searchField");
         searchField.text = "WatchedTest";
         var searchDebounce = findChild(searchField, "searchDebounce");
         searchDebounce.restart();
-        wait(2000);
         
         var searchPopup = findChild(searchField, "searchPopup");
+        tryCompare(searchPopup, "opened", true, 5000);
         searchPopup.moreResultsClicked("WatchedTest");
-        wait(500);
-        
-        verify(mainWindow.currentTab === 6, "App should switch to Search Results tab");
+        tryCompare(mainWindow, "currentTab", 6, 5000, "App should switch to Search Results tab");
         var searchResultsView = findChild(mainWindow, "searchResultsView");
         var grid = findChild(searchResultsView, "searchResultsGrid");
         

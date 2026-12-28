@@ -148,6 +148,7 @@ Rectangle {
                             spacing: 10
 
                             Text {
+                                objectName: "treeNodeIcon"
                                 text: model.isFolder ? (model.expanded ? "-" : "+") : "🎵"
                                 color: Theme.textPrimary
                                 font.pixelSize: 16

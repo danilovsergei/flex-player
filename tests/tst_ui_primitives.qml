@@ -660,4 +660,86 @@ TestCase {
             fakeMovieView.destroy();
         }
     }
+
+    function test_playlist_queue_recursively_add_folder_dfs_order_and_cycle_guard() {
+        var pqvComponent = Qt.createComponent("qrc:/qt/qml/flex_player_test_module/src/PlaylistQueueView.qml");
+        compare(pqvComponent.status, Component.Ready, "PlaylistQueueView.qml must load cleanly");
+
+        var requestOrder = [];
+        var folderResponses = {
+            "root": {
+                MediaContainer: {
+                    Directory: [
+                        { type: "folder", ratingKey: "subA" },
+                        { type: "folder", ratingKey: "subB" }
+                    ]
+                }
+            },
+            "subA": {
+                MediaContainer: {
+                    Metadata: [
+                        { type: "track", ratingKey: "t_a1", title: "A1", Media: [{ Part: [{ key: "/a1.flac" }] }] },
+                        { type: "folder", ratingKey: "subA_child" },
+                        { type: "folder", ratingKey: "root" }
+                    ]
+                }
+            },
+            "subA_child": {
+                MediaContainer: {
+                    Metadata: [
+                        { type: "track", ratingKey: "t_a2", title: "A2", Media: [{ Part: [{ key: "/a2.flac" }] }] }
+                    ]
+                }
+            },
+            "subB": {
+                MediaContainer: {
+                    Metadata: [
+                        { type: "track", ratingKey: "t_b1", title: "B1", Media: [{ Part: [{ key: "/b1.flac" }] }] }
+                    ]
+                }
+            }
+        };
+
+        var fakeSettings = { serverUrl: "https://192.0.2.5:32400", token: "tok", defaultPlaylist: "[]" };
+        var fakeCtrl = {
+            currentLibraryId: "2",
+            currentServerUrl: "https://192.0.2.5:32400",
+            currentServerToken: "tok",
+            connectionManager: {
+                activeUrl: "https://192.0.2.5:32400",
+                requestJson: function(method, url, token, cb) {
+                    var m = url.match(/parent=([^&]+)/);
+                    var key = m ? decodeURIComponent(m[1]) : "";
+                    requestOrder.push(key);
+                    var payload = JSON.stringify(folderResponses[key] || { MediaContainer: { Metadata: [] } });
+                    Qt.callLater(function() { cb(payload, 200, ""); });
+                }
+            }
+        };
+
+        var pqv = createTemporaryObject(pqvComponent, testRoot.Window.contentItem, {
+            width: 600,
+            height: 400,
+            appCtrl: fakeCtrl,
+            appSettings: fakeSettings
+        });
+        verify(pqv !== null, "PlaylistQueueView instance should be created");
+
+        pqv.recursivelyAddFolder("root");
+        tryVerify(function() { return pqv.playlistModel.count === 3; }, 3000, "All 3 non-cyclic tracks should be appended");
+
+        // Give any accidental cycle re-entry a turn on the event loop
+        wait(50);
+        compare(requestOrder.length, 4, "Each folder must be requested exactly once (cycle back-edge skipped)");
+        compare(requestOrder[0], "root");
+        compare(requestOrder[1], "subA");
+        compare(requestOrder[2], "subA_child");
+        compare(requestOrder[3], "subB");
+
+        var titles = [];
+        for (var i = 0; i < pqv.playlistModel.count; i++) {
+            titles.push(pqv.playlistModel.get(i).title);
+        }
+        compare(titles.join(","), "A1,A2,B1", "Tracks must arrive in strict depth-first order");
+    }
 }
