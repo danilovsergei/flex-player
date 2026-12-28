@@ -261,7 +261,7 @@ Item {
             Text {
                 anchors.centerIn: parent
                 text: "✓"
-                color: "white"
+                color: Theme.textOnAccent
                 font.pixelSize: 16
                 font.bold: true
             }

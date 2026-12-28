@@ -5,6 +5,7 @@ import "Theme.js" as Theme
 Item {
     id: wrapper
     width: 0; height: 0; z: 999
+    visible: serverNode !== null && !serverNode.isOnline
     
     property string serverName: ""
     property var serverNode: null
@@ -39,7 +40,7 @@ Item {
         height: wrapper.parent ? wrapper.parent.height : 0
         
         color: "#E6000000" // Dim the content deeply
-        visible: serverNode !== null && !serverNode.isOnline
+        visible: wrapper.visible
         
         MouseArea {
             anchors.fill: parent

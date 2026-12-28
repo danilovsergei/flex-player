@@ -100,6 +100,7 @@ ColumnLayout {
             model: root.localServersList
             clip: true
             delegate: RowLayout {
+                id: loginServerRow
                 width: serverCheckList.width
                 height: 45
                 spacing: 15
@@ -132,8 +133,29 @@ ColumnLayout {
                         root.serverListUpdated(list)
                     }
                 }
-                property var serverNode: root.connectionManager ? root.connectionManager.getServer(modelData.name) : null
+                property var serverNode: null
                 property bool isOffline: serverNode ? !serverNode.isOnline : false
+
+                function updateServerNode() {
+                    serverNode = (root.connectionManager && modelData && modelData.name)
+                        ? root.connectionManager.getServer(modelData.name)
+                        : null;
+                }
+
+                Component.onCompleted: updateServerNode()
+
+                Connections {
+                    target: root.connectionManager
+                    function onServersChanged() {
+                        loginServerRow.updateServerNode();
+                    }
+                }
+                Connections {
+                    target: root
+                    function onConnectionManagerChanged() {
+                        loginServerRow.updateServerNode();
+                    }
+                }
                 Text { text: "🖥️ " + modelData.name + (isOffline ? " ❌" : ""); color: isOffline ? Theme.textMuted : "white"; font.pixelSize: 18; Layout.fillWidth: true }
                 FlexButton {
                     variant: "secondary"

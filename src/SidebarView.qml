@@ -95,8 +95,24 @@ Rectangle {
                             property string mServerToken: (typeof modelData !== 'undefined' && modelData.serverToken) ? modelData.serverToken : ((typeof model !== 'undefined' && model.serverToken) ? model.serverToken : "")
                             property string mServerName: (typeof modelData !== 'undefined' && modelData.serverName) ? modelData.serverName : ((typeof model !== 'undefined' && model.serverName) ? model.serverName : "")
                             
-                            property var serverNode: mainWindow.controller && mainWindow.controller.connectionManager ? mainWindow.controller.connectionManager.getServer(mServerName) : null
+                            property var serverNode: null
                             property bool isOffline: serverNode ? !serverNode.isOnline : false
+
+                            function updateServerNode() {
+                                serverNode = (mainWindow.controller && mainWindow.controller.connectionManager && mServerName !== "")
+                                    ? mainWindow.controller.connectionManager.getServer(mServerName)
+                                    : null;
+                            }
+
+                            onMServerNameChanged: updateServerNode()
+                            Component.onCompleted: updateServerNode()
+
+                            Connections {
+                                target: mainWindow.controller ? mainWindow.controller.connectionManager : null
+                                function onServersChanged() {
+                                    updateServerNode();
+                                }
+                            }
                             
                             objectName: "libTabButton_" + mUniqueId
                             Layout.fillWidth: true

@@ -102,6 +102,11 @@ ApplicationWindow {
         onMutationError: function(message) {
             mainWindow.showActionErrorToast(message);
         }
+        onSessionCleared: {
+            posterMutationTracker.resetSession();
+            refreshCollectionsTimer.stop();
+            clearPendingSseDetailsRefresh();
+        }
     }
 
     property int currentTab: AppTabs.Home
@@ -583,6 +588,7 @@ ApplicationWindow {
 
     Timer {
         id: refreshCollectionsTimer
+        objectName: "refreshCollectionsTimer"
         interval: 1000
         onTriggered: {
             if (controller.currentLibraryId === "") return;

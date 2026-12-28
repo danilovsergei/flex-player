@@ -242,6 +242,17 @@ Item {
         trackerRoot.pendingPosterMutationVersion++;
     }
 
+    function resetSession() {
+        unmatchThumbPollTimer.stopPolling();
+        pendingRefreshFallbackTimer.stop();
+        trackerRoot.pendingPosterMutations = ({});
+        trackerRoot.pendingAwaitingRefresh = ({});
+        trackerRoot._pendingMatchPreThumbs = ({});
+        trackerRoot._libRecentLoaded = false;
+        trackerRoot._libDeckLoaded = false;
+        trackerRoot.pendingPosterMutationVersion++;
+    }
+
     function pendingMutationKind(serverUrl, ratingKey) {
         var _v = trackerRoot.pendingPosterMutationVersion;
         if (!ratingKey) return "";

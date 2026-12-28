@@ -34,6 +34,7 @@ Item {
 
     signal hdrCommandExecuted(string command)
     signal mutationError(string message)
+    signal sessionCleared()
 
     function handleModelRequestFailed(op, statusCode, errMsg) {
         if (op === "fetchEndpoint") return;
@@ -385,6 +386,7 @@ Item {
                 connectionManager.token = "";
             }
         }
+        root.sessionCleared();
         currentLibraryId = "";
         currentLibraryUniqueId = "";
         currentSearchId++;

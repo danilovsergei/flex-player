@@ -33,13 +33,24 @@ Item {
             try {
                 var parsed = JSON.parse(rawJson)
                 if (parsed.MediaContainer && parsed.MediaContainer.Metadata) {
-                    detailsData = parsed.MediaContainer.Metadata[0]
+                    var nextData = parsed.MediaContainer.Metadata[0]
+                    var prevKey = (detailsData && detailsData.ratingKey) ? detailsData.ratingKey.toString() : ""
+                    var nextKey = (nextData && nextData.ratingKey) ? nextData.ratingKey.toString() : ""
+                    if (prevKey !== nextKey) {
+                        episodesData = null
+                        epToPlay = null
+                    }
+                    detailsData = nextData
                     fetchEpisodes()
                 } else {
                     detailsData = null
+                    episodesData = null
+                    epToPlay = null
                 }
             } catch(e) {
                 detailsData = null
+                episodesData = null
+                epToPlay = null
             }
         }
     }
@@ -57,10 +68,8 @@ Item {
             "SeasonDetailsView.fetchEpisodes",
             function(eps) {
                 if (!detailsData || detailsData.ratingKey !== key) return;
-                if (eps.length > 0) {
-                    episodesData = eps;
-                    epToPlay = PlexDetailsHelper.pickNextEpisode(eps);
-                }
+                episodesData = eps;
+                epToPlay = eps.length > 0 ? PlexDetailsHelper.pickNextEpisode(eps) : null;
             }
         );
     }
@@ -266,7 +275,7 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             text: "✓"
-                            color: "white"
+                            color: Theme.textOnAccent
                             font.pixelSize: 14
                             font.bold: true
                         }

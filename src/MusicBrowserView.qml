@@ -226,7 +226,7 @@ Item {
     function locateTrackInTree(ratingKey) {
         root.leftViewMode = 0; // Switch to Folders
         
-        fetchAsync("/library/metadata/" + ratingKey, function(meta) {
+        fetchAsync("/library/metadata/" + encodeURIComponent(ratingKey), function(meta) {
             var metaItems = meta && meta.MediaContainer ? (meta.MediaContainer.Metadata || meta.MediaContainer.MetadataItem) : null;
             if (!metaItems || metaItems.length === 0) {
                 console.warn("Could not find track metadata");
