@@ -428,6 +428,27 @@ Item {
         if (clearPersistedServers && appSettings) {
             appSettings.serverList = "[]";
             appSettings.serverUrl = "";
+            if (appSettings.defaultPlaylist !== undefined) {
+                appSettings.defaultPlaylist = "[]";
+            }
+            if (appSettings.enabledLibraries !== undefined) {
+                try {
+                    var parsedLibs = JSON.parse(appSettings.enabledLibraries || "{}");
+                    if (parsedLibs && typeof parsedLibs === "object" && !Array.isArray(parsedLibs)) {
+                        var libKeys = Object.keys(parsedLibs);
+                        for (var li = 0; li < libKeys.length; li++) {
+                            if (parsedLibs[libKeys[li]] && typeof parsedLibs[libKeys[li]] === "object") {
+                                delete parsedLibs[libKeys[li]].serverToken;
+                            }
+                        }
+                        appSettings.enabledLibraries = JSON.stringify(parsedLibs);
+                    } else {
+                        appSettings.enabledLibraries = "{}";
+                    }
+                } catch (e) {
+                    appSettings.enabledLibraries = "{}";
+                }
+            }
         }
     }
 

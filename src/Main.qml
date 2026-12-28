@@ -106,12 +106,18 @@ ApplicationWindow {
             posterMutationTracker.resetSession();
             refreshCollectionsTimer.stop();
             clearPendingSseDetailsRefresh();
+            currentCollectionId = "";
+            currentCollectionServerUrl = "";
+            currentCollectionServerToken = "";
             movieDetailsView.rawJson = "{}";
             seriesDetailsView.rawJson = "{}";
             seasonDetailsView.rawJson = "{}";
             artistDetailsView.rawJson = "{}";
             albumDetailsView.rawJson = "{}";
             playlistDetailsView.rawJson = "{}";
+            if (musicBrowserView && typeof musicBrowserView.resetSession === "function") {
+                musicBrowserView.resetSession();
+            }
         }
     }
 
@@ -322,8 +328,10 @@ ApplicationWindow {
         if (!mainWindow.active) posterScrollController.stop()
     }
 
+    readonly property bool overlayActive: playerView.visible || settingsWindow.visible || matchMovieDialog.opened || topToolbar.searchPopup.opened
+
     function hasActivePopupOrOverlay() {
-        if (playerView.visible || settingsWindow.visible || matchMovieDialog.opened || topToolbar.searchPopup.opened) return true
+        if (overlayActive) return true
         var overlay = mainWindow.Overlay ? mainWindow.Overlay.overlay : null
         if (overlay && overlay.children) {
             for (var i = 0; i < overlay.children.length; i++) {
@@ -545,9 +553,11 @@ ApplicationWindow {
                 } else if (!itemServerUrl || itemServerUrl === "" || PlexUrlHelper.normalizeUrl(itemServerUrl) === PlexUrlHelper.normalizeUrl(controller.currentServerUrl)) {
                     delToken = controller.currentServerToken;
                 }
+                var rk = (ratingKey === undefined || ratingKey === null) ? "" : String(ratingKey).trim();
+                if (rk === "" || rk === "." || rk === "..") return;
                 var delEp = mainWindow.resolveNavigationEndpoint(delUrl, delToken);
                 if (!delEp) return;
-                controller.libraryAllModel.deleteEndpoint(delEp.url, delEp.token, "/library/collections/" + ratingKey);
+                controller.libraryAllModel.deleteEndpoint(delEp.url, delEp.token, "/library/collections/" + encodeURIComponent(rk));
                 
                 // Refresh the current view
                 refreshCollectionsTimer.start();

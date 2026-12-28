@@ -33,6 +33,36 @@ Item {
     
     property int _trackDetailsGen: 0
     property var _pendingPlaylistMutationIds: ({})
+    readonly property bool shortcutsActive: root.visible &&
+        !saveQueueDialog.opened &&
+        !detailsDialog.opened &&
+        (!root.rootApp || !root.rootApp.overlayActive)
+
+    function canHandleShortcut() {
+        if (!root.shortcutsActive) return false;
+        if (root.rootApp && typeof root.rootApp.hasActivePopupOrOverlay === "function" && root.rootApp.hasActivePopupOrOverlay()) {
+            return false;
+        }
+        return true;
+    }
+
+    function resetSession() {
+        root._pendingPlaylistMutationIds = ({});
+        root._trackDetailsGen++;
+        root.latestPlaylistId = "";
+        root.latestPlaylistTitle = "";
+        root.currentlyPlayingIndex = -1;
+        root.currentlyPlayingMediaUrl = "";
+        root.selectionAnchor = -1;
+        root._hasLoadedPlaylist = false;
+        plexPlaylistsModel.clear();
+        root._isLoadingPlaylist = true;
+        try {
+            playlistModel.clear();
+        } finally {
+            root._isLoadingPlaylist = false;
+        }
+    }
 
     Connections {
         target: root.boundPlayerView
@@ -217,6 +247,7 @@ Item {
     }
 
     function deleteSelectedItems() {
+        if (root.isAlbumMode) return;
         root.selectionAnchor = -1;
         var hasSelection = false;
         for (var i = playlistModel.count - 1; i >= 0; i--) {
@@ -299,7 +330,7 @@ Item {
     }
     
     function loadPlaylist() {
-        if (!appSettings) return;
+        if (!appSettings || root.isAlbumMode) return;
         try {
             var listStr = appSettings.defaultPlaylist;
             if (!listStr || listStr === "[]" || listStr === "") return;
@@ -333,7 +364,7 @@ Item {
     property bool _hasLoadedPlaylist: false
     onVisibleChanged: {
         if (visible) {
-            if (!_hasLoadedPlaylist) {
+            if (!root.isAlbumMode && !_hasLoadedPlaylist) {
                 _hasLoadedPlaylist = true;
                 loadPlaylist();
             }
@@ -444,52 +475,52 @@ Item {
             
             Shortcut {
                 sequence: (root.appCtrl && root.appSettings) ? root.appSettings.musicDeleteHotkey : "Delete"
-                enabled: root.visible
-                onActivated: root.triggerShortcut("Delete")
+                enabled: root.shortcutsActive && !root.isAlbumMode
+                onActivated: if (root.canHandleShortcut()) root.triggerShortcut("Delete")
             }
             Shortcut {
                 sequence: (root.appCtrl && root.appSettings) ? root.appSettings.musicPlayPauseHotkey : "Space"
-                enabled: root.visible
-                onActivated: root.triggerShortcut("PlayPause")
+                enabled: root.shortcutsActive
+                onActivated: if (root.canHandleShortcut()) root.triggerShortcut("PlayPause")
             }
             Shortcut {
                 sequence: (root.appCtrl && root.appSettings) ? root.appSettings.seekForwardHotkey : "Right"
-                enabled: root.visible
+                enabled: root.shortcutsActive
                 onActivated: {
-                    if (root.appCtrl) root.appCtrl.throttleSeek(1);
+                    if (root.canHandleShortcut() && root.appCtrl) root.appCtrl.throttleSeek(1);
                 }
             }
             Shortcut {
                 sequence: (root.appCtrl && root.appSettings) ? root.appSettings.seekBackwardHotkey : "Left"
-                enabled: root.visible
+                enabled: root.shortcutsActive
                 onActivated: {
-                    if (root.appCtrl) root.appCtrl.throttleSeek(-1);
+                    if (root.canHandleShortcut() && root.appCtrl) root.appCtrl.throttleSeek(-1);
                 }
             }
             Shortcut {
                 sequence: (root.appCtrl && root.appSettings) ? root.appSettings.musicSelectAllHotkey : "Ctrl+A"
-                enabled: root.visible
-                onActivated: root.triggerShortcut("Ctrl+A")
+                enabled: root.shortcutsActive
+                onActivated: if (root.canHandleShortcut()) root.triggerShortcut("Ctrl+A")
             }
             Shortcut {
                 sequence: (root.appCtrl && root.appSettings) ? root.appSettings.musicShiftUpHotkey : "Shift+Up"
-                enabled: root.visible
-                onActivated: root.triggerShortcut("Shift+Up")
+                enabled: root.shortcutsActive
+                onActivated: if (root.canHandleShortcut()) root.triggerShortcut("Shift+Up")
             }
             Shortcut {
                 sequence: (root.appCtrl && root.appSettings) ? root.appSettings.musicShiftDownHotkey : "Shift+Down"
-                enabled: root.visible
-                onActivated: root.triggerShortcut("Shift+Down")
+                enabled: root.shortcutsActive
+                onActivated: if (root.canHandleShortcut()) root.triggerShortcut("Shift+Down")
             }
             Shortcut {
                 sequence: (root.appCtrl && root.appSettings) ? root.appSettings.musicUpHotkey : "Up"
-                enabled: root.visible
-                onActivated: root.triggerShortcut("Up")
+                enabled: root.shortcutsActive
+                onActivated: if (root.canHandleShortcut()) root.triggerShortcut("Up")
             }
             Shortcut {
                 sequence: (root.appCtrl && root.appSettings) ? root.appSettings.musicDownHotkey : "Down"
-                enabled: root.visible
-                onActivated: root.triggerShortcut("Down")
+                enabled: root.shortcutsActive
+                onActivated: if (root.canHandleShortcut()) root.triggerShortcut("Down")
             }
             
             PlaylistColumnHeader {

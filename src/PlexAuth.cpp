@@ -55,6 +55,7 @@ void PlexAuth::requestPin() {
 
     QNetworkRequest request(url);
     request.setRawHeader("Accept", "application/json");
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     request.setTransferTimeout(15000);
 
     QNetworkReply *reply = m_manager.post(request, QByteArray());
@@ -110,6 +111,7 @@ void PlexAuth::pollPlex() {
 
     QNetworkRequest request(url);
     request.setRawHeader("Accept", "application/json");
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     request.setTransferTimeout(15000);
 
     QNetworkReply *reply = m_manager.get(request);
@@ -162,6 +164,7 @@ void PlexAuth::fetchServers(const QString &token) {
     request.setRawHeader("X-Plex-Client-Identifier", m_clientId.toUtf8());
     request.setRawHeader("X-Plex-Token", token.toUtf8());
     request.setRawHeader("Accept", "application/json");
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     request.setTransferTimeout(15000);
 
     QNetworkReply *reply = m_manager.get(request);
@@ -191,6 +194,11 @@ void PlexAuth::onServersFetched() {
 
     if (reply->error() != QNetworkReply::NoError) {
         emit serversFetchError("Failed to fetch servers: " + reply->errorString());
+        return;
+    }
+
+    if (httpStatus < 200 || httpStatus >= 300) {
+        emit serversFetchError(QStringLiteral("Failed to fetch servers: HTTP %1").arg(httpStatus));
         return;
     }
 

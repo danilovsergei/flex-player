@@ -196,6 +196,19 @@ Item {
         }
     }
 
+    function resetSession() {
+        root._treeLoadGen++;
+        root._folderLoadGens = ({});
+        _expandTimer.stop();
+        root._pathToExpand = [];
+        root._expandPathIndex = 0;
+        root._expandRetries = 0;
+        treeModel.clear();
+        if (playlistQueue && typeof playlistQueue.resetSession === "function") {
+            playlistQueue.resetSession();
+        }
+    }
+
     function refreshPage() {
         if (root.leftViewMode === 0 && appCtrl && appCtrl.currentLibraryId !== "") {
             loadFolder(appCtrl.currentLibraryId, "", 0, -1, "");
@@ -663,13 +676,11 @@ Item {
                 root.enqueueAndPlayTreeTrack(trackNode);
             }
             onFolderContextMenuRequested: function(folderId, folderTitle) {
-                playlistQueue.fetchLatestPlaylist();
                 contextMenu.folderId = folderId;
                 contextMenu.folderTitle = folderTitle;
                 contextMenu.popup();
             }
             onTrackContextMenuRequested: function(trackNode) {
-                playlistQueue.fetchLatestPlaylist();
                 trackContextMenu.trackId = trackNode.nodeId;
                 trackContextMenu.trackTitle = trackNode.title;
                 trackContextMenu.trackAlbum = trackNode.album;

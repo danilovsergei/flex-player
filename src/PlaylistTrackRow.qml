@@ -206,6 +206,8 @@ Item {
         FlexMenuItem {
             text: "Delete"
             danger: true
+            visible: !!(queueView && !queueView.isAlbumMode)
+            enabled: visible
             onTriggered: {
                 if (queueView) {
                     queueView.deleteSelectedItems();

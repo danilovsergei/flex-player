@@ -514,4 +514,106 @@ TestCase {
             if (fakeRoot) fakeRoot.destroy()
         }
     }
+
+    function test_logout_scrubs_persisted_tokens_and_music_collection_state() {
+        var musicView = findChild(app, "musicBrowserView")
+        verify(musicView !== null, "musicBrowserView should exist")
+        var musicQueue = findChild(musicView, "playlistQueueView")
+        verify(musicQueue !== null, "musicQueue should exist")
+
+        app.appSettings.enabledLibraries = JSON.stringify({
+            "sec_1": { id: "1", type: "movie", title: "M", serverName: "Sec", serverUrl: "https://sec:32400", serverToken: "secret-lib-tok" }
+        })
+        app.appSettings.defaultPlaylist = JSON.stringify([
+            { title: "Q1", album: "A", artist: "R", mediaUrl: "https://sec:32400/track?X-Plex-Token=secret-queue-tok", duration: 1000, ratingKey: "q1" }
+        ])
+        app.currentCollectionId = "col1"
+        app.currentCollectionServerUrl = "https://sec:32400"
+        app.currentCollectionServerToken = "secret-col-tok"
+
+        musicQueue.playlistModel.append({ title: "Q1", album: "A", artist: "R", mediaUrl: "https://sec:32400/track?X-Plex-Token=secret-queue-tok", duration: 1000, isSelected: false, ratingKey: "q1" })
+        musicQueue.currentlyPlayingMediaUrl = "https://sec:32400/track?X-Plex-Token=secret-queue-tok"
+        musicQueue._pendingPlaylistMutationIds["999"] = true
+        musicQueue._hasLoadedPlaylist = true
+        musicView._pathToExpand = ["123", "456"]
+
+        // Non-logout reset clears in-memory state and load flag so defaultPlaylist reloads on reconnect
+        app.controller.clearActiveSession(false)
+        compare(musicQueue._hasLoadedPlaylist, false, "Non-logout reset must clear _hasLoadedPlaylist")
+        compare(musicQueue.playlistModel.count, 0, "Non-logout reset must clear music queue model")
+        verify(app.appSettings.defaultPlaylist.indexOf("secret-queue-tok") !== -1, "Non-logout reset must preserve defaultPlaylist on disk")
+
+        // Album-mode queues must not load personal defaultPlaylist after resetSession()
+        var albumDetailsView = findChild(app, "albumDetailsView")
+        verify(albumDetailsView !== null, "albumDetailsView should exist")
+        var albumQueue = findChild(albumDetailsView, "playlistQueueView")
+        verify(albumQueue !== null && albumQueue.isAlbumMode === true, "albumQueue should exist in album mode")
+        albumQueue.resetSession()
+        albumQueue.loadPlaylist()
+        compare(albumQueue.playlistModel.count, 0, "Album-mode queue must not load defaultPlaylist after resetSession()")
+
+        // Re-seed in-memory state without overwriting defaultPlaylist on disk and perform full logout
+        musicQueue._isLoadingPlaylist = true
+        try {
+            musicQueue.playlistModel.append({ title: "Q1", album: "A", artist: "R", mediaUrl: "https://sec:32400/track?X-Plex-Token=secret-queue-tok", duration: 1000, isSelected: false, ratingKey: "q1" })
+        } finally {
+            musicQueue._isLoadingPlaylist = false
+        }
+        musicQueue.currentlyPlayingMediaUrl = "https://sec:32400/track?X-Plex-Token=secret-queue-tok"
+        musicQueue._pendingPlaylistMutationIds["999"] = true
+        musicQueue._hasLoadedPlaylist = true
+        musicView._pathToExpand = ["123", "456"]
+        var treeListView = findChild(musicView, "musicTreeView")
+        verify(treeListView !== null && treeListView.model !== null, "musicTreeView model should exist")
+        treeListView.model.append({ nodeId: "n1", title: "Root", depth: 0, nodeType: "folder", expanded: false, mediaUrl: "", duration: 0, album: "", artist: "" })
+
+        app.controller.clearActiveSession(true)
+
+        compare(app.appSettings.defaultPlaylist, "[]", "Logout must clear persisted defaultPlaylist tokenized URLs")
+        compare(app.appSettings.enabledLibraries.indexOf("secret-lib-tok"), -1, "Logout must strip serverToken from enabledLibraries")
+        var cleanedLibs = JSON.parse(app.appSettings.enabledLibraries)
+        compare(cleanedLibs["sec_1"].serverToken, undefined, "enabledLibraries entry must not retain serverToken")
+        compare(app.currentCollectionId, "", "Logout must clear currentCollectionId")
+        compare(app.currentCollectionServerUrl, "", "Logout must clear currentCollectionServerUrl")
+        compare(app.currentCollectionServerToken, "", "Logout must clear currentCollectionServerToken")
+        compare(musicQueue.playlistModel.count, 0, "Logout must clear music queue model")
+        compare(Object.keys(musicQueue._pendingPlaylistMutationIds).length, 0, "Logout must clear pending playlist mutation IDs")
+        compare(musicQueue.currentlyPlayingMediaUrl, "", "Logout must clear currentlyPlayingMediaUrl")
+        compare(musicQueue._hasLoadedPlaylist, false, "Logout must reset _hasLoadedPlaylist")
+        compare(treeListView.model.count, 0, "Logout must clear music treeModel")
+        compare(musicView._pathToExpand.length, 0, "Logout must clear pending _pathToExpand")
+    }
+
+    function test_playlist_queue_shortcuts_scoped_against_overlays_and_album_mode() {
+        var musicView = findChild(app, "musicBrowserView")
+        var settingsWindow = findChild(app, "settingsWindow")
+        var albumDetailsView = findChild(app, "albumDetailsView")
+        verify(musicView !== null && settingsWindow !== null && albumDetailsView !== null)
+        var musicQueue = findChild(musicView, "playlistQueueView")
+        var albumQueue = findChild(albumDetailsView, "playlistQueueView")
+        verify(musicQueue !== null && albumQueue !== null)
+
+        app.currentTab = 7
+        musicView.libraryTab = 0
+        tryCompare(musicQueue, "visible", true, 5000, "Music queue should be visible on Music tab")
+        compare(musicQueue.shortcutsActive, true, "Queue shortcuts should be active with no overlay open")
+
+        settingsWindow.visible = true
+        compare(musicQueue.shortcutsActive, false, "Queue shortcuts must disable while SettingsWindow is open")
+        settingsWindow.visible = false
+        compare(musicQueue.shortcutsActive, true, "Queue shortcuts should re-enable after SettingsWindow closes")
+
+        musicQueue.saveQueueDialog.open()
+        tryCompare(musicQueue.saveQueueDialog, "opened", true, 2000, "saveQueueDialog should open")
+        compare(musicQueue.shortcutsActive, false, "Queue shortcuts must disable while saveQueueDialog is open")
+        musicQueue.saveQueueDialog.close()
+        tryCompare(musicQueue.saveQueueDialog, "opened", false, 2000, "saveQueueDialog should close")
+        compare(musicQueue.shortcutsActive, true, "Queue shortcuts should re-enable after saveQueueDialog closes")
+
+        verify(albumQueue.isAlbumMode === true, "Album details queue must be in read-only album mode")
+        albumQueue.playlistModel.append({ title: "T1", album: "A", artist: "R", mediaUrl: "", duration: 1000, isSelected: true, ratingKey: "t1" })
+        albumQueue.playlistModel.append({ title: "T2", album: "A", artist: "R", mediaUrl: "", duration: 1000, isSelected: false, ratingKey: "t2" })
+        albumQueue.deleteSelectedItems()
+        compare(albumQueue.playlistModel.count, 2, "deleteSelectedItems must be a no-op in read-only album mode")
+    }
 }

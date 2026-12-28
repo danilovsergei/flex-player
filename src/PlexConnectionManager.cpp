@@ -297,6 +297,7 @@ void PlexServerNode::checkUrl(const QString &url, bool isLocal, bool isHeartbeat
     QUrl qurl(url + "/identity");
     QNetworkRequest request(qurl);
     request.setRawHeader("X-Plex-Token", m_token.toUtf8());
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     request.setTransferTimeout(3000);
 
     QNetworkReply *reply = m_manager->get(request);
@@ -585,6 +586,7 @@ void PlexConnectionManager::requestJson(const QString &method, const QString &ur
     if (verb == QLatin1String("POST")) {
         request.setRawHeader("Content-Type", "application/x-www-form-urlencoded");
     }
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     request.setTransferTimeout(15000);
 
     QNetworkReply *reply = nullptr;
@@ -607,9 +609,10 @@ void PlexConnectionManager::requestJson(const QString &method, const QString &ur
     QJSValue cb = callback;
     connect(reply, &QNetworkReply::finished, this, [reply, cb, verb]() mutable {
         const int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        const bool ok = (reply->error() == QNetworkReply::NoError);
+        const bool statusOk = (statusCode >= 200 && statusCode < 300);
+        const bool ok = (reply->error() == QNetworkReply::NoError) && statusOk;
         const QString responseText = ok ? QString::fromUtf8(reply->readAll()) : QString();
-        const QString errorString = ok ? QString() : reply->errorString();
+        const QString errorString = ok ? QString() : (reply->error() != QNetworkReply::NoError ? reply->errorString() : QStringLiteral("HTTP %1").arg(statusCode));
         if (!ok) {
             qDebug() << "[PlexConnectionManager] requestJson error:" << verb << statusCode << errorString;
         }

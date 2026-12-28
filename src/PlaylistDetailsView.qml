@@ -47,7 +47,7 @@ Item {
             detailsData = null
             tracksData = null
             historyStack = []
-            playlistQueue.playlistModel.clear()
+            playlistQueue.resetSession()
         }
     }
 

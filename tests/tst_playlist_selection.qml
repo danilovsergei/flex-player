@@ -9,7 +9,7 @@ Item {
     PlaylistQueueView {
         id: queue
         anchors.fill: parent
-        isAlbumMode: true
+        isAlbumMode: false
     }
 
     TestCase {

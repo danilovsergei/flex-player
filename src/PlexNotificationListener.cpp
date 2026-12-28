@@ -172,6 +172,7 @@ void PlexNotificationListener::openStream() {
     request.setRawHeader("Accept", "text/event-stream");
     request.setRawHeader("Cache-Control", "no-cache");
     request.setRawHeader("X-Plex-Token", m_token.toUtf8());
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     request.setTransferTimeout(0);
 
     QNetworkReply *reply = m_networkManager.get(request);

@@ -197,20 +197,13 @@ public:
         // with queued setProperty() calls and MpvController command error logging.
         const QString cmd = strParams.isEmpty() ? QString() : strParams.first();
         const auto gate = m_loadGate;
-        if (cmd == QStringLiteral("loadfile")) {
+        if (cmd == QStringLiteral("loadfile") || cmd == QStringLiteral("stop")) {
             const quint64 gen = ++gate->loadGen;
             QMetaObject::invokeMethod(mpvController(), [gate, gen]() {
                 gate->workerGen = gen;
                 gate->workerAwaitingStart = true;
             }, Qt::QueuedConnection);
             MpvAbstractItem::command(strParams);
-        } else if (cmd == QStringLiteral("stop")) {
-            const quint64 gen = ++gate->loadGen;
-            MpvAbstractItem::command(strParams);
-            QMetaObject::invokeMethod(mpvController(), [gate, gen]() {
-                gate->workerGen = gen;
-                gate->workerAwaitingStart = true;
-            }, Qt::QueuedConnection);
         } else {
             MpvAbstractItem::command(strParams);
         }
