@@ -41,6 +41,7 @@ function resolvePrimaryToken(connectionManager, appSettings) {
         ? connectionManager.token.toString().trim()
         : "";
     if (cmTok !== "") return cmTok;
+    if (connectionManager && connectionManager.primaryServerOwned === false) return "";
     return (appSettings && appSettings.token !== undefined && appSettings.token !== null)
         ? appSettings.token.toString().trim()
         : "";
@@ -165,4 +166,12 @@ function refreshMediaUrlToken(mediaUrl, serverListJson, fallbackServerUrl, fallb
         return replacePlexToken(s, fallbackToken);
     }
     return s;
+}
+
+function isOwnedServer(serverObj) {
+    if (!serverObj || typeof serverObj !== "object") return false;
+    if (serverObj.owned !== undefined) {
+        return serverObj.owned === true || serverObj.owned === "1" || serverObj.owned === 1;
+    }
+    return !(serverObj.sourceTitle && String(serverObj.sourceTitle).trim() !== "");
 }

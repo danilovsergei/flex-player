@@ -43,6 +43,7 @@ signals:
 private:
     void openStream();
     void setConnected(bool connected);
+    void clearCurrentFrame();
     void resetFrameState();
     void processBuffer();
     void dispatchEvent(const QString &eventType, const QString &data);

@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import flex.plex 1.0
 import "../src/PlexDetailsHelper.js" as PlexDetailsHelper
+import "../src/PlexUrlHelper.js" as PlexUrlHelper
 
 TestCase {
     id: testRoot
@@ -912,6 +913,118 @@ TestCase {
             failedSpy.destroy()
             listener.destroy()
             model.destroy()
+            cm.destroy()
+        }
+    }
+
+    function test_shared_server_without_access_token_never_inherits_primary_token() {
+        var cm = Qt.createQmlObject('import flex.plex 1.0; PlexConnectionManager {}', testRoot, "sharedTokCm")
+        cm.setIsTestMode(true)
+        var serverListJson = JSON.stringify([
+            {
+                name: "SharedExplicit",
+                enabled: true,
+                owned: false,
+                accessToken: "",
+                connections: [{ protocol: "https", address: "127.0.0.1", port: 32400, local: true }]
+            },
+            {
+                name: "SharedBySource",
+                enabled: true,
+                sourceTitle: "Alice",
+                accessToken: "",
+                connections: [{ protocol: "https", address: "127.0.0.1", port: 32401, local: true }]
+            },
+            {
+                name: "OwnedHome",
+                enabled: true,
+                owned: true,
+                accessToken: "",
+                connections: [{ protocol: "https", address: "127.0.0.1", port: 32402, local: true }]
+            }
+        ])
+        var enabledLibsJson = JSON.stringify({
+            "SharedExplicit_1": { id: "1", title: "Shared Movies", type: "movie", serverName: "SharedExplicit", serverUrl: "https://127.0.0.1:32400" },
+            "SharedBySource_2": { id: "2", title: "Alice Movies", type: "movie", serverName: "SharedBySource", serverUrl: "https://127.0.0.1:32401" },
+            "OwnedHome_3": { id: "3", title: "My Movies", type: "movie", serverName: "OwnedHome", serverUrl: "https://127.0.0.1:32402" }
+        })
+        var fakeSettings = Qt.createQmlObject('import QtQuick; QtObject { property string serverUrl: ""; property string token: "primary-acct-tok"; property string serverList: "[]"; property string enabledLibraries: "{}"; property int connectionVersion: 4 }', testRoot, "sharedTokSettings")
+        fakeSettings.serverList = serverListJson
+        fakeSettings.enabledLibraries = enabledLibsJson
+        var ctrlComp = Qt.createComponent("qrc:/qt/qml/flex_player_test_module/src/GlobalController.qml")
+        compare(ctrlComp.status, Component.Ready, "GlobalController.qml must load cleanly")
+        var ctrl = ctrlComp.createObject(testRoot, {
+            connectionManager: cm,
+            appSettings: fakeSettings
+        })
+        verify(ctrl !== null)
+        var tabComp = Qt.createComponent("qrc:/qt/qml/flex_player_test_module/src/SettingsLibrariesTab.qml")
+        compare(tabComp.status, Component.Ready, "SettingsLibrariesTab.qml must load cleanly")
+        var servers = JSON.parse(serverListJson)
+        var tab = createTemporaryObject(tabComp, testRoot.Window.contentItem, {
+            width: 800,
+            height: 600,
+            visible: true,
+            connectionManager: cm,
+            appSettings: fakeSettings,
+            localServersList: [servers[0]]
+        })
+        verify(tab !== null)
+        try {
+            ctrl.startupLogic()
+            compare(cm.token, "", "Primary shared server with empty accessToken must not inherit account token")
+            compare(cm.getServer("SharedExplicit").token, "", "owned:false server must not inherit globalToken")
+            compare(cm.getServer("SharedBySource").token, "", "Server with sourceTitle and missing owned must not inherit globalToken")
+            compare(cm.getServer("OwnedHome").token, "primary-acct-tok", "owned:true server should fall back to globalToken")
+
+            var libByName = {}
+            for (var i = 0; i < ctrl.homeLibrariesList.length; i++) {
+                libByName[ctrl.homeLibrariesList[i].serverName] = ctrl.homeLibrariesList[i]
+            }
+            compare(libByName["SharedExplicit"].serverToken, "", "homeLibrariesList must not leak account token to owned:false server")
+            compare(libByName["SharedBySource"].serverToken, "", "homeLibrariesList must not leak account token to shared sourceTitle server")
+            compare(libByName["OwnedHome"].serverToken, "primary-acct-tok", "homeLibrariesList should keep account token fallback for owned:true server")
+
+            var srvList = findChild(tab, "serverLibrariesList")
+            verify(srvList !== null)
+            srvList.forceLayout()
+            var sharedDel = srvList.itemAtIndex(0)
+            tryVerify(function() { return srvList.itemAtIndex(0) !== null }, 5000, "Shared server delegate should instantiate")
+            sharedDel = srvList.itemAtIndex(0)
+            compare(sharedDel.isOwned, false, "SettingsLibrariesTab delegate must treat owned:false as unowned")
+            compare(sharedDel.serverToken, "", "SettingsLibrariesTab must not leak primary token to unowned server missing accessToken")
+            compare(cm.primaryServerOwned, false, "Primary shared server must mark primaryServerOwned false")
+            compare(ctrl.primaryToken, "", "GlobalController.primaryToken must not fall back to account token for unowned primary")
+            compare(PlexUrlHelper.resolvePrimaryToken(cm, fakeSettings), "", "resolvePrimaryToken must not fall back to account token for unowned primary")
+            compare(ctrl.allLibrariesModel.currentServerToken, "", "allLibrariesModel must not receive account token for unowned primary")
+            verify(!ctrl.notificationListener.connected, "SSE listener must not connect with account token for unowned primary")
+            var srvByName = {}
+            for (var j = 0; j < ctrl.activeServersList.length; j++) {
+                srvByName[ctrl.activeServersList[j].serverName] = ctrl.activeServersList[j]
+            }
+            compare(srvByName["SharedExplicit"].serverToken, "", "activeServersList must not leak account token to owned:false server")
+            compare(srvByName["SharedBySource"].serverToken, "", "activeServersList must not leak account token to shared sourceTitle server")
+            compare(srvByName["OwnedHome"].serverToken, "primary-acct-tok", "activeServersList should keep account token fallback for owned:true server")
+            fakeSettings.token = "rotated-acct-tok"
+            compare(cm.token, "", "Token rotation must not leak account token into unowned primary connectionManager.token")
+            compare(ctrl.primaryToken, "", "Token rotation must not leak account token into unowned primaryToken")
+            compare(cm.activeUrl, "https://127.0.0.1:32400", "Mock primary server must have resolved before verifying allLibrariesModel token")
+            tab.localServersList = servers
+            srvList.forceLayout()
+            tryVerify(function() { return srvList.itemAtIndex(2) !== null }, 5000, "Owned secondary server delegate should instantiate")
+            compare(srvList.itemAtIndex(2).isOwned, true, "OwnedHome delegate must be owned")
+            compare(srvList.itemAtIndex(2).serverToken, "rotated-acct-tok", "Owned secondary server in SettingsLibrariesTab must still receive account token when primary is shared")
+            compare(PlexUrlHelper.isOwnedServer({ owned: null }), false, "owned:null must fail closed")
+            compare(PlexUrlHelper.isOwnedServer({ owned: 1 }), true, "owned:1 must be treated as owned")
+            compare(PlexUrlHelper.isOwnedServer({ owned: "1" }), true, "owned:'1' must be treated as owned")
+            compare(PlexUrlHelper.isOwnedServer({ owned: 1.5 }), false, "owned:1.5 must fail closed")
+            cm.clearSession()
+            compare(cm.primaryServerOwned, true, "clearSession must reset primaryServerOwned to true")
+        } finally {
+            tab.connectionManager = null
+            tab.appSettings = null
+            ctrl.destroy()
+            fakeSettings.destroy()
             cm.destroy()
         }
     }

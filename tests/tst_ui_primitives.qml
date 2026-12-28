@@ -1021,4 +1021,52 @@ TestCase {
             plModel.destroy();
         }
     }
+
+    function test_advanced_filter_chip_distinct_string_operators() {
+        var chipComp = Qt.createComponent("qrc:/qt/qml/flex_player_test_module/src/AdvancedFilterChip.qml");
+        compare(chipComp.status, Component.Ready, "AdvancedFilterChip.qml must load cleanly");
+        var chip = createTemporaryObject(chipComp, testRoot.Window.contentItem, {
+            initialField: "title",
+            initialOp: "=",
+            initialVal: "Matrix",
+            visible: true
+        });
+        verify(chip !== null, "AdvancedFilterChip should instantiate");
+
+        // All stringOperators must have unique value strings
+        var seen = {};
+        for (var i = 0; i < chip.stringOperators.length; i++) {
+            var val = chip.stringOperators[i].value;
+            verify(!seen.hasOwnProperty(val), "Duplicate stringOperator value: " + val);
+            seen[val] = true;
+        }
+        compare(chip.getOpText("!="), "does not contain", "'!=' must map to 'does not contain'");
+        compare(chip.getOpText("!%3D="), "is not", "'!%3D=' must map to 'is not'");
+
+        // Clicking 'is not' in the operator popup sets currentOp to '!%3D=' and keeps label 'is not'
+        var opSelector = findByObjectName(chip, "advOpSelector");
+        verify(opSelector !== null, "advOpSelector should exist");
+        mouseClick(opSelector, opSelector.width / 2, opSelector.height / 2);
+        var isNotOption = null;
+        tryVerify(function() {
+            isNotOption = findByObjectName(chip, "advOption_!%3D=");
+            return isNotOption !== null && isNotOption.visible;
+        }, 5000, "advOption_!%3D= option should be visible in operator popup");
+        mouseClick(isNotOption, isNotOption.width / 2, isNotOption.height / 2);
+        compare(chip.currentOp, "!%3D=", "Selecting 'is not' must set currentOp to '!%3D='");
+        compare(chip.getOpText(chip.currentOp), "is not", "Selected 'is not' operator must not snap back to 'does not contain'");
+
+        // Switching fields resets maxValuePopupWidth to 250
+        chip.maxValuePopupWidth = 420;
+        var fieldSelector = findByObjectName(chip, "advFieldSelector");
+        verify(fieldSelector !== null, "advFieldSelector should exist");
+        mouseClick(fieldSelector, fieldSelector.width / 2, fieldSelector.height / 2);
+        var genreOpt = null;
+        tryVerify(function() {
+            genreOpt = findByObjectName(chip, "advOption_genre");
+            return genreOpt !== null && genreOpt.visible;
+        }, 5000, "advOption_genre should be visible in field popup");
+        mouseClick(genreOpt, genreOpt.width / 2, genreOpt.height / 2);
+        compare(chip.maxValuePopupWidth, 250, "Switching field must reset maxValuePopupWidth to 250");
+    }
 }

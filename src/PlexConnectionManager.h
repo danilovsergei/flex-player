@@ -98,6 +98,7 @@ class PlexConnectionManager : public QObject {
     Q_PROPERTY(QString activeUrl READ activeUrl NOTIFY activeUrlChanged)
     Q_PROPERTY(QString token READ token WRITE setToken NOTIFY tokenChanged)
     Q_PROPERTY(bool isResolving READ isResolving NOTIFY isResolvingChanged)
+    Q_PROPERTY(bool primaryServerOwned READ primaryServerOwned NOTIFY primaryServerOwnedChanged)
 
 public:
     explicit PlexConnectionManager(QObject *parent = nullptr);
@@ -107,6 +108,7 @@ public:
     QString token() const;
     void setToken(const QString &token);
     bool isResolving() const;
+    bool primaryServerOwned() const { return m_primaryServerOwned; }
 
     Q_INVOKABLE void startExhaustiveProbe(const QVariantList &connections);
     Q_INVOKABLE void reportFailure(const QString &url);
@@ -130,6 +132,7 @@ signals:
     void activeUrlChanged();
     void tokenChanged();
     void isResolvingChanged();
+    void primaryServerOwnedChanged();
     void resolutionFinished(bool success);
     void serversChanged();
 
@@ -141,6 +144,7 @@ private:
     bool m_isTestMode = false;
     QMap<QString, bool> m_mockResponses;
     quint64 m_sessionGen = 0;
+    bool m_primaryServerOwned = true;
     QList<QPointer<QNetworkReply>> m_activeJsonReplies;
 };
 

@@ -12,6 +12,7 @@
 
 namespace {
 constexpr int kMaxFrameBufferBytes = 1024 * 1024;
+constexpr int kMaxEventNameBytes = 1024;
 constexpr int kMaxReconnectDelayMs = 30000;
 constexpr int kMaxTrackedSessions = 64;
 constexpr qint64 kPlayingRefreshThrottleMs = 30000;
@@ -135,11 +136,15 @@ void PlexNotificationListener::clearPendingRefresh() {
     m_pendingReason.clear();
 }
 
-void PlexNotificationListener::resetFrameState() {
-    m_buffer.clear();
+void PlexNotificationListener::clearCurrentFrame() {
     m_currentEvent.clear();
     m_currentDataLines.clear();
     m_currentDataBytes = 0;
+}
+
+void PlexNotificationListener::resetFrameState() {
+    m_buffer.clear();
+    clearCurrentFrame();
 }
 
 void PlexNotificationListener::setConnected(bool connected) {
@@ -252,9 +257,7 @@ void PlexNotificationListener::processBuffer() {
             if (!m_currentDataLines.isEmpty()) {
                 const QString eventType = m_currentEvent;
                 const QString data = m_currentDataLines.join(QLatin1Char('\n'));
-                m_currentEvent.clear();
-                m_currentDataLines.clear();
-                m_currentDataBytes = 0;
+                clearCurrentFrame();
                 dispatchEvent(eventType, data);
             } else {
                 m_currentEvent.clear();
@@ -285,11 +288,9 @@ void PlexNotificationListener::processBuffer() {
         }
 
         if (field == "event") {
-            if (value.size() > 1024) {
+            if (value.size() > kMaxEventNameBytes) {
                 qWarning() << "[PlexNotificationListener] SSE event name exceeded limit; dropping frame";
-                m_currentEvent.clear();
-                m_currentDataLines.clear();
-                m_currentDataBytes = 0;
+                clearCurrentFrame();
                 m_droppingOversizedFrame = true;
                 continue;
             }
@@ -297,9 +298,7 @@ void PlexNotificationListener::processBuffer() {
         } else if (field == "data") {
             if (m_currentDataBytes + value.size() > kMaxFrameBufferBytes) {
                 qWarning() << "[PlexNotificationListener] SSE frame data exceeded limit; dropping frame";
-                m_currentEvent.clear();
-                m_currentDataLines.clear();
-                m_currentDataBytes = 0;
+                clearCurrentFrame();
                 m_droppingOversizedFrame = true;
                 continue;
             }

@@ -1009,7 +1009,9 @@ void PlexModel::executeSystemCommand(const QString &command) {
     QStringList args = QProcess::splitCommand(actualCommand);
     if (args.isEmpty()) return;
     QString prog = args.takeFirst();
-    QProcess::startDetached(prog, args);
+    if (!QProcess::startDetached(prog, args)) {
+        qWarning() << "[PlexModel] Failed to execute system command:" << prog;
+    }
 }
 
 

@@ -73,7 +73,7 @@ Rectangle {
         { text: "contains", value: "=" },
         { text: "does not contain", value: "!=" },
         { text: "is", value: "%3D=" },
-        { text: "is not", value: "!=" },
+        { text: "is not", value: "!%3D=" },
         { text: "begins with", value: "%3C=" },
         { text: "ends with", value: "%3E=" }
     ]
@@ -272,7 +272,7 @@ Rectangle {
                     clip: true
                     model: stringFields.concat(numberFields).concat(booleanFields)
                     boundsBehavior: Flickable.StopAtBounds
-                    cacheBuffer: 10000
+                    cacheBuffer: 1200
                     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                     
                     delegate: ItemDelegate {
@@ -305,6 +305,7 @@ Rectangle {
                             }
                             chipRoot.currentVal = ""
                             chipRoot.currentLabel = ""
+                            chipRoot.maxValuePopupWidth = 250
                             fieldPopup.close()
                             emitChange()
                         }
@@ -368,7 +369,7 @@ Rectangle {
                     clip: true
                     model: getOpModel()
                     boundsBehavior: Flickable.StopAtBounds
-                    cacheBuffer: 10000
+                    cacheBuffer: 320
                     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                     
                     delegate: ItemDelegate {

@@ -68,8 +68,12 @@ ColumnLayout {
 
             property string serverUrl: ""
             property string serverName: modelData.name
-            property string serverToken: modelData.accessToken !== undefined && modelData.accessToken !== "" ? modelData.accessToken : PlexUrlHelper.resolvePrimaryToken(root.connectionManager, root.appSettings)
-            property bool isOwned: modelData.owned !== undefined ? modelData.owned : true
+            property bool isOwned: PlexUrlHelper.isOwnedServer(modelData)
+            property string serverToken: (modelData.accessToken !== undefined && modelData.accessToken !== null && String(modelData.accessToken).trim() !== "")
+                ? String(modelData.accessToken).trim()
+                : (isOwned && root.appSettings && root.appSettings.token !== undefined && root.appSettings.token !== null
+                    ? String(root.appSettings.token).trim()
+                    : "")
             property string sourceTitle: modelData.sourceTitle !== undefined ? modelData.sourceTitle : ""
 
             property var serverNode: null
@@ -216,7 +220,7 @@ ColumnLayout {
                 // DO NOT assign connectionManager here, otherwise speculative local fetches will poison the global ConnectionManager state
 
                 function tryFetch() {
-                    if (serverDelegateRoot.serverUrl !== "") {
+                    if (serverDelegateRoot.serverUrl !== "" && serverDelegateRoot.serverToken !== "") {
                         fetchEndpoint(serverDelegateRoot.serverUrl, serverDelegateRoot.serverToken, "/library/sections");
                     }
                 }
@@ -227,6 +231,9 @@ ColumnLayout {
             Connections {
                 target: serverDelegateRoot
                 function onServerUrlChanged() {
+                    serverLibrariesModel.tryFetch();
+                }
+                function onServerTokenChanged() {
                     serverLibrariesModel.tryFetch();
                 }
             }

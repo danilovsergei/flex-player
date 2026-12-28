@@ -497,6 +497,9 @@ void PlexConnectionManager::syncServers(const QString &serverListJson, const QSt
 
     QSet<QString> enabledNames;
     QSet<QString> nextAllowedHosts;
+    QList<QPair<QPointer<PlexServerNode>, QVariantList>> nodesToProbe;
+    bool sawEnabled = false;
+    bool firstEnabledOwned = true;
     QJsonArray arr = doc.array();
     for (int i = 0; i < arr.size(); ++i) {
         QJsonObject s = arr[i].toObject();
@@ -513,8 +516,20 @@ void PlexConnectionManager::syncServers(const QString &serverListJson, const QSt
                 m_servers.insert(name, node);
             }
 
-            const QString candidateToken = s["accessToken"].toString();
-            QString stoken = !candidateToken.isEmpty() ? candidateToken : globalToken;
+            const bool hasOwnedField = s.contains(QLatin1String("owned"));
+            const bool hasSourceTitle = !s.value(QLatin1String("sourceTitle")).toString().trimmed().isEmpty();
+            const QJsonValue ownedVal = s.value(QLatin1String("owned"));
+            const bool isOwned = hasOwnedField
+                ? (ownedVal.isBool() ? ownedVal.toBool()
+                   : (ownedVal.isDouble() ? ownedVal.toDouble() == 1.0
+                      : ownedVal.toString() == QLatin1String("1")))
+                : !hasSourceTitle;
+            if (!sawEnabled) {
+                sawEnabled = true;
+                firstEnabledOwned = isOwned;
+            }
+            const QString candidateToken = s[QLatin1String("accessToken")].toString().trimmed();
+            const QString stoken = !candidateToken.isEmpty() ? candidateToken : (isOwned ? globalToken : QString());
             node->setToken(stoken);
 
             QVariantList conns = s["connections"].toArray().toVariantList();
@@ -535,12 +550,22 @@ void PlexConnectionManager::syncServers(const QString &serverListJson, const QSt
                 tryAddLocalHost(cm.value("address").toString());
                 tryAddLocalHost(QUrl(cm.value("uri").toString()).host());
             }
-            node->startProbe(conns);
+            nodesToProbe.append(qMakePair(QPointer<PlexServerNode>(node), conns));
         }
+    }
+    const bool nextPrimaryOwned = sawEnabled ? firstEnabledOwned : true;
+    if (m_primaryServerOwned != nextPrimaryOwned) {
+        m_primaryServerOwned = nextPrimaryOwned;
+        emit primaryServerOwnedChanged();
     }
     {
         QMutexLocker locker(&allowedSslHostsMutex());
         allowedSslHosts() = nextAllowedHosts;
+    }
+    for (const auto &entry : nodesToProbe) {
+        if (entry.first) {
+            entry.first->startProbe(entry.second);
+        }
     }
 
     for (auto it = m_servers.begin(); it != m_servers.end(); ) {
@@ -561,6 +586,10 @@ PlexServerNode* PlexConnectionManager::getServer(const QString &name) const {
 
 void PlexConnectionManager::clearSession() {
     ++m_sessionGen;
+    if (!m_primaryServerOwned) {
+        m_primaryServerOwned = true;
+        emit primaryServerOwnedChanged();
+    }
     QList<QPointer<QNetworkReply>> repliesToAbort;
     repliesToAbort.swap(m_activeJsonReplies);
     for (QNetworkReply *reply : repliesToAbort) {

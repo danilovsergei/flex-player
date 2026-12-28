@@ -30,7 +30,9 @@ Item {
     property int sessionGen: 0
     readonly property string primaryToken: (connectionManager && (connectionManager.token || "").trim() !== "")
         ? connectionManager.token.trim()
-        : ((appSettings && appSettings.token) ? appSettings.token.trim() : "")
+        : ((connectionManager && connectionManager.primaryServerOwned === false)
+            ? ""
+            : ((appSettings && appSettings.token) ? appSettings.token.trim() : ""))
 
 
     signal hdrCommandExecuted(string command)
@@ -547,7 +549,7 @@ Item {
             appSettings.serverList = JSON.stringify(serverList);
         }
 
-        var enabledServers = serverList.filter(function(s) { return s.enabled });
+        var enabledServers = serverList.filter(function(s) { return s && s.enabled && s.name && String(s.name).trim() !== ""; });
         
         if (enabledServers.length === 0) {
             clearActiveSession(false);
@@ -556,18 +558,23 @@ Item {
         }
 
         var primary = enabledServers[0];
-        connectionManager.token = primary.accessToken || appSettings.token;
+        var primaryOwned = PlexUrlHelper.isOwnedServer(primary);
         connectionManager.syncServers(appSettings.serverList, appSettings.token);
+        var primaryTok = (primary.accessToken !== undefined && primary.accessToken !== null) ? String(primary.accessToken).trim() : "";
+        connectionManager.token = primaryTok !== "" ? primaryTok : (primaryOwned ? (appSettings.token || "").trim() : "");
         connectionManager.startExhaustiveProbe(primary.connections || []);
 
         var enabledLibs = parseEnabledLibraries();
         var libArray = [];
         var enabledServerNames = [];
         var serverTokensByName = {};
+        var serverOwnedByName = {};
         for (var k = 0; k < enabledServers.length; k++) {
             enabledServerNames.push(enabledServers[k].name);
-            if (enabledServers[k].accessToken) {
-                serverTokensByName[enabledServers[k].name] = enabledServers[k].accessToken;
+            serverOwnedByName[enabledServers[k].name] = PlexUrlHelper.isOwnedServer(enabledServers[k]);
+            var eTok = (enabledServers[k].accessToken !== undefined && enabledServers[k].accessToken !== null) ? String(enabledServers[k].accessToken).trim() : "";
+            if (eTok !== "") {
+                serverTokensByName[enabledServers[k].name] = eTok;
             }
         }
 
@@ -587,7 +594,11 @@ Item {
             if (sName === primary.name) {
                 sUrl = ""; // FORCE dynamic resolution for the primary server
             }
-            var sToken = serverTokensByName[sName] || lib.serverToken || appSettings.token;
+            var sOwned = serverOwnedByName[sName] === true;
+            var acctTok = (appSettings && appSettings.token) ? String(appSettings.token).trim() : "";
+            var rawLibTok = (lib.serverToken !== undefined && lib.serverToken !== null) ? String(lib.serverToken).trim() : "";
+            var libTok = (rawLibTok !== "" && (sOwned || rawLibTok !== acctTok)) ? rawLibTok : "";
+            var sToken = serverTokensByName[sName] || libTok || (sOwned ? acctTok : "");
             if (!activeServersMap[sName]) activeServersMap[sName] = { url: sUrl, token: sToken };
             
             libArray.push({
@@ -629,7 +640,7 @@ Item {
         function onTokenChanged() {
             if (appSettings && (appSettings.token || "").trim() === "") {
                 root.clearActiveSession(false);
-            } else if (connectionManager && (connectionManager.token || "").trim() === "") {
+            } else if (connectionManager && (connectionManager.token || "").trim() === "" && connectionManager.primaryServerOwned !== false) {
                 connectionManager.token = appSettings.token;
             }
         }
@@ -647,7 +658,9 @@ Item {
             if (success) {
                 var activeUrl = connectionManager.activeUrl;
                 var token = root.primaryToken;
-                m_allLibrariesModel.fetchEndpoint(activeUrl, token, "/library/sections");
+                if (token !== "") {
+                    m_allLibrariesModel.fetchEndpoint(activeUrl, token, "/library/sections");
+                }
                 root.syncNotificationListener();
             } else {
                 m_notificationListener.disconnectFromServer();
