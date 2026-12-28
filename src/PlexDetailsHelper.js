@@ -18,7 +18,18 @@ function buildDetailsResourceUrl(rootApp, path, extraQuery) {
     if (!rootApp || !path) return "";
     var ep = resolveDetailsEndpoint(rootApp);
     if (!ep) return "";
-    var url = PlexUrlHelper.appendPlexToken(ep.url + path, ep.token);
+    var raw = path.toString().trim();
+    var isAbsoluteHttp = /^https?:\/\//i.test(raw);
+    var url = "";
+    if (isAbsoluteHttp) {
+        var pathOrigin = PlexUrlHelper.extractOrigin(raw);
+        var epOrigin = PlexUrlHelper.extractOrigin(ep.url);
+        url = (pathOrigin !== "" && pathOrigin === epOrigin)
+            ? PlexUrlHelper.appendPlexToken(raw, ep.token)
+            : raw;
+    } else {
+        url = PlexUrlHelper.appendPlexToken(ep.url + raw, ep.token);
+    }
     if (extraQuery && extraQuery !== "") {
         url += (url.indexOf("?") !== -1 ? "&" : "?") + extraQuery;
     }

@@ -435,8 +435,8 @@ Item {
                             Layout.preferredWidth: maxComboWidth
                             Layout.preferredHeight: 40
                             model: {
-                                if (!detailsData || !detailsData.Media || detailsData.Media.length === 0) return [];
-                                var streams = detailsData.Media[0].Part[0].Stream;
+                                var part = (detailsData && detailsData.Media && detailsData.Media.length > 0 && detailsData.Media[0].Part && detailsData.Media[0].Part.length > 0) ? detailsData.Media[0].Part[0] : null;
+                                var streams = (part && part.Stream) ? part.Stream : [];
                                 var v = [];
                                 for (var i=0; i<streams.length; i++) {
                                     if (streams[i].streamType === 1) {
@@ -459,8 +459,8 @@ Item {
                             Layout.preferredWidth: maxComboWidth
                             Layout.preferredHeight: 40
                             model: {
-                                if (!detailsData || !detailsData.Media || detailsData.Media.length === 0) return [];
-                                var streams = detailsData.Media[0].Part[0].Stream;
+                                var part = (detailsData && detailsData.Media && detailsData.Media.length > 0 && detailsData.Media[0].Part && detailsData.Media[0].Part.length > 0) ? detailsData.Media[0].Part[0] : null;
+                                var streams = (part && part.Stream) ? part.Stream : [];
                                 var a = [];
                                 for (var i=0; i<streams.length; i++) {
                                     if (streams[i].streamType === 2) {
@@ -483,8 +483,8 @@ Item {
                             Layout.preferredWidth: maxComboWidth
                             Layout.preferredHeight: 40
                             model: {
-                                if (!detailsData || !detailsData.Media || detailsData.Media.length === 0) return ["None"];
-                                var streams = detailsData.Media[0].Part[0].Stream;
+                                var part = (detailsData && detailsData.Media && detailsData.Media.length > 0 && detailsData.Media[0].Part && detailsData.Media[0].Part.length > 0) ? detailsData.Media[0].Part[0] : null;
+                                var streams = (part && part.Stream) ? part.Stream : [];
                                 var s = ["None"];
                                 for (var i=0; i<streams.length; i++) {
                                     if (streams[i].streamType === 3) {

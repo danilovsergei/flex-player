@@ -236,14 +236,19 @@ FlexMainTestCase {
         // Search for movie poster (title contains 'Movie') and show poster (title contains 'Show')
         var moviePoster = null;
         var showPoster = null;
-        for (var i = 0; i < grid.count; i++) {
-            var item = grid.itemAtIndex(i);
-            if (!item) continue;
-            var titleText = findChild(item, "posterTitle");
-            if (titleText && titleText.text.indexOf("Movie:") !== -1) moviePoster = item;
-            if (titleText && titleText.text.indexOf("Show:") !== -1) showPoster = item;
-        }
-        
+        tryVerify(function() {
+            moviePoster = null;
+            showPoster = null;
+            for (var i = 0; i < grid.count; i++) {
+                var item = grid.itemAtIndex(i);
+                if (!item) continue;
+                var titleText = findChild(item, "posterTitle");
+                if (titleText && titleText.text.indexOf("Movie:") !== -1) moviePoster = item;
+                if (titleText && titleText.text.indexOf("Show:") !== -1) showPoster = item;
+            }
+            return moviePoster !== null && showPoster !== null;
+        }, 5000, "Wait for movie and show search result delegates to instantiate");
+
         verify(moviePoster !== null, "Movie poster should exist");
         
         var mItem = null;

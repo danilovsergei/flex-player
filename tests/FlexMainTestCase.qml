@@ -103,10 +103,12 @@ TestCase {
             
             // In case startup logic aborted, fetch manually
             mainWindow.testAllLibrariesModel.fetchEndpoint("https://127.0.0.1:32400", "test_token", "/library/sections")
-            mainWindow.testGlobalRecentModel.fetchEndpoint("https://127.0.0.1:32400", "test_token", "/library/recentlyAdded")
-            mainWindow.testGlobalDeckModel.fetchEndpoint("https://127.0.0.1:32400", "test_token", "/library/onDeck")
-            
-            tryVerify(function() { return mainWindow.testGlobalRecentModel.rowCount() > 0; }, 10000, "Wait for global recent");
+
+            tryVerify(function() {
+                var rail = findChild(mainWindow, "libraryRail_1")
+                var m = rail ? findChild(rail, "delegateRecentModel") : null
+                return m !== null && m.rowCount() > 0
+            }, 10000, "Wait for Home library rail to load")
             console.log("initTestCase completed successfully")
         } catch(e) {
             console.warn("EXCEPTION in initTestCase: " + e + "\n" + e.stack)

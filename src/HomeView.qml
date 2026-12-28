@@ -13,8 +13,6 @@ ScrollView {
     ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
 
     property var rootApp
-    property var continueWatchingModel
-    property var recentlyAddedModel
     property var homeLibrariesList
     property string enabledLibraries: "{}"
     property Component movieDelegate

@@ -478,9 +478,7 @@ ApplicationWindow {
 
 
 
-    property var testGlobalRecentModel: controller.globalRecentModel
     property var testLibraryDeckModel: controller.libraryDeckModel
-    property var testGlobalDeckModel: controller.globalDeckModel
     property var testCollectionsModel: controller.collectionsModel
     property var testCollectionMoviesModel: controller.collectionMoviesModel
     property var testAllLibrariesModel: controller.allLibrariesModel
@@ -642,8 +640,6 @@ ApplicationWindow {
                 HomeView {
                     id: homeView
                     rootApp: mainWindow
-                    continueWatchingModel: controller.globalDeckModel
-                    recentlyAddedModel: controller.globalRecentModel
                     homeLibrariesList: controller.homeLibrariesList
                     enabledLibraries: appSettings.enabledLibraries
                     movieDelegate: movieDelegate
@@ -840,7 +836,7 @@ ApplicationWindow {
                     ? { url: playerView.currentServerUrl, token: playerView.currentServerToken }
                     : PlexDetailsHelper.resolveDetailsEndpoint(mainWindow);
                 if (ep && ep.url !== "" && ep.token !== "") {
-                    controller.globalDeckModel.updateTimeline(ep.url, ep.token, playerView.currentRatingKey, state, timeMs, playerView.currentDuration)
+                    controller.detailsModel.updateTimeline(ep.url, ep.token, playerView.currentRatingKey, state, timeMs, playerView.currentDuration)
                 }
             }
         }
@@ -852,7 +848,7 @@ ApplicationWindow {
                         ? { url: playerView.currentServerUrl, token: playerView.currentServerToken }
                         : PlexDetailsHelper.resolveDetailsEndpoint(mainWindow);
                     if (ep && ep.url !== "" && ep.token !== "") {
-                        controller.globalDeckModel.updateTimeline(ep.url, ep.token, playerView.currentRatingKey, "stopped", finalTimeMs, playerView.currentDuration);
+                        controller.detailsModel.updateTimeline(ep.url, ep.token, playerView.currentRatingKey, "stopped", finalTimeMs, playerView.currentDuration);
                         clearPendingSseDetailsRefresh();
                         controller.detailsModel.fetchItemDetails(ep.url, ep.token, playerView.currentRatingKey);
                     }

@@ -41,8 +41,6 @@ Item {
         root.mutationError(detail);
     }
 
-    PlexModel { connectionManager: root.connectionManager; id: m_recentlyAddedModel; objectName: "recentlyAddedModel" }
-    PlexModel { connectionManager: root.connectionManager; id: m_continueWatchingModel }
     PlexModel {
         connectionManager: root.connectionManager
         id: m_collectionsModel
@@ -70,8 +68,6 @@ Item {
     }
 
 
-    property alias globalRecentModel: m_recentlyAddedModel
-    property alias globalDeckModel: m_continueWatchingModel
     property alias collectionsModel: m_collectionsModel
     property alias collectionMoviesModel: m_collectionMoviesModel
     property alias allLibrariesModel: m_allLibrariesModel
@@ -297,8 +293,8 @@ Item {
     }
 
     function runHdrCommand(cmd) {
-        if (m_continueWatchingModel && cmd !== "") {
-            m_continueWatchingModel.executeSystemCommand(cmd);
+        if (m_detailsModel && cmd !== "") {
+            m_detailsModel.executeSystemCommand(cmd);
             hdrCommandExecuted(cmd)
         }
     }
@@ -394,8 +390,6 @@ Item {
         }
         var modelsToReset = [
             m_allLibrariesModel,
-            m_continueWatchingModel,
-            m_recentlyAddedModel,
             m_libraryRecentlyAddedModel,
             m_libraryContinueWatchingModel,
             m_libraryCollectionsModel,
@@ -438,11 +432,7 @@ Item {
         if (activeUrl === "") {
             return;
         }
-        var tok = (connectionManager && connectionManager.token !== "") ? connectionManager.token : (appSettings ? appSettings.token : "");
         continueWatchingRefreshRequested();
-        if (tok !== "") {
-            m_continueWatchingModel.fetchEndpoint(activeUrl, tok, "/library/onDeck");
-        }
     }
 
     function refreshHomeContent() {
@@ -451,12 +441,7 @@ Item {
             startupLogic();
             return;
         }
-        var tok = (connectionManager && connectionManager.token !== "") ? connectionManager.token : (appSettings ? appSettings.token : "");
         homeContentRefreshRequested();
-        if (tok !== "") {
-            m_continueWatchingModel.fetchEndpoint(activeUrl, tok, "/library/onDeck");
-            m_recentlyAddedModel.fetchEndpoint(activeUrl, tok, "/library/recentlyAdded");
-        }
     }
 
     function refreshAllContent() {
@@ -489,14 +474,6 @@ Item {
             clearActiveSession(false);
             openSettings();
             return;
-        }
-
-        if (typeof mainWindow !== "undefined" && mainWindow && mainWindow.isTestMode) {
-            homeLibrariesList = [
-                { id: "1", title: "Test Movies", type: "movie", serverName: "omv" },
-                { id: "2", title: "Test Series", type: "show", serverName: "omv" }
-            ];
-            // Do NOT return here. Allow fetchEndpoint to run against mock server.
         }
 
         var serverList = [];
@@ -622,8 +599,6 @@ Item {
                 var activeUrl = connectionManager.activeUrl;
                 var token = connectionManager.token || appSettings.token; // Use the connection manager's resolved primary token
                 m_allLibrariesModel.fetchEndpoint(activeUrl, token, "/library/sections");
-                m_continueWatchingModel.fetchEndpoint(activeUrl, token, "/library/onDeck");
-                m_recentlyAddedModel.fetchEndpoint(activeUrl, token, "/library/recentlyAdded");
                 root.syncNotificationListener();
             } else {
                 m_notificationListener.disconnectFromServer();

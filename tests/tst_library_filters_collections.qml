@@ -220,8 +220,11 @@ FlexMainTestCase {
         optUnwatched.clicked()
 
         tryVerify(function() { return libraryBrowserModel.rowCount() === 1; }, 5000, "Grid should filter down for advanced boolean Unwatched filter")
+        tryVerify(function() { return !fieldListView2.visible; }, 5000, "Wait for field popup to close")
 
         var removeBtn = findChild(recommendView, "advRemoveArea")
+        verify(removeBtn !== null, "advRemoveArea should exist")
+        waitForRendering(removeBtn)
         mouseClick(removeBtn, removeBtn.width/2, removeBtn.height/2)
         tryVerify(function() { return findChild(recommendView, "advRemoveArea") === null; }, 5000, "Advanced filter chip should be removed")
         tryVerify(function() { return libraryBrowserModel.rowCount() > 1; }, 5000, "Grid should restore to all movies after advanced filter removed")

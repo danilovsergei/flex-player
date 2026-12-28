@@ -350,6 +350,16 @@ TestCase {
             "http://secondary:32400/library/metadata/1/thumb?X-Plex-Token=sec%20tok%261&_r=2",
             "buildDetailsResourceUrl must encode token and preserve extra query"
         )
+        compare(
+            PlexDetailsHelper.buildDetailsResourceUrl(fakeRoot, "https://cdn.external.example/poster.jpg"),
+            "https://cdn.external.example/poster.jpg",
+            "buildDetailsResourceUrl must not prefix or leak token onto external absolute URLs"
+        )
+        compare(
+            PlexDetailsHelper.buildDetailsResourceUrl(fakeRoot, "http://secondary:32400/library/metadata/1/thumb"),
+            "http://secondary:32400/library/metadata/1/thumb?X-Plex-Token=sec%20tok%261",
+            "buildDetailsResourceUrl must append encoded token to same-origin absolute URLs without duplicating origin"
+        )
 
         // Overlapping fetchItemDetails: only the latest request emits and updates currentServerUrl/Token
         var detailsModel = Qt.createQmlObject('import flex.plex 1.0; PlexModel {}', testRoot, "seqDetailsModel")
