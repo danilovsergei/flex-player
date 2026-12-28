@@ -6,9 +6,15 @@ Item {
     id: toastRoot
     property Item overlayParent: null
     property real windowWidth: 1280
-    property real refreshToastClearance: 32
     property bool anchorTop: false
+    property bool hideRefreshToast: false
+    property color refreshAccentColor: Theme.accent
+    property alias refreshToast: refreshToast
     property string actionErrorToastMessage: ""
+
+    function showRefreshToast() {
+        refreshToast.show();
+    }
 
     function showCopyToast() {
         copyToastTimer.restart();
@@ -55,7 +61,7 @@ Item {
         anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
         y: toastRoot.anchorTop
             ? 8
-            : (parent ? Math.max(8, parent.height - height - Math.max(32, toastRoot.refreshToastClearance)) : 0)
+            : (parent ? Math.max(8, parent.height - height - Math.max(32, refreshToast.yOffset + refreshToast.height + 8)) : 0)
         spacing: 8
 
         Rectangle {
@@ -222,6 +228,46 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                 }
             }
+        }
+    }
+
+    Rectangle {
+        id: refreshToast
+        objectName: "refreshToast"
+        parent: toastRoot.overlayParent ? toastRoot.overlayParent : toastRoot.parent
+        visible: !toastRoot.hideRefreshToast
+        width: toastText.width + 40
+        height: 40
+        color: Theme.bgHover
+        radius: 20
+        anchors.bottom: parent ? parent.bottom : undefined
+        anchors.bottomMargin: yOffset
+        anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
+        property real yOffset: -50 // hidden by default
+        z: 10000
+
+        Behavior on yOffset {
+            NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
+        }
+
+        Text {
+            id: toastText
+            anchors.centerIn: parent
+            text: qsTr("Refreshing...")
+            color: toastRoot.refreshAccentColor
+            font.pixelSize: 16
+            font.bold: true
+        }
+
+        Timer {
+            id: hideToastTimer
+            interval: 2000
+            onTriggered: refreshToast.yOffset = -50
+        }
+
+        function show() {
+            yOffset = 30
+            hideToastTimer.restart()
         }
     }
 }

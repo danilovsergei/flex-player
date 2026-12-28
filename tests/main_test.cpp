@@ -4,9 +4,6 @@
 #include <QQmlContext>
 #include <QSurfaceFormat>
 #include <clocale>
-#include <QNetworkAccessManager>
-#include <QNetworkReply>
-#include <QQmlNetworkAccessManagerFactory>
 
 #include "../src/PlexModel.h"
 #include "../src/PlexAuth.h"
@@ -14,21 +11,6 @@
 #include "../src/MpvItem.h"
 #include "../src/PlexConnectionManager.h"
 #include "../src/PlexNotificationListener.h"
-
-
-class MyNetworkAccessManagerFactory : public QQmlNetworkAccessManagerFactory
-{
-public:
-    QNetworkAccessManager *create(QObject *parent) override
-    {
-        QNetworkAccessManager *nam = new QNetworkAccessManager(parent);
-        QObject::connect(nam, &QNetworkAccessManager::sslErrors,
-                         nam, [](QNetworkReply *reply, const QList<QSslError> &errors) {
-            reply->ignoreSslErrors();
-        });
-        return nam;
-    }
-};
 
 class Setup : public QObject
 {
@@ -50,7 +32,7 @@ public slots:
 
     void qmlEngineAvailable(QQmlEngine *engine)
     {
-        engine->setNetworkAccessManagerFactory(new MyNetworkAccessManagerFactory);
+        engine->setNetworkAccessManagerFactory(new PlexNetworkAccessManagerFactory());
 
         qmlRegisterType<MpvObject>("flex.mpv", 1, 0, "MpvObject");
         qmlRegisterUncreatableType<PlexServerNode>("flex.plex", 1, 0, "PlexServerNode", "Cannot create PlexServerNode in QML");

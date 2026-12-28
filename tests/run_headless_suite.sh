@@ -189,7 +189,7 @@ for FUNC in $FUNCS; do
         
         # Run test in docker
         local_ret=0
-        timeout 120s docker run --rm --pull=never --add-host mock-remote.plex.tv:127.0.0.1 "$IMAGE_NAME" "$FNAME" > "$LOG_FILE" 2>&1 || local_ret=$?
+        timeout 120s docker run --rm --pull=never --add-host mock-remote.test:127.0.0.1 "$IMAGE_NAME" "$FNAME" > "$LOG_FILE" 2>&1 || local_ret=$?
         
         if [[ $local_ret -eq 0 ]] && grep -Fq "PASS   : FlexPlayerTest::${FNAME}(" "$LOG_FILE"; then
             echo "PASS" > "$RES_FILE"

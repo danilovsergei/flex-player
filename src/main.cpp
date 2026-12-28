@@ -10,23 +10,6 @@
 #include "ScreenSaverInhibitor.h"
 #include "MpvItem.h"
 
-#include <QQmlNetworkAccessManagerFactory>
-
-class MyNetworkAccessManagerFactory : public QQmlNetworkAccessManagerFactory
-{
-public:
-    QNetworkAccessManager *create(QObject *parent) override
-    {
-        QNetworkAccessManager *nam = new QNetworkAccessManager(parent);
-        QObject::connect(nam, &QNetworkAccessManager::sslErrors,
-                         nam, [](QNetworkReply *reply, const QList<QSslError> &errors) {
-            reply->ignoreSslErrors();
-        });
-        return nam;
-    }
-};
-
-
 int main(int argc, char *argv[])
 {
     // The Holy Grail: Set the OpenGL Core Profile so MPV can use zero-copy VAAPI on Wayland!
@@ -53,7 +36,7 @@ int main(int argc, char *argv[])
     qmlRegisterType<ScreenSaverInhibitor>("flex.plex", 1, 0, "ScreenSaverInhibitor");
 
     QQmlApplicationEngine engine;
-    engine.setNetworkAccessManagerFactory(new MyNetworkAccessManagerFactory());
+    engine.setNetworkAccessManagerFactory(new PlexNetworkAccessManagerFactory());
 
     QObject::connect(
         &engine,

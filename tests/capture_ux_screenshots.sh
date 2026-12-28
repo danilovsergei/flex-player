@@ -50,7 +50,7 @@ rm -f "$OUT_DIR"/*.png
 LOG_FILE="$REPO_ROOT/tests/results/ux_capture.log"
 echo "[ux-capture] Capturing screenshots into $OUT_DIR..."
 
-CID="$(docker create --pull=never --add-host mock-remote.plex.tv:127.0.0.1 --mount "type=bind,src=$OUT_DIR,dst=/out" "$IMAGE_NAME" -input /app/tests/ux_capture)"
+CID="$(docker create --pull=never --add-host mock-remote.test:127.0.0.1 --mount "type=bind,src=$OUT_DIR,dst=/out" "$IMAGE_NAME" -input /app/tests/ux_capture)"
 trap 'docker rm -f "$CID" >/dev/null 2>&1 || true' EXIT
 CONTAINER_RET=0
 docker start -a "$CID" > "$LOG_FILE" 2>&1 || CONTAINER_RET=$?

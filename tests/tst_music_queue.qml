@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Window
 import QtTest
 import flex_player_test_module 1.0
+import "qrc:/qt/qml/flex_player_test_module/src/AppTabs.js" as AppTabs
 
 FlexMainTestCase {
     name: "MusicQueueTest"
@@ -86,12 +87,23 @@ FlexMainTestCase {
         playlistModel.insert(0, songData);
         tryVerify(function() { return playlistView.count === 1; }, 5000, "Playlist should have 1 song after single song drag and drop");
 
-        // 5.b Drag and drop fallback song
-        var fallbackData = {"title": "Fallback Track", "album": "", "artist": "", "mediaUrl": "/media/track.mp3", "duration": 0, "isSelected": false, "ratingKey": "fallback"};
+        // 5.b Drag and drop fallback song via real parseTrackMetadata extraction
+        var fallbackMeta = playlistQueueView.parseTrackMetadata({
+            title: "",
+            parentTitle: "",
+            grandparentTitle: "",
+            Media: [{ Part: [{ file: "/music/Fallback Artist/2024 - Fallback Album/01 - Track Fallback.flac" }] }]
+        });
+        var fallbackData = {
+            "title": fallbackMeta.title,
+            "album": fallbackMeta.album,
+            "artist": fallbackMeta.artist,
+            "mediaUrl": "/media/track.mp3",
+            "duration": 0,
+            "isSelected": false,
+            "ratingKey": "fallback"
+        };
         playlistModel.insert(1, fallbackData);
-        playlistModel.setProperty(1, "album", "Fallback Album");
-        playlistModel.setProperty(1, "artist", "Fallback Artist");
-        playlistModel.setProperty(1, "title", "01 - Track Fallback");
         tryVerify(function() { return playlistView.count === 2; }, 5000, "Playlist should have 2 songs after fallback drag and drop");
 
         // 6, 7, 8. Playback controls
@@ -271,9 +283,10 @@ FlexMainTestCase {
     }
 
     function test_96g_persistent_playlist() {
-        mainWindow.currentTab = 6;
+        mainWindow.currentTab = AppTabs.Music;
         var musicView = findChild(mainWindow, "musicBrowserView");
         tryVerify(function() { return musicView !== null; }, 5000, "MusicBrowserView was null");
+        tryCompare(musicView, "visible", true, 5000, "MusicBrowserView must be visible on AppTabs.Music");
         var playlistQueueView = findChild(musicView, "playlistQueueView");
         var playlistView = findChild(playlistQueueView, "musicPlaylistView");
         verify(playlistView !== null, "musicPlaylistView was null");
@@ -301,8 +314,9 @@ FlexMainTestCase {
     }
 
     function test_96r_repeat_logic() {
-        mainWindow.currentTab = 4;
+        mainWindow.currentTab = AppTabs.Music;
         var musicView = findChild(mainWindow, "musicBrowserView");
+        tryCompare(musicView, "visible", true, 5000, "MusicBrowserView must be visible on AppTabs.Music");
         verify(musicView !== null, "MusicBrowserView must exist");
 
         var repeatBtn = findChild(musicView, "repeatButton");
@@ -373,8 +387,9 @@ FlexMainTestCase {
     }
 
     function test_96s_duplicate_highlight() {
-        mainWindow.currentTab = 4;
+        mainWindow.currentTab = AppTabs.Music;
         var musicView = findChild(mainWindow, "musicBrowserView");
+        tryCompare(musicView, "visible", true, 5000, "MusicBrowserView must be visible on AppTabs.Music");
         verify(musicView !== null, "MusicBrowserView must exist");
 
         var playlistQueueView = findChild(musicView, "playlistQueueView");
@@ -411,8 +426,9 @@ FlexMainTestCase {
     }
 
     function test_97_queue_auto_advance() {
-        mainWindow.currentTab = 4;
+        mainWindow.currentTab = AppTabs.Music;
         var musicView = findChild(mainWindow, "musicBrowserView");
+        tryCompare(musicView, "visible", true, 5000, "MusicBrowserView must be visible on AppTabs.Music");
         var playlistQueueView = findChild(musicView, "playlistQueueView");
         var playlistView = findChild(playlistQueueView, "musicPlaylistView");
         var playlistModel = playlistView.model;
@@ -448,8 +464,9 @@ FlexMainTestCase {
 
     function test_97b_queue_repeat_all() {
         mainWindow.appSettings.musicRepeatMode = 1; // Repeat All
-        mainWindow.currentTab = 4;
+        mainWindow.currentTab = AppTabs.Music;
         var musicView = findChild(mainWindow, "musicBrowserView");
+        tryCompare(musicView, "visible", true, 5000, "MusicBrowserView must be visible on AppTabs.Music");
         var playlistQueueView = findChild(musicView, "playlistQueueView");
         var playlistView = findChild(playlistQueueView, "musicPlaylistView");
         var playlistModel = playlistView.model;
@@ -482,8 +499,9 @@ FlexMainTestCase {
 
     function test_97c_queue_repeat_one() {
         mainWindow.appSettings.musicRepeatMode = 2; // Repeat One
-        mainWindow.currentTab = 4;
+        mainWindow.currentTab = AppTabs.Music;
         var musicView = findChild(mainWindow, "musicBrowserView");
+        tryCompare(musicView, "visible", true, 5000, "MusicBrowserView must be visible on AppTabs.Music");
         var playlistQueueView = findChild(musicView, "playlistQueueView");
         var playlistView = findChild(playlistQueueView, "musicPlaylistView");
         var playlistModel = playlistView.model;
@@ -547,6 +565,46 @@ FlexMainTestCase {
             compare(playerView.currentRatingKey, "rk_tree_42", "playerView.currentRatingKey must receive track ratingKey");
         } finally {
             if (mpvObject) mpvObject.command(["stop"]);
+        }
+    }
+
+    function test_media_ended_uses_playing_index_not_selection_index() {
+        mainWindow.currentTab = AppTabs.Music;
+        var musicView = findChild(mainWindow, "musicBrowserView");
+        var playlistQueueView = findChild(musicView, "playlistQueueView");
+        var playlistView = findChild(playlistQueueView, "musicPlaylistView");
+        var playlistModel = playlistView.model;
+        var playerView = findChild(mainWindow, "playerView");
+        var mpvObject = findChild(playerView, "mpvObject");
+        tryCompare(musicView, "visible", true, 5000, "MusicBrowserView must be visible on AppTabs.Music");
+
+        try {
+            musicView._isLoadingPlaylist = true;
+            playlistModel.clear();
+            playlistModel.append({"title": "Track 0", "mediaUrl": "url0", "duration": 1000, "isSelected": false, "ratingKey": "t0"});
+            playlistModel.append({"title": "Track 1", "mediaUrl": "url1", "duration": 1000, "isSelected": false, "ratingKey": "t1"});
+            playlistModel.append({"title": "Track 2", "mediaUrl": "url2", "duration": 1000, "isSelected": false, "ratingKey": "t2"});
+            musicView._isLoadingPlaylist = false;
+
+            mainWindow.appSettings.musicRepeatMode = 0; // Off
+            musicView.playTrackAtIndex(0);
+            tryCompare(playlistQueueView, "currentlyPlayingIndex", 0, 2000);
+            playlistView.currentIndex = 2;
+            playlistQueueView.mediaEndedHandler();
+            compare(playlistQueueView.currentlyPlayingIndex, 1, "Repeat Off must advance from playing index 0 to 1, not selection index 2");
+
+            mainWindow.appSettings.musicRepeatMode = 2; // Repeat One
+            musicView.playTrackAtIndex(0);
+            tryCompare(playlistQueueView, "currentlyPlayingIndex", 0, 2000);
+            playlistView.currentIndex = 2;
+            playlistQueueView.mediaEndedHandler();
+            compare(playlistQueueView.currentlyPlayingIndex, 0, "Repeat One must replay playing index 0, not selection index 2");
+        } finally {
+            if (mpvObject) mpvObject.command(["stop"]);
+            mainWindow.appSettings.musicRepeatMode = 0;
+            musicView._isLoadingPlaylist = true;
+            playlistModel.clear();
+            musicView._isLoadingPlaylist = false;
         }
     }
 }

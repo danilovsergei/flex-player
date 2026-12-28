@@ -2,14 +2,16 @@ import QtQuick
 import QtQuick.Window
 import QtTest
 import flex_player_test_module 1.0
+import "qrc:/qt/qml/flex_player_test_module/src/AppTabs.js" as AppTabs
 
 FlexMainTestCase {
     name: "MusicPlaylistsTest"
 
     function test_96t_playlist_toggle() {
-        mainWindow.currentTab = 4;
+        mainWindow.currentTab = AppTabs.Music;
         var musicView = findChild(mainWindow, "musicBrowserView");
         verify(musicView !== null, "MusicBrowserView must exist");
+        tryCompare(musicView, "visible", true, 5000, "MusicBrowserView must be visible on AppTabs.Music");
 
         musicView.leftViewMode = 0;
         verify(musicView.leftViewMode === 0, "Default view mode should be Folders");
@@ -35,8 +37,9 @@ FlexMainTestCase {
     }
 
     function test_96u_playlist_add_context_menu() {
-        mainWindow.currentTab = 4;
+        mainWindow.currentTab = AppTabs.Music;
         var musicView = findChild(mainWindow, "musicBrowserView");
+        tryCompare(musicView, "visible", true, 5000, "MusicBrowserView must be visible on AppTabs.Music");
 
         musicView.leftViewMode = 0;
         musicView.leftViewMode = 1;
@@ -73,8 +76,9 @@ FlexMainTestCase {
     }
 
     function test_96v_playlist_add_drag_drop() {
-        mainWindow.currentTab = 4;
+        mainWindow.currentTab = AppTabs.Music;
         var musicView = findChild(mainWindow, "musicBrowserView");
+        tryCompare(musicView, "visible", true, 5000, "MusicBrowserView must be visible on AppTabs.Music");
         var plexPlaylistsView = findChild(musicView, "plexPlaylistsListView");
         var playlistQueueView = findChild(musicView, "playlistQueueView");
         var playlistView = findChild(playlistQueueView, "musicPlaylistView");
@@ -156,8 +160,9 @@ FlexMainTestCase {
     }
 
     function test_96w_save_playlist_dialog() {
-        mainWindow.currentTab = 4;
+        mainWindow.currentTab = AppTabs.Music;
         var musicView = findChild(mainWindow, "musicBrowserView");
+        tryCompare(musicView, "visible", true, 5000, "MusicBrowserView must be visible on AppTabs.Music");
         var playlistQueueView = findChild(musicView, "playlistQueueView");
         var playlistView = findChild(playlistQueueView, "musicPlaylistView");
         var playlistModel = playlistView.model;
@@ -217,8 +222,9 @@ FlexMainTestCase {
     }
 
     function test_96y_playlist_queue_append_context_menu() {
-        mainWindow.currentTab = 4;
+        mainWindow.currentTab = AppTabs.Music;
         var musicView = findChild(mainWindow, "musicBrowserView");
+        tryCompare(musicView, "visible", true, 5000, "MusicBrowserView must be visible on AppTabs.Music");
         var playlistQueueView = findChild(musicView, "playlistQueueView");
         var playlistView = findChild(playlistQueueView, "musicPlaylistView");
         var playlistModel = playlistView.model;
@@ -298,8 +304,9 @@ FlexMainTestCase {
     }
 
     function test_96z_append_latest_playlist_context_menu() {
-        mainWindow.currentTab = 4;
+        mainWindow.currentTab = AppTabs.Music;
         var musicView = findChild(mainWindow, "musicBrowserView");
+        tryCompare(musicView, "visible", true, 5000, "MusicBrowserView must be visible on AppTabs.Music");
         var playlistQueueView = findChild(musicView, "playlistQueueView");
         var playlistView = findChild(playlistQueueView, "musicPlaylistView");
         var playlistModel = playlistView.model;

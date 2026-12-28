@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Effects
 import "Theme.js" as Theme
+import "PlexDetailsHelper.js" as PlexDetailsHelper
 
 Item {
     id: rootItem
@@ -64,7 +65,7 @@ Item {
                                 source: {
                                     if (!modelData.thumb) return "";
                                     if (modelData.thumb.startsWith("http") || modelData.thumb.startsWith("data:")) return modelData.thumb;
-                                    return rootApp ? (rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerUrl !== "" ? rootApp.controller.detailsModel.currentServerUrl : (rootApp ? rootApp.serverUrl : "")) + modelData.thumb + "?X-Plex-Token=" + (rootApp.controller.detailsModel.currentServerToken !== "" ? rootApp.controller.detailsModel.currentServerToken : rootApp.token) : "";
+                                    return PlexDetailsHelper.buildDetailsResourceUrl(rootApp, modelData.thumb);
                                 }
                                 fillMode: Image.PreserveAspectCrop
                                 layer.enabled: true

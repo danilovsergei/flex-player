@@ -75,6 +75,18 @@ function replacePlexToken(mediaUrl, freshToken) {
     return s.replace(tokenRegex, "$1" + encodeURIComponent(freshToken.toString()));
 }
 
+function appendPlexToken(url, token) {
+    if (!url) return "";
+    var s = url.toString();
+    var t = (token || "").toString();
+    if (t === "") return s;
+    if (/[?&]X-Plex-Token=/i.test(s)) {
+        return replacePlexToken(s, t);
+    }
+    var sep = s.indexOf("?") !== -1 ? "&" : "?";
+    return s + sep + "X-Plex-Token=" + encodeURIComponent(t);
+}
+
 function refreshMediaUrlToken(mediaUrl, serverListJson, fallbackServerUrl, fallbackToken, resolvedUrlsByServer) {
     if (!mediaUrl) return mediaUrl;
     var s = mediaUrl.toString();

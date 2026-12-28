@@ -1,4 +1,5 @@
 #include "PlexNotificationListener.h"
+#include "PlexConnectionManager.h"
 
 #include <QDateTime>
 #include <QDebug>
@@ -175,7 +176,9 @@ void PlexNotificationListener::openStream() {
     m_reply = reply;
 
     connect(reply, &QNetworkReply::sslErrors, reply, [reply](const QList<QSslError> &) {
-        reply->ignoreSslErrors();
+        if (PlexConnectionManager::shouldIgnoreSslErrorsForUrl(reply->url())) {
+            reply->ignoreSslErrors();
+        }
     });
 
     connect(reply, &QNetworkReply::metaDataChanged, this, [this, reply]() {

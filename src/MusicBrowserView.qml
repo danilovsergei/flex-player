@@ -5,6 +5,7 @@ import flex.plex 1.0
 import "Theme.js" as Theme
 import "AppTabs.js" as AppTabs
 import "PlexDetailsHelper.js" as PlexDetailsHelper
+import "PlexUrlHelper.js" as PlexUrlHelper
 
 Item {
     id: root
@@ -268,6 +269,7 @@ Item {
                         if (pathNodes.length > 0) {
                             _pathToExpand = pathNodes;
                             _expandPathIndex = 0;
+                            _expandRetries = 0;
                             _expandNextNode();
                         }
                         return;
@@ -335,6 +337,8 @@ Item {
 
     property var _pathToExpand: []
     property int _expandPathIndex: 0
+    property int _expandRetries: 0
+    readonly property int _maxExpandRetries: 25
     property var _expandTimer: Timer {
         interval: 200
         repeat: false
@@ -355,6 +359,7 @@ Item {
         }
         
         if (foundIdx !== -1) {
+            _expandRetries = 0;
             var node = treeModel.get(foundIdx);
             if (_expandPathIndex === _pathToExpand.length - 1) {
                 treeListView.currentIndex = foundIdx;
@@ -367,7 +372,6 @@ Item {
                 if (!node.expanded) {
                     treeModel.setProperty(foundIdx, "expanded", true);
                     root.loadFolder(appCtrl.currentLibraryId, node.nodeId, node.depth + 1, foundIdx + 1, node.nodeId);
-                    // Wait for load to finish
                     _expandTimer.start();
                     return;
                 } else {
@@ -376,7 +380,13 @@ Item {
                 }
             }
         } else {
-            // Wait for node to load
+            if (_expandRetries >= _maxExpandRetries) {
+                console.warn("[MusicBrowserView] Stopping tree expansion after", _expandRetries, "retries for key:", targetKey);
+                _expandRetries = 0;
+                _pathToExpand = [];
+                return;
+            }
+            _expandRetries++;
             _expandTimer.start();
         }
     }
@@ -464,7 +474,7 @@ Item {
                     var trackUrl = "";
                     if (item.type === "track" && item.Media && item.Media.length > 0 && item.Media[0].Part && item.Media[0].Part.length > 0) {
                         var partKey = item.Media[0].Part[0].key || item.Media[0].Part[0].file;
-                        trackUrl = url + partKey + "?X-Plex-Token=" + token;
+                        trackUrl = PlexUrlHelper.appendPlexToken(url + partKey, token);
                     }
                     
                     var parsedAlbum = "";

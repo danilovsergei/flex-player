@@ -14,6 +14,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QJSValue>
+#include <QQmlNetworkAccessManagerFactory>
 
 class PlexServerNode : public QObject {
     Q_OBJECT
@@ -114,6 +115,10 @@ public:
 
     Q_INVOKABLE void syncServers(const QString &serverListJson, const QString &globalToken);
     Q_INVOKABLE PlexServerNode* getServer(const QString &name) const;
+    Q_INVOKABLE bool isAllowedSslUrl(const QString &url) const;
+
+    static void registerAllowedSslHost(const QString &host);
+    static bool shouldIgnoreSslErrorsForUrl(const QUrl &url);
 
 signals:
     void activeUrlChanged();
@@ -128,4 +133,9 @@ private:
 
     bool m_isTestMode = false;
     QMap<QString, bool> m_mockResponses;
+};
+
+class PlexNetworkAccessManagerFactory : public QQmlNetworkAccessManagerFactory {
+public:
+    QNetworkAccessManager *create(QObject *parent) override;
 };

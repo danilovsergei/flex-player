@@ -188,9 +188,9 @@ Item {
                         id: albumThumb
                         anchors.fill: parent
                         fillMode: Image.PreserveAspectCrop
-                        source: detailsData && detailsData.thumb && rootApp ? 
-                                ((rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerUrl !== "" ? rootApp.controller.detailsModel.currentServerUrl : rootApp.serverUrl) + detailsData.thumb + "?X-Plex-Token=" + (rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerToken !== "" ? rootApp.controller.detailsModel.currentServerToken : rootApp.token)) : 
-                                ""
+                        source: detailsData && detailsData.thumb && rootApp
+                                ? PlexDetailsHelper.buildDetailsResourceUrl(rootApp, detailsData.thumb)
+                                : ""
                         visible: true
                     }
                 }
@@ -214,9 +214,8 @@ Item {
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 if (rootApp && detailsData && detailsData.parentRatingKey) {
-                                    var mServerUrl = rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerUrl !== "" ? rootApp.controller.detailsModel.currentServerUrl : rootApp.serverUrl;
-                                    var mServerToken = rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerToken !== "" ? rootApp.controller.detailsModel.currentServerToken : rootApp.token;
-                                    rootApp.openArtist(detailsData.parentRatingKey, mServerUrl, mServerToken);
+                                    var ep = PlexDetailsHelper.resolveDetailsEndpoint(rootApp);
+                                    if (ep) rootApp.openArtist(detailsData.parentRatingKey, ep.url, ep.token);
                                 }
                             }
                         }

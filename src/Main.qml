@@ -128,7 +128,6 @@ ApplicationWindow {
     function recheckAuthToken() {
         settingsWindow.recheckAuthToken();
     }
-    property var _pendingMatchPreThumbs: ({})
 
     SseRefreshCoordinator {
         id: sseCoordinator
@@ -143,90 +142,23 @@ ApplicationWindow {
     }
 
     property alias _sseDetailsGen: sseCoordinator._sseDetailsGen
+    property alias _pendingMatchPreThumbs: posterMutationTracker._pendingMatchPreThumbs
 
     function clearPendingSseDetailsRefresh() { sseCoordinator.clearPendingSseDetailsRefresh(); }
     function clearSupersededSseRefresh() { sseCoordinator.clearSupersededSseRefresh(); }
     function handleRealtimeUpdate(reason) { sseCoordinator.handleRealtimeUpdate(reason); }
 
-    function isLoadedDetailsItem(serverUrl, ratingKey) {
-        return posterMutationTracker.normalizeUrl(mainWindow.resolveDetailsServerUrl()) === posterMutationTracker.normalizeUrl(serverUrl) &&
-            movieDetailsView.detailsData &&
-            movieDetailsView.detailsData.ratingKey &&
-            movieDetailsView.detailsData.ratingKey.toString() === ratingKey;
-    }
-
-    function isCurrentDetailsItem(serverUrl, ratingKey) {
-        return mainWindow.currentTab === AppTabs.MovieDetails && mainWindow.isLoadedDetailsItem(serverUrl, ratingKey);
-    }
-
+    function isLoadedDetailsItem(serverUrl, ratingKey) { return posterMutationTracker.isLoadedDetailsItem(serverUrl, ratingKey); }
+    function isCurrentDetailsItem(serverUrl, ratingKey) { return posterMutationTracker.isCurrentDetailsItem(serverUrl, ratingKey); }
     function isUnmatchedGuid(guid) { return posterMutationTracker.isUnmatchedGuid(guid); }
     function setMutationPending(serverUrl, ratingKey, kind) { posterMutationTracker.setMutationPending(serverUrl, ratingKey, kind); }
     function pendingMutationKind(serverUrl, ratingKey) { return posterMutationTracker.pendingMutationKind(serverUrl, ratingKey); }
     function isMutationPending(serverUrl, ratingKey) { return posterMutationTracker.isMutationPending(serverUrl, ratingKey); }
-
     function handleMetadataMutation(serverUrl, token, ratingKey, success, errorMessage, mode, preThumb) {
-        var isLoadedItem = mainWindow.isLoadedDetailsItem(serverUrl, ratingKey);
-        var isCurrentItem = mainWindow.currentTab === AppTabs.MovieDetails && isLoadedItem;
-        if (!success) {
-            posterMutationTracker.setMutationPending(serverUrl, ratingKey, "");
-            var errMsg = "Failed to " + mode + ": " + errorMessage;
-            if (isLoadedItem) {
-                if (mode === "match") {
-                    movieDetailsView.isMatching = false;
-                } else {
-                    movieDetailsView.isUnmatching = false;
-                }
-            }
-            if (isCurrentItem) {
-                console.warn("[PosterMutation]", errMsg);
-                movieDetailsView.unmatchError = errMsg;
-            } else {
-                mainWindow.showActionErrorToast(errMsg);
-            }
-            return;
-        }
-        posterMutationTracker.markMutationAwaitingRefresh(serverUrl, ratingKey);
-        clearSupersededSseRefresh();
-        if (isCurrentItem) {
-            clearPendingSseDetailsRefresh();
-            controller.detailsModel.fetchItemDetails(serverUrl, token, ratingKey);
-        } else if (isLoadedItem) {
-            if (mode === "match") {
-                movieDetailsView.isMatching = false;
-            } else {
-                movieDetailsView.isUnmatching = false;
-            }
-        }
-        posterMutationTracker.startThumbPolling(serverUrl, token, ratingKey, mode, preThumb || "");
-        mainWindow.refreshAllViewsAfterMutation();
+        posterMutationTracker.handleMetadataMutation(serverUrl, token, ratingKey, success, errorMessage, mode, preThumb);
     }
-
     function handleWatchedMutation(serverUrl, token, ratingKey, watched, success, errorMessage) {
-        var isLoadedItem = mainWindow.isLoadedDetailsItem(serverUrl, ratingKey);
-        var isCurrentItem = mainWindow.currentTab === AppTabs.MovieDetails && isLoadedItem;
-        if (!success) {
-            posterMutationTracker.setMutationPending(serverUrl, ratingKey, "");
-            var errMsg = "Failed to mark " + (watched ? "watched" : "unwatched") + ": " + errorMessage;
-            if (isLoadedItem) {
-                movieDetailsView.isUpdatingWatched = false;
-            }
-            if (isCurrentItem) {
-                console.warn("[PosterMutation]", errMsg);
-                movieDetailsView.unmatchError = errMsg;
-            } else {
-                mainWindow.showActionErrorToast(errMsg);
-            }
-            return;
-        }
-        posterMutationTracker.markMutationAwaitingRefresh(serverUrl, ratingKey);
-        clearSupersededSseRefresh();
-        if (isCurrentItem) {
-            clearPendingSseDetailsRefresh();
-            controller.detailsModel.fetchItemDetails(serverUrl, token, ratingKey);
-        } else if (isLoadedItem) {
-            movieDetailsView.isUpdatingWatched = false;
-        }
-        mainWindow.refreshAllViewsAfterMutation();
+        posterMutationTracker.handleWatchedMutation(serverUrl, token, ratingKey, watched, success, errorMessage);
     }
 
     function resolveNavigationEndpoint(itemServerUrl, itemServerToken) {
@@ -310,26 +242,15 @@ ApplicationWindow {
         mainWindow.currentTab = AppTabs.Collection;
         Qt.callLater(mainWindow.syncPosterScrollFocus);
     }
-    function openPlaylist(ratingKey, itemServerUrl, itemServerToken) {
+    function fetchDetailsItem(ratingKey, itemServerUrl, itemServerToken) {
         var ep = resolveNavigationEndpoint(itemServerUrl, itemServerToken);
         if (!ep) return;
         clearPendingSseDetailsRefresh();
         controller.detailsModel.fetchItemDetails(ep.url, ep.token, ratingKey);
     }
-
-    function openShow(ratingKey, itemServerUrl, itemServerToken) {
-        var ep = resolveNavigationEndpoint(itemServerUrl, itemServerToken);
-        if (!ep) return;
-        clearPendingSseDetailsRefresh();
-        controller.detailsModel.fetchItemDetails(ep.url, ep.token, ratingKey);
-    }
-
-    function openDetails(ratingKey, itemServerUrl, itemServerToken) {
-        var ep = resolveNavigationEndpoint(itemServerUrl, itemServerToken);
-        if (!ep) return;
-        clearPendingSseDetailsRefresh();
-        controller.detailsModel.fetchItemDetails(ep.url, ep.token, ratingKey);
-    }
+    function openPlaylist(ratingKey, itemServerUrl, itemServerToken) { fetchDetailsItem(ratingKey, itemServerUrl, itemServerToken); }
+    function openShow(ratingKey, itemServerUrl, itemServerToken) { fetchDetailsItem(ratingKey, itemServerUrl, itemServerToken); }
+    function openDetails(ratingKey, itemServerUrl, itemServerToken) { fetchDetailsItem(ratingKey, itemServerUrl, itemServerToken); }
 
     function openArtist(ratingKey, itemServerUrl, itemServerToken) {
         var ep = resolveNavigationEndpoint(itemServerUrl, itemServerToken);
@@ -426,6 +347,7 @@ ApplicationWindow {
     }
 
     property alias actionErrorToastMessage: toastOverlay.actionErrorToastMessage
+    property alias refreshToast: toastOverlay.refreshToast
 
     function showActionErrorToast(msg) {
         toastOverlay.showActionErrorToast(msg);
@@ -436,7 +358,8 @@ ApplicationWindow {
         overlayParent: mainWindow.Overlay.overlay
         windowWidth: mainWindow.width
         anchorTop: matchMovieDialog.opened
-        refreshToastClearance: refreshToast.yOffset + refreshToast.height + 8
+        hideRefreshToast: matchMovieDialog.opened
+        refreshAccentColor: mainWindow.plexOrange
     }
 
     function activePosterScrollTarget() {
@@ -498,7 +421,7 @@ ApplicationWindow {
         clearPendingSseDetailsRefresh();
         clearSupersededSseRefresh();
         globalRefreshTriggered();
-        refreshToast.show();
+        toastOverlay.showRefreshToast();
         if (currentTab === AppTabs.Home) {
             controller.refreshHomeContent();
         } else if (currentTab === AppTabs.Library) {
@@ -633,6 +556,8 @@ ApplicationWindow {
     PosterMutationTracker {
         id: posterMutationTracker
         objectName: "posterMutationTracker"
+        hostWindow: mainWindow
+        movieDetailsView: movieDetailsView
         appController: controller
         appSettings: mainWindow.appSettings
         currentTab: mainWindow.currentTab
@@ -889,11 +814,7 @@ ApplicationWindow {
                 }
 
                 function onItemMatched(serverUrl, token, ratingKey, success, errorMessage) {
-                    var key = posterMutationTracker.mutationKey(serverUrl, ratingKey);
-                    var preThumb = mainWindow._pendingMatchPreThumbs.hasOwnProperty(key)
-                        ? mainWindow._pendingMatchPreThumbs[key]
-                        : "";
-                    delete mainWindow._pendingMatchPreThumbs[key];
+                    var preThumb = posterMutationTracker.consumeMatchPreThumb(serverUrl, ratingKey);
                     mainWindow.handleMetadataMutation(serverUrl, token, ratingKey, success, errorMessage, "match", preThumb);
                 }
 
@@ -955,7 +876,7 @@ ApplicationWindow {
             var preThumb = (isCurrent && movieDetailsView.detailsData && movieDetailsView.detailsData.thumb && movieDetailsView.detailsData.thumb !== "")
                 ? movieDetailsView.detailsData.thumb.toString()
                 : (matchMovieDialog.initialThumb || "");
-            mainWindow._pendingMatchPreThumbs[posterMutationTracker.mutationKey(sUrl, rk)] = preThumb;
+            posterMutationTracker.recordMatchPreThumb(sUrl, rk, preThumb);
             posterMutationTracker.setMutationPending(sUrl, rk, "match");
             if (isCurrent) {
                 movieDetailsView.isMatching = true;
@@ -976,46 +897,6 @@ ApplicationWindow {
         onVisibleChanged: {
             if (settingsWindow.visible) posterScrollController.stop()
             else Qt.callLater(mainWindow.syncPosterScrollFocus)
-        }
-    }
-
-    Rectangle {
-        id: refreshToast
-        objectName: "refreshToast"
-        parent: mainWindow.Overlay.overlay ? mainWindow.Overlay.overlay : mainWindow.contentItem
-        visible: !matchMovieDialog.opened
-        width: toastText.width + 40
-        height: 40
-        color: Theme.bgHover
-        radius: 20
-        anchors.bottom: parent ? parent.bottom : undefined
-        anchors.bottomMargin: yOffset
-        anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
-        property real yOffset: -50 // hidden by default
-        z: 10000
-
-        Behavior on yOffset {
-            NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
-        }
-
-        Text {
-            id: toastText
-            anchors.centerIn: parent
-            text: qsTr("Refreshing...")
-            color: mainWindow.plexOrange
-            font.pixelSize: 16
-            font.bold: true
-        }
-
-        Timer {
-            id: hideToastTimer
-            interval: 2000
-            onTriggered: refreshToast.yOffset = -50
-        }
-
-        function show() {
-            yOffset = 30
-            hideToastTimer.restart()
         }
     }
 }

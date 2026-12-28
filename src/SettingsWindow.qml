@@ -55,8 +55,10 @@ Rectangle {
     
     property var discoveredServers: []
     property var localServersList: []
-    readonly property var _hostAppSettings: (settingsWindow.rootApp && settingsWindow.rootApp.appSettings) ? settingsWindow.rootApp.appSettings : (typeof appSettings !== "undefined" ? appSettings : null)
-    readonly property var _hostConnectionManager: (settingsWindow.rootApp && settingsWindow.rootApp.controller && settingsWindow.rootApp.controller.connectionManager) ? settingsWindow.rootApp.controller.connectionManager : (typeof connectionManager !== "undefined" ? connectionManager : null)
+    property var appSettings: null
+    property var connectionManager: null
+    readonly property var _hostAppSettings: settingsWindow.appSettings ? settingsWindow.appSettings : ((settingsWindow.rootApp && settingsWindow.rootApp.appSettings) ? settingsWindow.rootApp.appSettings : null)
+    readonly property var _hostConnectionManager: settingsWindow.connectionManager ? settingsWindow.connectionManager : ((settingsWindow.rootApp && settingsWindow.rootApp.controller && settingsWindow.rootApp.controller.connectionManager) ? settingsWindow.rootApp.controller.connectionManager : null)
 
     function isPrivateIpv4(addr) {
         return PlexUrlHelper.isPrivateIpv4(addr);

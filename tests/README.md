@@ -65,7 +65,7 @@ Flex Player dynamically routes connections between local (e.g., `192.168.x.x`) a
 
 ### Docker DNS Injection
 In `tests/run_headless_suite.sh`, the Docker container is launched with an explicit network flag:
-`--add-host mock-remote.plex.tv:127.0.0.1`
+`--add-host mock-remote.test:127.0.0.1`
 
 This maps a fake external-looking domain directly back to the internal Python mock server (`mock_server.py`).
 

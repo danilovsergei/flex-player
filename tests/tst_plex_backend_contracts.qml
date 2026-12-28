@@ -4,6 +4,7 @@ import flex.plex 1.0
 import "../src/PlexDetailsHelper.js" as PlexDetailsHelper
 
 TestCase {
+    id: testRoot
     name: "PlexBackendContractsTest"
     when: windowShown
     width: 800
@@ -297,5 +298,105 @@ TestCase {
             { protocol: "http", address: "192.0.2.14", port: 32400, local: false }
         ])
         compare(testConnManager.activeUrl, "http://192.0.2.14:32400", "Out-of-range port (>65535) must be skipped")
+    }
+
+    function test_ssl_allowlist_scopes_ignore_to_lan_and_configured_hosts() {
+        verify(testConnManager.isAllowedSslUrl("https://127.0.0.1:32400/identity"), "Loopback IPv4 must be allowed")
+        verify(testConnManager.isAllowedSslUrl("https://localhost:32400/identity"), "localhost must be allowed")
+        verify(testConnManager.isAllowedSslUrl("https://192.168.1.5:32400/identity"), "192.168/16 must be allowed")
+        verify(testConnManager.isAllowedSslUrl("https://10.0.0.2:32400/identity"), "10/8 must be allowed")
+        verify(testConnManager.isAllowedSslUrl("https://172.16.5.1:32400/identity"), "172.16/12 must be allowed")
+        verify(testConnManager.isAllowedSslUrl("https://abc-123.plex.direct:32400/identity"), "*.plex.direct must be allowed")
+
+        verify(!testConnManager.isAllowedSslUrl("https://plex.tv/api/v2/pins"), "Public plex.tv must keep TLS verification")
+        verify(!testConnManager.isAllowedSslUrl("https://metadata.provider.plex.tv/library"), "*.plex.tv must keep TLS verification")
+        verify(!testConnManager.isAllowedSslUrl("https://evil.example/payload"), "Arbitrary public host must keep TLS verification")
+
+        // Configured remote host registered via syncServers becomes allowed; plex.tv stays blocked
+        testConnManager.setIsTestMode(true)
+        testConnManager.setMockResponse("https://custom-plex.example:32400", true)
+        testConnManager.syncServers(JSON.stringify([
+            { name: "RemotePlex", enabled: true, connections: [
+                { protocol: "https", address: "custom-plex.example", port: 32400, local: false },
+                { protocol: "https", address: "plex.tv", port: 443, local: false }
+            ]}
+        ]), "tok")
+        verify(testConnManager.isAllowedSslUrl("https://custom-plex.example:32400/library/sections"), "Explicitly configured Plex host must be allowed")
+        verify(!testConnManager.isAllowedSslUrl("https://plex.tv/api/v2/pins"), "plex.tv must never be added to SSL allowlist even if listed in server config")
+
+        // Disabling the server evicts custom-plex.example from the allowlist
+        testConnManager.syncServers(JSON.stringify([]), "tok")
+        verify(!testConnManager.isAllowedSslUrl("https://custom-plex.example:32400/library/sections"), "Removed server host must be evicted from SSL allowlist")
+    }
+
+    function test_fetch_item_details_sequence_guard_and_encoding() {
+        // Verify buildDetailsResourceUrl never leaks primary token onto secondary server
+        var fakeRoot = {
+            serverUrl: "http://primary:32400",
+            token: "primary-tok",
+            controller: {
+                connectionManager: { activeUrl: "http://primary:32400" },
+                detailsModel: { currentServerUrl: "http://secondary:32400", currentServerToken: "" }
+            }
+        }
+        compare(PlexDetailsHelper.buildDetailsResourceUrl(fakeRoot, "/library/metadata/1/thumb"), "", "Secondary server without token must return empty URL")
+
+        // Verify percent-encoding and safe token append
+        fakeRoot.controller.detailsModel.currentServerToken = "sec tok&1"
+        compare(
+            PlexDetailsHelper.buildDetailsResourceUrl(fakeRoot, "/library/metadata/1/thumb", "_r=2"),
+            "http://secondary:32400/library/metadata/1/thumb?X-Plex-Token=sec%20tok%261&_r=2",
+            "buildDetailsResourceUrl must encode token and preserve extra query"
+        )
+
+        // Overlapping fetchItemDetails: only the latest request emits and updates currentServerUrl/Token
+        var detailsModel = Qt.createQmlObject('import flex.plex 1.0; PlexModel {}', testRoot, "seqDetailsModel")
+        var loadedCount = 0
+        var lastPayload = ""
+        detailsModel.itemDetailsLoaded.connect(function(payload) {
+            loadedCount++
+            lastPayload = payload
+        })
+        try {
+            detailsModel.fetchItemDetails("https://127.0.0.1:32400", "stale-tok", "100")
+            detailsModel.fetchItemDetails("https://127.0.0.1:32400", "latest-tok", "200")
+            tryVerify(function() { return loadedCount >= 1 }, 5000, "Latest fetchItemDetails should emit itemDetailsLoaded")
+            wait(100)
+            compare(loadedCount, 1, "Stale overlapping fetchItemDetails response must be discarded")
+            compare(detailsModel.currentServerUrl, "https://127.0.0.1:32400")
+            compare(detailsModel.currentServerToken, "latest-tok", "currentServerToken must reflect the latest completed fetch")
+            verify(lastPayload.indexOf("200") !== -1, "Payload must correspond to latest ratingKey 200")
+
+            // Failed fetchItemDetails must NOT overwrite active currentServerUrl/Token
+            loadedCount = 0
+            detailsModel.fetchItemDetails("https://127.0.0.1:9999", "bad-tok", "300")
+            tryVerify(function() { return loadedCount >= 1 }, 5000, "Failed fetchItemDetails should emit empty JSON")
+            compare(lastPayload, "{}")
+            compare(detailsModel.currentServerUrl, "https://127.0.0.1:32400", "Failed request must not clobber currentServerUrl")
+            compare(detailsModel.currentServerToken, "latest-tok", "Failed request must not clobber currentServerToken")
+        } finally {
+            detailsModel.destroy()
+        }
+    }
+
+    function test_global_controller_load_library_isolates_secondary_token() {
+        var ctrlComp = Qt.createComponent("qrc:/qt/qml/flex_player_test_module/src/GlobalController.qml")
+        compare(ctrlComp.status, Component.Ready, "GlobalController.qml must load cleanly")
+        var fakeSettings = {
+            serverUrl: "https://127.0.0.1:32400",
+            token: "primary-secret-token",
+            enabledLibraries: "{}",
+            serverList: "[]"
+        }
+        var ctrl = createTemporaryObject(ctrlComp, testRoot, {
+            connectionManager: testConnManager,
+            appSettings: fakeSettings
+        })
+        verify(ctrl !== null, "GlobalController instance should be created")
+        ctrl.loadLibraryContent("1", "Secondary Movies", "movie", "https://secondary.invalid:32400", "sec_1", "", "Secondary")
+        compare(ctrl.currentServerToken, "", "Secondary server without token must never inherit primary appSettings.token")
+
+        ctrl.loadLibraryContent("2", "Primary Movies", "movie", "", "prim_2", "", "Primary")
+        compare(ctrl.currentServerToken, "primary-secret-token", "Primary server with empty override may use appSettings.token")
     }
 }

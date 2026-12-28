@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Theme.js" as Theme
+import "PlexDetailsHelper.js" as PlexDetailsHelper
 
 Item {
     implicitWidth: 1280
@@ -179,7 +180,9 @@ Item {
                         id: posterImage
                         objectName: "detailsPoster"
                         anchors.fill: parent
-                        source: detailsData && detailsData.thumb ? (rootApp ? (rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerUrl !== "" ? rootApp.controller.detailsModel.currentServerUrl : (rootApp ? rootApp.serverUrl : "")) + detailsData.thumb + "?X-Plex-Token=" + (rootApp.controller.detailsModel.currentServerToken !== "" ? rootApp.controller.detailsModel.currentServerToken : rootApp.token) + (root.mediaRefreshNonce > 0 ? "&_r=" + root.mediaRefreshNonce : "") : "") : ""
+                        source: detailsData && detailsData.thumb
+                                ? PlexDetailsHelper.buildDetailsResourceUrl(rootApp, detailsData.thumb, root.mediaRefreshNonce > 0 ? "_r=" + root.mediaRefreshNonce : "")
+                                : ""
                         fillMode: Image.PreserveAspectCrop
                     }
 
@@ -515,7 +518,7 @@ Item {
                             try {
                                 if (detailsData && detailsData.Media && detailsData.Media.length > 0) {
                                     var part = detailsData.Media[0].Part[0];
-                                    var url = rootApp ? (rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerUrl !== "" ? rootApp.controller.detailsModel.currentServerUrl : (rootApp ? rootApp.serverUrl : "")) + part.key + "?X-Plex-Token=" + (rootApp.controller.detailsModel.currentServerToken !== "" ? rootApp.controller.detailsModel.currentServerToken : rootApp.token) : "";
+                                    var url = PlexDetailsHelper.buildDetailsResourceUrl(rootApp, part.key);
                                     
                                     var audioId = "auto";
                                     if (audioComboControl.currentIndex >= 0) {

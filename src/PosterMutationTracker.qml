@@ -3,6 +3,8 @@ import "AppTabs.js" as AppTabs
 
 Item {
     id: trackerRoot
+    property var hostWindow: null
+    property var movieDetailsView: null
     property var appController: null
     property var appSettings: null
     property int currentTab: AppTabs.Home
@@ -10,6 +12,7 @@ Item {
 
     property var pendingPosterMutations: ({})
     property var pendingAwaitingRefresh: ({})
+    property var _pendingMatchPreThumbs: ({})
     property int pendingPosterMutationVersion: 0
     property bool _libRecentLoaded: false
     property bool _libDeckLoaded: false
@@ -19,6 +22,98 @@ Item {
 
     function normalizeUrl(url) {
         return (url || "").toString().replace(/\/+$/, "");
+    }
+
+    function isLoadedDetailsItem(serverUrl, ratingKey) {
+        if (!trackerRoot.hostWindow || !trackerRoot.movieDetailsView) return false;
+        return trackerRoot.normalizeUrl(trackerRoot.hostWindow.resolveDetailsServerUrl()) === trackerRoot.normalizeUrl(serverUrl) &&
+            trackerRoot.movieDetailsView.detailsData &&
+            trackerRoot.movieDetailsView.detailsData.ratingKey &&
+            trackerRoot.movieDetailsView.detailsData.ratingKey.toString() === ratingKey;
+    }
+
+    function isCurrentDetailsItem(serverUrl, ratingKey) {
+        return trackerRoot.currentTab === AppTabs.MovieDetails && trackerRoot.isLoadedDetailsItem(serverUrl, ratingKey);
+    }
+
+    function recordMatchPreThumb(serverUrl, ratingKey, preThumb) {
+        trackerRoot._pendingMatchPreThumbs[trackerRoot.mutationKey(serverUrl, ratingKey)] = preThumb;
+    }
+
+    function consumeMatchPreThumb(serverUrl, ratingKey) {
+        var key = trackerRoot.mutationKey(serverUrl, ratingKey);
+        var preThumb = trackerRoot._pendingMatchPreThumbs.hasOwnProperty(key)
+            ? trackerRoot._pendingMatchPreThumbs[key]
+            : "";
+        delete trackerRoot._pendingMatchPreThumbs[key];
+        return preThumb;
+    }
+
+    function handleMetadataMutation(serverUrl, token, ratingKey, success, errorMessage, mode, preThumb) {
+        var hw = trackerRoot.hostWindow;
+        var mdv = trackerRoot.movieDetailsView;
+        var isLoadedItem = trackerRoot.isLoadedDetailsItem(serverUrl, ratingKey);
+        var isCurrentItem = trackerRoot.currentTab === AppTabs.MovieDetails && isLoadedItem;
+        if (!success) {
+            trackerRoot.setMutationPending(serverUrl, ratingKey, "");
+            var errMsg = "Failed to " + mode + ": " + errorMessage;
+            if (isLoadedItem && mdv) {
+                if (mode === "match") mdv.isMatching = false;
+                else mdv.isUnmatching = false;
+            }
+            if (isCurrentItem && mdv) {
+                console.warn("[PosterMutation]", errMsg);
+                mdv.unmatchError = errMsg;
+            } else if (hw) {
+                hw.showActionErrorToast(errMsg);
+            }
+            return;
+        }
+        trackerRoot.markMutationAwaitingRefresh(serverUrl, ratingKey);
+        if (hw) hw.clearSupersededSseRefresh();
+        if (isCurrentItem) {
+            if (hw) hw.clearPendingSseDetailsRefresh();
+            if (trackerRoot.appController && trackerRoot.appController.detailsModel) {
+                trackerRoot.appController.detailsModel.fetchItemDetails(serverUrl, token, ratingKey);
+            }
+        } else if (isLoadedItem && mdv) {
+            if (mode === "match") mdv.isMatching = false;
+            else mdv.isUnmatching = false;
+        }
+        trackerRoot.startThumbPolling(serverUrl, token, ratingKey, mode, preThumb || "");
+        if (hw) hw.refreshAllViewsAfterMutation();
+    }
+
+    function handleWatchedMutation(serverUrl, token, ratingKey, watched, success, errorMessage) {
+        var hw = trackerRoot.hostWindow;
+        var mdv = trackerRoot.movieDetailsView;
+        var isLoadedItem = trackerRoot.isLoadedDetailsItem(serverUrl, ratingKey);
+        var isCurrentItem = trackerRoot.currentTab === AppTabs.MovieDetails && isLoadedItem;
+        if (!success) {
+            trackerRoot.setMutationPending(serverUrl, ratingKey, "");
+            var errMsg = "Failed to mark " + (watched ? "watched" : "unwatched") + ": " + errorMessage;
+            if (isLoadedItem && mdv) {
+                mdv.isUpdatingWatched = false;
+            }
+            if (isCurrentItem && mdv) {
+                console.warn("[PosterMutation]", errMsg);
+                mdv.unmatchError = errMsg;
+            } else if (hw) {
+                hw.showActionErrorToast(errMsg);
+            }
+            return;
+        }
+        trackerRoot.markMutationAwaitingRefresh(serverUrl, ratingKey);
+        if (hw) hw.clearSupersededSseRefresh();
+        if (isCurrentItem) {
+            if (hw) hw.clearPendingSseDetailsRefresh();
+            if (trackerRoot.appController && trackerRoot.appController.detailsModel) {
+                trackerRoot.appController.detailsModel.fetchItemDetails(serverUrl, token, ratingKey);
+            }
+        } else if (isLoadedItem && mdv) {
+            mdv.isUpdatingWatched = false;
+        }
+        if (hw) hw.refreshAllViewsAfterMutation();
     }
 
     function isUnmatchedGuid(guid) {

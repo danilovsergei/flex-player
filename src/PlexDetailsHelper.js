@@ -14,6 +14,17 @@ function resolveDetailsEndpoint(rootApp) {
     );
 }
 
+function buildDetailsResourceUrl(rootApp, path, extraQuery) {
+    if (!rootApp || !path) return "";
+    var ep = resolveDetailsEndpoint(rootApp);
+    if (!ep) return "";
+    var url = PlexUrlHelper.appendPlexToken(ep.url + path, ep.token);
+    if (extraQuery && extraQuery !== "") {
+        url += (url.indexOf("?") !== -1 ? "&" : "?") + extraQuery;
+    }
+    return url;
+}
+
 function resolveLibraryEndpoint(appCtrl, appSettings) {
     if (!appCtrl) return null;
     var activeUrl = (appCtrl.connectionManager && appCtrl.connectionManager.activeUrl) ? appCtrl.connectionManager.activeUrl : "";
@@ -48,7 +59,7 @@ function populateTrackQueue(tracks, playlistQueue, serverUrl, serverToken, fallb
         if (track.Media && track.Media.length > 0 && track.Media[0].Part && track.Media[0].Part.length > 0) {
             var part = track.Media[0].Part[0];
             var partKey = part.key || part.file || "";
-            if (partKey) trackUrl = serverUrl + partKey + "?X-Plex-Token=" + serverToken;
+            if (partKey) trackUrl = PlexUrlHelper.appendPlexToken(serverUrl + partKey, serverToken);
         }
         var meta = playlistQueue.parseTrackMetadata(track, fallbackAlbum, fallbackArtist);
         playlistQueue.playlistModel.append({

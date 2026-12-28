@@ -188,7 +188,6 @@ Dialog {
                 }
             }
         }
-        Item { Layout.fillHeight: true }
         FlexButton {
             objectName: "trackDetailsCloseButton"
             variant: "secondary"

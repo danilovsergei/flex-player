@@ -141,7 +141,7 @@ Item {
                                             }
                                             var thumb = item.thumb || "";
                                             if (thumb !== "" && thumb.indexOf("http") !== 0) {
-                                                thumb = url + thumb + (thumb.indexOf("?") !== -1 ? "&" : "?") + "X-Plex-Token=" + token;
+                                                thumb = PlexUrlHelper.appendPlexToken(url + thumb, token);
                                             }
                                             var iType = item.type || hub.type;
                                             var leafCount = item.leafCount || 0;
@@ -313,26 +313,30 @@ Item {
         currentLibraryTitle = title
         currentLibraryType = type
         currentServerUrl = serverUrl || ""
-        currentServerToken = serverToken || appSettings.token
-        currentServerName = serverName || "" 
-        var url = currentServerUrl !== "" ? currentServerUrl : (connectionManager.activeUrl !== "" ? connectionManager.activeUrl : appSettings.serverUrl);
-        var token = currentServerToken;
-        
+        currentServerName = serverName || ""
+        var primaryUrl = (connectionManager && connectionManager.activeUrl !== "") ? connectionManager.activeUrl : (appSettings ? appSettings.serverUrl : "")
+        var ep = PlexUrlHelper.resolveServerEndpoint(currentServerUrl, serverToken, primaryUrl, appSettings ? appSettings.token : "")
+        currentServerToken = ep ? ep.token : ""
+
         m_libraryRecentlyAddedModel.clear();
         m_libraryContinueWatchingModel.clear();
         m_libraryCollectionsModel.clear();
         m_libraryAllModel.clear();
-        
+
+        if (!ep || type === "artist") {
+            return;
+        }
+
         // Universally fetch ALL items sorted by addedAt descending to ensure we get the full list
         // instead of relying on the potentially broken or limited /recentlyAdded endpoint per library.
         if (type === "show") {
-            m_libraryRecentlyAddedModel.fetchEndpoint(url, token, "/library/sections/" + id + "/all?type=2&sort=addedAt:desc")
+            m_libraryRecentlyAddedModel.fetchEndpoint(ep.url, ep.token, "/library/sections/" + id + "/all?type=2&sort=addedAt:desc")
         } else {
-            m_libraryRecentlyAddedModel.fetchEndpoint(url, token, "/library/sections/" + id + "/all?type=1&sort=addedAt:desc")
+            m_libraryRecentlyAddedModel.fetchEndpoint(ep.url, ep.token, "/library/sections/" + id + "/all?type=1&sort=addedAt:desc")
         }
-        
-        m_libraryContinueWatchingModel.fetchEndpoint(url, token, "/library/sections/" + id + "/onDeck")
-        m_libraryCollectionsModel.fetchEndpoint(url, token, "/library/sections/" + id + "/collections")
+
+        m_libraryContinueWatchingModel.fetchEndpoint(ep.url, ep.token, "/library/sections/" + id + "/onDeck")
+        m_libraryCollectionsModel.fetchEndpoint(ep.url, ep.token, "/library/sections/" + id + "/collections")
     }
 
     function openSettings(tabIndex) {

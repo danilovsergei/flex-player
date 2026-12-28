@@ -161,9 +161,9 @@ Item {
                         id: artistThumb
                         anchors.fill: parent
                         fillMode: Image.PreserveAspectCrop
-                        source: detailsData && detailsData.thumb && rootApp ? 
-                                ((rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerUrl !== "" ? rootApp.controller.detailsModel.currentServerUrl : rootApp.serverUrl) + detailsData.thumb + "?X-Plex-Token=" + (rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerToken !== "" ? rootApp.controller.detailsModel.currentServerToken : rootApp.token)) : 
-                                ""
+                        source: detailsData && detailsData.thumb && rootApp
+                                ? PlexDetailsHelper.buildDetailsResourceUrl(rootApp, detailsData.thumb)
+                                : ""
                         visible: true
                     }
                 }
@@ -342,7 +342,7 @@ Item {
                                         anchors.fill: parent
                                         fillMode: Image.PreserveAspectCrop
                                         source: albumsData && albumsData[index] && albumsData[index].thumb && rootApp ? 
-                                                ((rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerUrl !== "" ? rootApp.controller.detailsModel.currentServerUrl : rootApp.serverUrl) + albumsData[index].thumb + "?X-Plex-Token=" + (rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerToken !== "" ? rootApp.controller.detailsModel.currentServerToken : rootApp.token)) : 
+                                                PlexDetailsHelper.buildDetailsResourceUrl(rootApp, albumsData[index].thumb) :
                                                 ""
                                         visible: true
                                     }
@@ -373,9 +373,8 @@ Item {
                                 onClicked: {
                                     if (rootApp && albumsData && albumsData[index]) {
                                         var mRatingKey = albumsData[index].ratingKey;
-                                        var mServerUrl = rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerUrl !== "" ? rootApp.controller.detailsModel.currentServerUrl : rootApp.serverUrl;
-                                        var mServerToken = rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerToken !== "" ? rootApp.controller.detailsModel.currentServerToken : rootApp.token;
-                                        rootApp.openAlbum(mRatingKey, mServerUrl, mServerToken);
+                                        var ep = PlexDetailsHelper.resolveDetailsEndpoint(rootApp);
+                                        if (ep) rootApp.openAlbum(mRatingKey, ep.url, ep.token);
                                     }
                                 }
                             }
@@ -423,7 +422,7 @@ Item {
                                         anchors.fill: parent
                                         fillMode: Image.PreserveAspectCrop
                                         source: similarArtistsData && similarArtistsData[index] && similarArtistsData[index].thumb && rootApp ? 
-                                                ((rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerUrl !== "" ? rootApp.controller.detailsModel.currentServerUrl : rootApp.serverUrl) + similarArtistsData[index].thumb + "?X-Plex-Token=" + (rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerToken !== "" ? rootApp.controller.detailsModel.currentServerToken : rootApp.token)) : 
+                                                PlexDetailsHelper.buildDetailsResourceUrl(rootApp, similarArtistsData[index].thumb) :
                                                 ""
                                         visible: true
                                     }
@@ -446,9 +445,8 @@ Item {
                                 onClicked: {
                                     if (rootApp && similarArtistsData && similarArtistsData[index]) {
                                         var mRatingKey = similarArtistsData[index].ratingKey;
-                                        var mServerUrl = rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerUrl !== "" ? rootApp.controller.detailsModel.currentServerUrl : rootApp.serverUrl;
-                                        var mServerToken = rootApp && rootApp.controller && rootApp.controller.detailsModel && rootApp.controller.detailsModel.currentServerToken !== "" ? rootApp.controller.detailsModel.currentServerToken : rootApp.token;
-                                        rootApp.openArtist(mRatingKey, mServerUrl, mServerToken);
+                                        var ep = PlexDetailsHelper.resolveDetailsEndpoint(rootApp);
+                                        if (ep) rootApp.openArtist(mRatingKey, ep.url, ep.token);
                                     }
                                 }
                             }

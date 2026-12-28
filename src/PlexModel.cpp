@@ -136,7 +136,11 @@ QNetworkRequest PlexModel::buildPlexRequest(const QUrl &url, const QString &toke
 }
 
 void PlexModel::attachSslIgnore(QNetworkReply *reply) const {
-    connect(reply, &QNetworkReply::sslErrors, reply, [reply](const QList<QSslError>&) { reply->ignoreSslErrors(); });
+    connect(reply, &QNetworkReply::sslErrors, reply, [reply](const QList<QSslError>&) {
+        if (PlexConnectionManager::shouldIgnoreSslErrorsForUrl(reply->url())) {
+            reply->ignoreSslErrors();
+        }
+    });
 }
 
 QString PlexModel::normalizeServerUrl(const QString &url) {
@@ -307,23 +311,29 @@ void PlexModel::addToCollection(const QString &serverUrl, const QString &token, 
 void PlexModel::createSmartCollection(const QString &serverUrl, const QString &token, const QString &title, const QString &typeStr, const QString &sectionId, const QString &queryString) {
     QString effectiveUrl = resolveUrl(serverUrl);
     QString effectiveToken = resolveToken(effectiveUrl, token);
-    withMachineIdentifier(effectiveUrl, effectiveToken, "createSmartCollection", [this, effectiveUrl, effectiveToken, title, typeStr, sectionId, queryString](const QString &machineId) {
-        QString contentUri = "server://" + machineId + "/com.plexapp.plugins.library/library/sections/" + sectionId + "/all?" + queryString;
-        QString encodedUri = QUrl::toPercentEncoding(contentUri, "");
-        QString encodedTitle = QUrl::toPercentEncoding(title, "");
-        QUrl postUrl(effectiveUrl + "/library/collections?type=" + typeStr + "&title=" + encodedTitle + "&smart=1&sectionId=" + sectionId + "&uri=" + encodedUri);
-        QNetworkReply *postReply = m_networkManager->post(buildPlexRequest(postUrl, effectiveToken, true), QByteArray());
-        attachSslIgnore(postReply);
-        connect(postReply, &QNetworkReply::finished, this, [this, postReply]() {
-            if (postReply->error() != QNetworkReply::NoError) {
-                qDebug() << "[PlexModel] createSmartCollection POST failed:" << postReply->errorString();
-            } else {
-                qDebug() << "[PlexModel] createSmartCollection POST succeeded.";
-                emit smartCollectionCreated();
-            }
-            postReply->deleteLater();
+    withMachineIdentifier(effectiveUrl, effectiveToken, "createSmartCollection",
+        [this, effectiveUrl, effectiveToken, title, typeStr, sectionId, queryString](const QString &machineId) {
+            QString contentUri = "server://" + machineId + "/com.plexapp.plugins.library/library/sections/" + sectionId + "/all?" + queryString;
+            QString encodedUri = QUrl::toPercentEncoding(contentUri, "");
+            QString encodedTitle = QUrl::toPercentEncoding(title, "");
+            QUrl postUrl(effectiveUrl + "/library/collections?type=" + typeStr + "&title=" + encodedTitle + "&smart=1&sectionId=" + sectionId + "&uri=" + encodedUri);
+            QNetworkReply *postReply = m_networkManager->post(buildPlexRequest(postUrl, effectiveToken, true), QByteArray());
+            attachSslIgnore(postReply);
+            connect(postReply, &QNetworkReply::finished, this, [this, postReply]() {
+                const int httpStatus = postReply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                const bool statusOk = (httpStatus >= 200 && httpStatus < 300);
+                if (postReply->error() != QNetworkReply::NoError || !statusOk) {
+                    qDebug() << "[PlexModel] createSmartCollection POST failed:" << httpStatus << postReply->errorString();
+                } else {
+                    qDebug() << "[PlexModel] createSmartCollection POST succeeded.";
+                    emit smartCollectionCreated();
+                }
+                postReply->deleteLater();
+            });
+        },
+        [](const QString &err) {
+            qWarning() << "[PlexModel] createSmartCollection failed to resolve machineIdentifier:" << err;
         });
-    });
 }
 
 
@@ -530,22 +540,28 @@ void PlexModel::loadMockData(const QStringList &mockPaths, const QString &type, 
 void PlexModel::updateSmartCollection(const QString &serverUrl, const QString &token, const QString &collectionId, const QString &sectionId, const QString &queryString) {
     QString effectiveUrl = resolveUrl(serverUrl);
     QString effectiveToken = resolveToken(effectiveUrl, token);
-    withMachineIdentifier(effectiveUrl, effectiveToken, "updateSmartCollection", [this, effectiveUrl, effectiveToken, collectionId, sectionId, queryString](const QString &machineId) {
-        QString contentUri = "server://" + machineId + "/com.plexapp.plugins.library/library/sections/" + sectionId + "/all?" + queryString;
-        QString encodedUri = QUrl::toPercentEncoding(contentUri, "");
-        QUrl putUrl(effectiveUrl + "/library/collections/" + collectionId + "?uri=" + encodedUri);
-        QNetworkReply *putReply = m_networkManager->put(buildPlexRequest(putUrl, effectiveToken), QByteArray());
-        attachSslIgnore(putReply);
-        connect(putReply, &QNetworkReply::finished, this, [this, putReply]() {
-            if (putReply->error() != QNetworkReply::NoError) {
-                qDebug() << "[PlexModel] updateSmartCollection PUT failed:" << putReply->errorString();
-            } else {
-                qDebug() << "[PlexModel] updateSmartCollection PUT succeeded.";
-                emit smartCollectionUpdated();
-            }
-            putReply->deleteLater();
+    withMachineIdentifier(effectiveUrl, effectiveToken, "updateSmartCollection",
+        [this, effectiveUrl, effectiveToken, collectionId, sectionId, queryString](const QString &machineId) {
+            QString contentUri = "server://" + machineId + "/com.plexapp.plugins.library/library/sections/" + sectionId + "/all?" + queryString;
+            QString encodedUri = QUrl::toPercentEncoding(contentUri, "");
+            QUrl putUrl(effectiveUrl + "/library/collections/" + collectionId + "?uri=" + encodedUri);
+            QNetworkReply *putReply = m_networkManager->put(buildPlexRequest(putUrl, effectiveToken), QByteArray());
+            attachSslIgnore(putReply);
+            connect(putReply, &QNetworkReply::finished, this, [this, putReply]() {
+                const int httpStatus = putReply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                const bool statusOk = (httpStatus >= 200 && httpStatus < 300);
+                if (putReply->error() != QNetworkReply::NoError || !statusOk) {
+                    qDebug() << "[PlexModel] updateSmartCollection PUT failed:" << httpStatus << putReply->errorString();
+                } else {
+                    qDebug() << "[PlexModel] updateSmartCollection PUT succeeded.";
+                    emit smartCollectionUpdated();
+                }
+                putReply->deleteLater();
+            });
+        },
+        [](const QString &err) {
+            qWarning() << "[PlexModel] updateSmartCollection failed to resolve machineIdentifier:" << err;
         });
-    });
 }
 quint64 PlexModel::createAudioPlaylist(const QString &serverUrl, const QString &token, const QString &title, const QString &keysStr) {
     const quint64 requestId = ++m_nextPlaylistMutationId;
@@ -696,16 +712,22 @@ void PlexModel::updateTimeline(const QString &serverUrl, const QString &token, c
 
 void PlexModel::fetchItemDetails(const QString &serverUrl, const QString &token, const QString &ratingKey) {
     if (serverUrl.isEmpty() || token.isEmpty() || ratingKey.isEmpty()) return;
-    m_serverUrl = serverUrl;
-    m_token = token;
-    QString effectiveUrl = resolveUrl(serverUrl);
-    m_effectiveServerUrl = effectiveUrl;
-    emit currentServerUrlChanged();
-    QUrl url(effectiveUrl + "/library/metadata/" + ratingKey);
+    const int seq = ++m_detailsSeq;
+    const QString effectiveUrl = resolveUrl(serverUrl);
+    const QString encodedKey = QString::fromUtf8(QUrl::toPercentEncoding(ratingKey));
+    const QUrl url(effectiveUrl + QStringLiteral("/library/metadata/") + encodedKey);
     QNetworkReply *reply = m_networkManager->get(buildPlexRequest(url, token));
     attachSslIgnore(reply);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, url]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, url, seq, serverUrl, token, effectiveUrl]() {
+        if (seq != m_detailsSeq) {
+            reply->deleteLater();
+            return;
+        }
         if (reply->error() == QNetworkReply::NoError) {
+            m_serverUrl = serverUrl;
+            m_token = token;
+            m_effectiveServerUrl = effectiveUrl;
+            emit currentServerUrlChanged();
             emit itemDetailsLoaded(QString::fromUtf8(reply->readAll()));
         } else {
             qDebug() << "[PlexModel] fetchItemDetails failed for URL:" << url << "Error:" << reply->errorString();

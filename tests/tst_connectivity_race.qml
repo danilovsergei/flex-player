@@ -30,8 +30,8 @@ TestCase {
             visible: true
             
             // Explicitly provide dependencies that are usually global
-            property var appSettings: rootApp.appSettings
-            property var connectionManager: rootApp.connectionManager
+            appSettings: rootApp.appSettings
+            connectionManager: rootApp.connectionManager
         }
     }
 

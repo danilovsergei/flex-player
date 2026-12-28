@@ -228,15 +228,18 @@ FlexMainTestCase {
     function test_59_app_icon_renders() {
         var sidebarComponent = Qt.createComponent("qrc:/qt/qml/flex_player_test_module/src/SidebarView.qml");
         verify(sidebarComponent.status === Component.Ready, "SidebarView should exist");
-        
-        // SettingsWindow test
+
         var settingsWin = findChild(mainWindow, "settingsWindow");
         verify(settingsWin !== null, "settingsWindow should exist");
-        
-        // We can just verify the QRC path works without error.
-        var img = Qt.createQmlObject("import QtQuick; Image { source: \"qrc:/qt/qml/flex_player/assets/flex_icon.svg\" }", mainWindow, "testImg");
-        verify(img !== null, "Image component should load");
-        img.destroy();
+
+        var img = Qt.createQmlObject("import QtQuick; Image { source: \"qrc:/qt/qml/flex_player_test_module/assets/flex_icon.svg\" }", mainWindow, "testImg");
+        try {
+            verify(img !== null, "Image component should load");
+            tryCompare(img, "status", Image.Ready, 5000, "App icon SVG resource must actually load (Image.Ready)");
+            verify(img.implicitWidth > 0 && img.implicitHeight > 0, "Loaded SVG icon must have positive dimensions");
+        } finally {
+            if (img) img.destroy();
+        }
     }
 
     function test_62_sidebar_active_color() {
@@ -458,7 +461,7 @@ FlexMainTestCase {
             "enabled": true,
             "connections": [
                 { "local": true, "uri": "https://127.0.0.1:9999", "address": "127.0.0.1", "port": 9999 },
-                { "local": false, "uri": "https://mock-remote.plex.tv:32400", "address": "mock-remote.plex.tv", "port": 32400 }
+                { "local": false, "uri": "https://mock-remote.test:32400", "address": "mock-remote.test", "port": 32400 }
             ]
         }];
         var fakeEnabled = {
@@ -474,12 +477,12 @@ FlexMainTestCase {
         
         mainWindow.startupLogic();
         
-        // Wait for connection manager to ping 127.0.0.1:9999 (fail) and mock-remote.plex.tv:32400 (succeed)
+        // Wait for connection manager to ping 127.0.0.1:9999 (fail) and mock-remote.test:32400 (succeed)
         tryVerify(function() { 
-            return mainWindow.controller.connectionManager.activeUrl === "https://mock-remote.plex.tv:32400";
-        }, 5000, "Wait for connectionManager to resolve activeUrl to mock-remote.plex.tv");
+            return mainWindow.controller.connectionManager.activeUrl === "https://mock-remote.test:32400";
+        }, 5000, "Wait for connectionManager to resolve activeUrl to mock-remote.test");
         
-        verify(mainWindow.controller.connectionManager.activeUrl === "https://mock-remote.plex.tv:32400", "Resolved URL was actually: " + mainWindow.controller.connectionManager.activeUrl);
+        verify(mainWindow.controller.connectionManager.activeUrl === "https://mock-remote.test:32400", "Resolved URL was actually: " + mainWindow.controller.connectionManager.activeUrl);
         
         var settingsWindow = findChild(mainWindow, "settingsWindow");
         verify(settingsWindow !== null, "SettingsWindow should exist");
