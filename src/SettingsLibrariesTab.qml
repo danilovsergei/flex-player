@@ -47,9 +47,6 @@ ColumnLayout {
     onVisibleChanged: {
         if (visible) {
             loadLocalLibraries();
-            if (root.connectionManager && root.connectionManager.activeUrl !== "" && root.allLibrariesModel && root.appSettings) {
-                root.allLibrariesModel.fetchEndpoint(root.connectionManager.activeUrl, root.appSettings.token, "/library/sections");
-            }
         }
     }
 
@@ -71,21 +68,64 @@ ColumnLayout {
 
             property string serverUrl: ""
             property string serverName: modelData.name
-            property string serverToken: modelData.accessToken !== undefined && modelData.accessToken !== "" ? modelData.accessToken : (root.appSettings ? root.appSettings.token : "")
+            property string serverToken: modelData.accessToken !== undefined && modelData.accessToken !== "" ? modelData.accessToken : PlexUrlHelper.resolvePrimaryToken(root.connectionManager, root.appSettings)
             property bool isOwned: modelData.owned !== undefined ? modelData.owned : true
             property string sourceTitle: modelData.sourceTitle !== undefined ? modelData.sourceTitle : ""
 
-            property var serverNode: root.connectionManager !== null ? root.connectionManager.getServer(serverDelegateRoot.serverName) : null
+            property var serverNode: null
             property bool isOffline: serverNode ? !serverNode.isOnline : false
+
+            function updateServerNode() {
+                serverNode = (root.connectionManager !== null && serverDelegateRoot.serverName !== "")
+                    ? root.connectionManager.getServer(serverDelegateRoot.serverName)
+                    : null;
+            }
+
+            onServerNameChanged: {
+                updateServerNode();
+                updateServerUrl();
+            }
+
+            Connections {
+                target: root
+                function onConnectionManagerChanged() {
+                    serverDelegateRoot.updateServerNode();
+                    if (root.connectionManager) {
+                        serverDelegateRoot.updateServerUrl();
+                    }
+                }
+            }
 
             Connections {
                 target: root.connectionManager
                 function onActiveUrlChanged() {
-                    serverDelegateRoot.updateServerUrl();
+                    if (root.connectionManager && root.connectionManager.activeUrl !== "") {
+                        serverDelegateRoot.updateServerUrl();
+                    }
+                }
+                function onServersChanged() {
+                    serverDelegateRoot.updateServerNode();
+                    if (serverDelegateRoot.serverNode !== null && serverDelegateRoot.serverNode.activeUrl !== "") {
+                        serverDelegateRoot.updateServerUrl();
+                    }
+                }
+            }
+
+            Connections {
+                target: serverDelegateRoot.serverNode
+                function onActiveUrlChanged() {
+                    if (serverDelegateRoot.serverNode && serverDelegateRoot.serverNode.activeUrl !== "") {
+                        serverDelegateRoot.updateServerUrl();
+                    }
                 }
             }
 
             function updateServerUrl() {
+                var liveNodeUrl = PlexUrlHelper.resolveNodeUrl(root.connectionManager, serverDelegateRoot.serverName, "");
+                if (liveNodeUrl !== "") {
+                    serverUrl = liveNodeUrl;
+                    return;
+                }
                 var hasController = (root.rootApp !== null && root.rootApp !== undefined && root.rootApp.controller);
                 var hasConnManager = (root.connectionManager !== null && root.connectionManager !== undefined);
                 var knownUrl = "";
@@ -150,7 +190,10 @@ ColumnLayout {
                 serverUrl = "";
             }
 
-            Component.onCompleted: updateServerUrl()
+            Component.onCompleted: {
+                updateServerNode();
+                updateServerUrl();
+            }
 
             Text {
                 text: "📁 Server: " + serverDelegateRoot.serverName + (serverDelegateRoot.isOwned ? "" : " (Shared by " + serverDelegateRoot.sourceTitle + ")") + (serverDelegateRoot.isOffline ? " ❌" : "");

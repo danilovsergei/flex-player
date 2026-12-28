@@ -28,6 +28,7 @@ Item {
         ? root.rootApp.pendingMutationKind(root.mServerUrl, root.mRatingKey)
         : ""
     readonly property bool mIsMutating: root.mPendingKind !== ""
+    readonly property string mPrimaryToken: (root.rootApp && root.rootApp.controller && root.rootApp.controller.primaryToken !== undefined) ? root.rootApp.controller.primaryToken : ((root.rootApp && root.rootApp.appSettings) ? root.rootApp.appSettings.token : "")
 
     id: root
     width: 200
@@ -203,7 +204,8 @@ Item {
                             }
                             return line2
                         }
-                        return mType === "season" ? mTitle : (mType === "show" ? model.childCount + " Season" + (model.childCount !== 1 ? "s" : "") : "")
+                        var mChildCount = (typeof model !== "undefined" && model !== null && model.childCount !== undefined) ? model.childCount : 0
+                        return mType === "season" ? mTitle : (mType === "show" ? mChildCount + " Season" + (mChildCount !== 1 ? "s" : "") : "")
                     }
                     color: "gray"
                     font.pixelSize: 12
@@ -322,7 +324,7 @@ Item {
             objectName: "editFilterMenuItem"
             visible: {
                 var mSmart = (typeof model !== "undefined" && model !== null && model.smart !== undefined) ? model.smart : ((typeof smart !== "undefined") ? smart : false)
-                var isGlobal = (root.mServerToken === "" || (root.rootApp && root.rootApp.appSettings && root.mServerToken === root.rootApp.appSettings.token))
+                var isGlobal = (root.mServerToken === "" || (root.mPrimaryToken !== "" && root.mServerToken === root.mPrimaryToken))
                 return root.mType === "collection" && mSmart && isGlobal
             }
             enabled: visible
@@ -382,7 +384,7 @@ Item {
             text: "Delete Collection"
             objectName: "deleteCollectionMenuItem"
             visible: {
-                var isGlobal = (root.mServerToken === "" || (root.rootApp && root.rootApp.appSettings && root.mServerToken === root.rootApp.appSettings.token))
+                var isGlobal = (root.mServerToken === "" || (root.mPrimaryToken !== "" && root.mServerToken === root.mPrimaryToken))
                 return root.mType === "collection" && isGlobal
             }
             enabled: visible

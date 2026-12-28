@@ -15,9 +15,10 @@ Popup {
 
     function resolveEndpoint() {
         if (!root.appCtrl) return null;
-        var cmUrl = root.appCtrl.connectionManager ? root.appCtrl.connectionManager.activeUrl : "";
+        var cm = root.appCtrl.connectionManager || null;
+        var cmUrl = cm ? cm.activeUrl : "";
         var primaryUrl = cmUrl !== "" ? cmUrl : (root.appSet ? root.appSet.serverUrl : "");
-        var primaryToken = root.appSet ? root.appSet.token : "";
+        var primaryToken = PlexUrlHelper.resolvePrimaryToken(cm, root.appSet);
         return PlexUrlHelper.resolveServerEndpoint(
             root.appCtrl.currentServerUrl,
             root.appCtrl.currentServerToken,

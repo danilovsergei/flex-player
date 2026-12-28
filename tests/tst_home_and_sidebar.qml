@@ -414,7 +414,7 @@ FlexMainTestCase {
         // Click Server 2 Library
         mouseClick(btnS2, btnS2.width / 2, btnS2.height / 2);
         tryCompare(mainWindow.controller, "currentLibraryUniqueId", "server2_200", 5000, "Global Controller should track unique ID for Server 2");
-        verify(mainWindow.controller.currentServerUrl === "http://10.0.0.2:32400", "Global Controller should have routed to Server 2 IP");
+        verify(mainWindow.controller.currentServerUrl === "https://127.0.0.1:32401", "Global Controller should route Server 2 to its live PlexServerNode.activeUrl");
 
         // Cleanup
         mainWindow.appSettings.enabledLibraries = "{}";

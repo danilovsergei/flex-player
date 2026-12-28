@@ -471,7 +471,7 @@ ColumnLayout {
                     id: saveAsBtn
                     objectName: "saveAsBtn"
                     variant: "primary"
-                    visible: advancedFilterRow.hasValidAdvancedFilter && !!(root.appCtrl && root.appSet && (root.appCtrl.currentServerToken === "" || root.appCtrl.currentServerToken === root.appSet.token))
+                    visible: advancedFilterRow.hasValidAdvancedFilter && !!(root.appCtrl && (root.appCtrl.currentServerToken === "" || (root.appCtrl.primaryToken !== "" && root.appCtrl.currentServerToken === root.appCtrl.primaryToken)))
                     minWidth: 120
                     text: root.editingCollectionId !== "" ? "Update Collection" : "Save As ▾"
                     Accessible.name: root.editingCollectionId !== "" ? "Update Collection" : "Save As"

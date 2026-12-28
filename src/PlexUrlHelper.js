@@ -26,6 +26,26 @@ function sanitizePlexDirectUrl(uri, fallbackAddress, port) {
     return "";
 }
 
+function resolveNodeUrl(connectionManager, serverName, fallbackUrl) {
+    if (connectionManager && serverName && serverName !== "" && typeof connectionManager.getServer === "function") {
+        var node = connectionManager.getServer(serverName);
+        if (node && node.activeUrl && node.activeUrl !== "") {
+            return node.activeUrl;
+        }
+    }
+    return fallbackUrl || "";
+}
+
+function resolvePrimaryToken(connectionManager, appSettings) {
+    var cmTok = (connectionManager && connectionManager.token !== undefined && connectionManager.token !== null)
+        ? connectionManager.token.toString().trim()
+        : "";
+    if (cmTok !== "") return cmTok;
+    return (appSettings && appSettings.token !== undefined && appSettings.token !== null)
+        ? appSettings.token.toString().trim()
+        : "";
+}
+
 function resolveServerEndpoint(overrideUrl, overrideToken, primaryUrl, primaryToken) {
     var normPrimary = normalizeUrl(primaryUrl);
     var normOverrideUrl = normalizeUrl(overrideUrl);

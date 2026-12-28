@@ -127,9 +127,10 @@ Item {
 
     function resolveActionEndpoint(itemServerUrl, itemServerToken) {
         var primaryUrl = "";
-        var primaryToken = trackerRoot.appSettings ? trackerRoot.appSettings.token : "";
-        if (trackerRoot.appController && trackerRoot.appController.connectionManager && trackerRoot.appController.connectionManager.activeUrl !== "") {
-            primaryUrl = trackerRoot.appController.connectionManager.activeUrl;
+        var cm = trackerRoot.appController ? trackerRoot.appController.connectionManager : null;
+        var primaryToken = PlexUrlHelper.resolvePrimaryToken(cm, trackerRoot.appSettings);
+        if (cm && cm.activeUrl !== "") {
+            primaryUrl = cm.activeUrl;
         } else if (trackerRoot.appSettings) {
             primaryUrl = trackerRoot.appSettings.serverUrl;
         }

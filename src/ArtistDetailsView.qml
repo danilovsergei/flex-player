@@ -97,7 +97,6 @@ Item {
 
     Rectangle {
         id: topBar
-        Layout.fillWidth: true
         height: 60
         color: "#1A1A1A"
         anchors.top: parent.top

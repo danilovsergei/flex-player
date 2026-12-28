@@ -27,6 +27,9 @@ Item {
     property string currentServerUrl: ""
     property string currentServerToken: ""
     property string currentServerName: ""
+    readonly property string primaryToken: (connectionManager && (connectionManager.token || "").trim() !== "")
+        ? connectionManager.token.trim()
+        : ((appSettings && appSettings.token) ? appSettings.token.trim() : "")
 
 
     signal hdrCommandExecuted(string command)
@@ -125,9 +128,10 @@ Item {
         
         var targets = [];
         var primaryUrl = connectionManager ? connectionManager.activeUrl : "";
-        var primaryToken = appSettings ? appSettings.token : "";
+        var primaryToken = root.primaryToken;
         for (var i = 0; i < servers.length; i++) {
-            var ep = PlexUrlHelper.resolveServerEndpoint(servers[i].serverUrl, servers[i].serverToken, primaryUrl, primaryToken);
+            var liveUrl = PlexUrlHelper.resolveNodeUrl(connectionManager, servers[i].serverName, servers[i].serverUrl);
+            var ep = PlexUrlHelper.resolveServerEndpoint(liveUrl, servers[i].serverToken, primaryUrl, primaryToken);
             if (!ep) continue; // Unresolved or missing non-primary token, skip
             targets.push({
                 serverUrl: ep.url,
@@ -319,7 +323,7 @@ Item {
             }
         }
         var primaryUrl = (connectionManager ? connectionManager.activeUrl : "") || (appSettings ? appSettings.serverUrl : "");
-        var fallbackEp = PlexUrlHelper.resolveServerEndpoint(currentServerUrl, currentServerToken, primaryUrl, appSettings ? appSettings.token : "");
+        var fallbackEp = PlexUrlHelper.resolveServerEndpoint(currentServerUrl, currentServerToken, primaryUrl, root.primaryToken);
         return PlexUrlHelper.refreshMediaUrlToken(
             mediaUrl,
             appSettings ? appSettings.serverList : "[]",
@@ -334,10 +338,11 @@ Item {
         currentLibraryUniqueId = uniqueId || id
         currentLibraryTitle = title
         currentLibraryType = type
-        currentServerUrl = serverUrl || ""
         currentServerName = serverName || ""
+        var hasExplicitUrl = (serverUrl || "").toString().trim() !== ""
+        currentServerUrl = hasExplicitUrl ? PlexUrlHelper.resolveNodeUrl(connectionManager, currentServerName, serverUrl) : ""
         var primaryUrl = (connectionManager && connectionManager.activeUrl !== "") ? connectionManager.activeUrl : (appSettings ? appSettings.serverUrl : "")
-        var ep = PlexUrlHelper.resolveServerEndpoint(currentServerUrl, serverToken, primaryUrl, appSettings ? appSettings.token : "")
+        var ep = PlexUrlHelper.resolveServerEndpoint(currentServerUrl, serverToken, primaryUrl, root.primaryToken)
         currentServerToken = ep ? ep.token : ""
 
         m_libraryRecentlyAddedModel.clear();
@@ -368,6 +373,11 @@ Item {
 
     function clearActiveSession(clearPersistedServers) {
         m_notificationListener.connectToServer("", "");
+        homeLibrariesList = [];
+        activeServersList = [];
+        currentServerUrl = "";
+        currentServerToken = "";
+        currentServerName = "";
         if (connectionManager) {
             if (typeof connectionManager.clearSession === "function") {
                 connectionManager.clearSession();
@@ -375,11 +385,6 @@ Item {
                 connectionManager.token = "";
             }
         }
-        homeLibrariesList = [];
-        activeServersList = [];
-        currentServerUrl = "";
-        currentServerToken = "";
-        currentServerName = "";
         currentLibraryId = "";
         currentLibraryUniqueId = "";
         currentSearchId++;
@@ -419,7 +424,7 @@ Item {
 
     function syncNotificationListener() {
         var activeUrl = connectionManager ? connectionManager.activeUrl : "";
-        var tok = (connectionManager && connectionManager.token !== "") ? connectionManager.token : (appSettings ? appSettings.token : "");
+        var tok = root.primaryToken;
         if (activeUrl !== "" && tok !== "") {
             m_notificationListener.connectToServer(activeUrl, tok);
         } else {
@@ -582,6 +587,8 @@ Item {
         function onTokenChanged() {
             if (appSettings && (appSettings.token || "").trim() === "") {
                 root.clearActiveSession(false);
+            } else if (connectionManager && (connectionManager.token || "").trim() === "") {
+                connectionManager.token = appSettings.token;
             }
         }
     }
@@ -597,7 +604,7 @@ Item {
         function onResolutionFinished(success) {
             if (success) {
                 var activeUrl = connectionManager.activeUrl;
-                var token = connectionManager.token || appSettings.token; // Use the connection manager's resolved primary token
+                var token = root.primaryToken;
                 m_allLibrariesModel.fetchEndpoint(activeUrl, token, "/library/sections");
                 root.syncNotificationListener();
             } else {

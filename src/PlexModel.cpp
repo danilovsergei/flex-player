@@ -266,7 +266,7 @@ void PlexModel::putEndpoint(const QString &serverUrl, const QString &token, cons
     attachSslIgnore(reply);
     connect(reply, &QNetworkReply::finished, this, [this, reply]() {
         const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        const bool statusOk = (httpStatus == 0 || (httpStatus >= 200 && httpStatus < 300));
+        const bool statusOk = (httpStatus >= 200 && httpStatus < 300);
         if (reply->error() != QNetworkReply::NoError || !statusOk) {
             const QString errMsg = reply->error() != QNetworkReply::NoError ? reply->errorString() : QStringLiteral("HTTP %1").arg(httpStatus);
             qDebug() << "[PlexModel] PUT Request failed:" << httpStatus << errMsg;
@@ -292,7 +292,7 @@ void PlexModel::postEndpoint(const QString &serverUrl, const QString &token, con
     attachSslIgnore(reply);
     connect(reply, &QNetworkReply::finished, this, [this, reply]() {
         const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        const bool statusOk = (httpStatus == 0 || (httpStatus >= 200 && httpStatus < 300));
+        const bool statusOk = (httpStatus >= 200 && httpStatus < 300);
         if (reply->error() != QNetworkReply::NoError || !statusOk) {
             const QString errMsg = reply->error() != QNetworkReply::NoError ? reply->errorString() : QStringLiteral("HTTP %1").arg(httpStatus);
             qDebug() << "[PlexModel] POST Request failed:" << httpStatus << errMsg;
@@ -318,7 +318,7 @@ void PlexModel::deleteEndpoint(const QString &serverUrl, const QString &token, c
     attachSslIgnore(reply);
     connect(reply, &QNetworkReply::finished, this, [this, reply]() {
         const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        const bool statusOk = (httpStatus == 0 || (httpStatus >= 200 && httpStatus < 300));
+        const bool statusOk = (httpStatus >= 200 && httpStatus < 300);
         if (reply->error() != QNetworkReply::NoError || !statusOk) {
             const QString errMsg = reply->error() != QNetworkReply::NoError ? reply->errorString() : QStringLiteral("HTTP %1").arg(httpStatus);
             qDebug() << "[PlexModel] DELETE Request failed:" << httpStatus << errMsg;
@@ -349,7 +349,7 @@ void PlexModel::addToCollection(const QString &serverUrl, const QString &token, 
             attachSslIgnore(putReply);
             connect(putReply, &QNetworkReply::finished, this, [this, putReply]() {
                 const int httpStatus = putReply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-                const bool statusOk = (httpStatus == 0 || (httpStatus >= 200 && httpStatus < 300));
+                const bool statusOk = (httpStatus >= 200 && httpStatus < 300);
                 if (putReply->error() != QNetworkReply::NoError || !statusOk) {
                     const QString errMsg = putReply->error() != QNetworkReply::NoError ? putReply->errorString() : QStringLiteral("HTTP %1").arg(httpStatus);
                     qDebug() << "[PlexModel] AddToCollection PUT failed:" << httpStatus << errMsg;

@@ -2,6 +2,8 @@ import QtQuick
 import QtTest
 import flex.plex 1.0
 import "../src"
+import "../src/PlexUrlHelper.js" as PlexUrlHelper
+import "../src/PlexDetailsHelper.js" as PlexDetailsHelper
 
 TestCase {
     name: "PlexModelHardeningTest"
@@ -210,6 +212,148 @@ TestCase {
             compare(parsed["my_plex_server_lib_1"].id, "lib_1", "Raw id containing underscore must not be truncated")
         } finally {
             app.appSettings.enabledLibraries = prevEnabled
+        }
+    }
+
+    function test_secondary_server_live_node_url_and_servers_changed() {
+        var cm = Qt.createQmlObject('import flex.plex 1.0; PlexConnectionManager {}', this)
+        var spy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "serversChanged" }', this)
+        var overlay = null
+        var rail = null
+        var fakeRoot = null
+        try {
+            cm.setIsTestMode(true)
+            cm.setMockResponse("http://192.168.1.99:32400", true)
+            cm.setMockResponse("http://stale-secondary.invalid:32400", false)
+            spy.target = cm
+
+            overlay = Qt.createQmlObject('import "../src"; ServerOfflineOverlay { serverName: "SecLive" }', this)
+            overlay.connectionManager = cm
+            compare(overlay.serverNode, null, "Overlay serverNode should be null before syncServers")
+
+            fakeRoot = Qt.createQmlObject(
+                'import QtQuick; Item { property var controller: QtObject { property var connectionManager: null } property var appSettings: QtObject { property string token: "account-tok" } }',
+                this
+            )
+            fakeRoot.controller.connectionManager = cm
+            rail = Qt.createQmlObject(
+                'import "../src"; LibraryRail { libraryId: "7"; libraryType: "movie"; libraryTitle: "Sec Movies"; serverName: "SecLive"; serverUrl: "http://stale-secondary.invalid:32400"; serverToken: "sec-tok" }',
+                this
+            )
+            rail.rootApp = fakeRoot
+            compare(rail.serverNode, null, "LibraryRail serverNode should be null before syncServers")
+
+            var serverListJson = JSON.stringify([
+                {
+                    name: "SecLive",
+                    enabled: true,
+                    accessToken: "sec-tok",
+                    connections: [
+                        { protocol: "http", address: "stale-secondary.invalid", port: 32400, local: true },
+                        { protocol: "http", address: "192.168.1.99", port: 32400, local: false }
+                    ]
+                }
+            ])
+            cm.syncServers(serverListJson, "account-tok")
+            compare(spy.count, 1, "syncServers must emit serversChanged")
+            verify(overlay.serverNode !== null, "ServerOfflineOverlay must bind serverNode after late syncServers")
+            verify(rail.serverNode !== null, "LibraryRail must bind serverNode after late syncServers")
+            compare(
+                PlexUrlHelper.resolveNodeUrl(cm, "SecLive", "http://stale-secondary.invalid:32400"),
+                "http://192.168.1.99:32400",
+                "resolveNodeUrl must prefer live PlexServerNode.activeUrl over stale stored URL"
+            )
+
+            var model = findChild(rail, "delegateRecentModel")
+            verify(model !== null, "delegateRecentModel should exist on LibraryRail")
+            compare(model.currentServerUrl, "http://192.168.1.99:32400", "LibraryRail onServersChanged must switch to live PlexServerNode.activeUrl")
+
+            cm.clearSession()
+            compare(spy.count, 2, "clearSession must emit serversChanged")
+            compare(overlay.serverNode, null, "ServerOfflineOverlay must clear serverNode on clearSession")
+            compare(rail.serverNode, null, "LibraryRail must clear serverNode on clearSession")
+            compare(model.currentServerUrl, "http://192.168.1.99:32400", "LibraryRail must not fall back to stale serverUrl during clearSession")
+        } finally {
+            if (rail) rail.destroy()
+            if (fakeRoot) fakeRoot.destroy()
+            if (overlay) overlay.destroy()
+            spy.destroy()
+            cm.destroy()
+        }
+    }
+
+    function test_primary_token_single_source_of_truth() {
+        var cm = Qt.createQmlObject('import flex.plex 1.0; PlexConnectionManager {}', this)
+        var fakeRoot = null
+        var holder = null
+        try {
+            cm.setIsTestMode(true)
+            cm.token = "primary-srv-tok"
+            cm.setMockResponse("http://primary.invalid:32400", true)
+            cm.startExhaustiveProbe([{ protocol: "http", address: "primary.invalid", port: 32400, local: true }])
+
+            fakeRoot = Qt.createQmlObject(
+                'import QtQuick; Item { property string serverUrl: "http://primary.invalid:32400"; property string token: "account-tok"; property var appSettings: QtObject { property string serverUrl: "http://primary.invalid:32400"; property string token: "account-tok" } property var controller: QtObject { property var connectionManager: null; property var detailsModel: null; property string currentServerUrl: ""; property string currentServerToken: ""; property string primaryToken: "primary-srv-tok" } }',
+                this
+            )
+            fakeRoot.controller.connectionManager = cm
+
+            compare(
+                PlexUrlHelper.resolvePrimaryToken(cm, fakeRoot.appSettings),
+                "primary-srv-tok",
+                "resolvePrimaryToken must prefer connectionManager.token over appSettings.token"
+            )
+            var detEp = PlexDetailsHelper.resolveDetailsEndpoint(fakeRoot)
+            verify(detEp !== null, "resolveDetailsEndpoint should succeed")
+            compare(detEp.token, "primary-srv-tok", "resolveDetailsEndpoint must use primary connectionManager.token")
+
+            var libEp = PlexDetailsHelper.resolveLibraryEndpoint(fakeRoot.controller, fakeRoot.appSettings)
+            verify(libEp !== null, "resolveLibraryEndpoint should succeed")
+            compare(libEp.token, "primary-srv-tok", "resolveLibraryEndpoint must use primary connectionManager.token")
+
+            compare(
+                PlexDetailsHelper.buildDetailsResourceUrl(fakeRoot, "   "),
+                "",
+                "buildDetailsResourceUrl must return empty string for whitespace-only path"
+            )
+
+            holder = Qt.createQmlObject(
+                'import QtQuick; import "../src"; Item { property var testRootApp: null; property alias testModel: lm; ListModel { id: lm; ListElement { type: "collection"; smart: true; title: "Smart"; ratingKey: "c1"; serverUrl: "http://primary.invalid:32400"; serverToken: "primary-srv-tok"; guid: ""; thumbUrl: ""; isWatched: false; leafCount: 0; viewedLeafCount: 0 } } Repeater { id: rep; model: lm; delegate: MoviePosterDelegate { rootApp: holderRoot.testRootApp } } id: holderRoot; function delegateAt(i) { return rep.itemAt(i); } }',
+                this
+            )
+            holder.testRootApp = fakeRoot
+            var del = holder.delegateAt(0)
+            verify(del !== null, "MoviePosterDelegate should instantiate")
+            del.contextMenu.open()
+            tryCompare(del.contextMenu, "opened", true, 2000, "contextMenu should open to evaluate item visibility")
+            var editItem = findChild(del, "editFilterMenuItem")
+            var deleteItem = findChild(del, "deleteCollectionMenuItem")
+            verify(editItem !== null && deleteItem !== null, "Collection menu items should exist")
+            compare(editItem.visible, true, "editFilterMenuItem must be visible when serverToken matches connectionManager.token")
+            compare(deleteItem.visible, true, "deleteCollectionMenuItem must be visible when serverToken matches connectionManager.token")
+
+            holder.testModel.setProperty(0, "serverToken", "sec-tok")
+            compare(editItem.visible, false, "editFilterMenuItem must hide for secondary serverToken")
+            compare(deleteItem.visible, false, "deleteCollectionMenuItem must hide for secondary serverToken")
+            del.contextMenu.close()
+
+            // Exercise live GlobalController.primaryToken trimming & fallback
+            var prevSettingsToken = app.appSettings.token
+            var prevCmToken = app.controller.connectionManager.token
+            try {
+                app.appSettings.token = "account-tok"
+                app.controller.connectionManager.token = " primary-srv-tok "
+                compare(app.controller.primaryToken, "primary-srv-tok", "GlobalController.primaryToken must trim and prefer connectionManager.token")
+                app.controller.connectionManager.token = "   "
+                compare(app.controller.primaryToken, "account-tok", "GlobalController.primaryToken must fall back to appSettings.token when connectionManager.token is whitespace")
+            } finally {
+                app.controller.connectionManager.token = prevCmToken
+                app.appSettings.token = prevSettingsToken
+            }
+        } finally {
+            if (holder) holder.destroy()
+            if (fakeRoot) fakeRoot.destroy()
+            cm.destroy()
         }
     }
 }

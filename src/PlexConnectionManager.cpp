@@ -516,6 +516,7 @@ void PlexConnectionManager::syncServers(const QString &serverListJson, const QSt
             ++it;
         }
     }
+    emit serversChanged();
 }
 
 PlexServerNode* PlexConnectionManager::getServer(const QString &name) const {
@@ -538,6 +539,7 @@ void PlexConnectionManager::clearSession() {
             it.value()->deleteLater();
         }
     }
+    emit serversChanged();
 }
 
 namespace {

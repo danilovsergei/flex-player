@@ -21,7 +21,13 @@ ColumnLayout {
     property string serverToken: ""
     property Component movieDelegate
     property bool hasItems: delegateCwList.count > 0
+    property var serverNode: null
     property bool _initialized: false
+
+    function updateServerNode() {
+        var cm = (rootApp && rootApp.controller) ? rootApp.controller.connectionManager : null;
+        serverNode = (cm && serverName !== "") ? cm.getServer(serverName) : null;
+    }
 
     signal railLoaded(bool isLatest)
 
@@ -43,10 +49,9 @@ ColumnLayout {
 
     function refresh() {
         var cm = (rootApp && rootApp.controller) ? rootApp.controller.connectionManager : null;
-        var node = (cm && serverName !== "") ? cm.getServer(serverName) : null;
         var primaryUrl = cm ? cm.activeUrl : "";
-        var primaryToken = (rootApp && rootApp.appSettings) ? rootApp.appSettings.token : "";
-        var overrideUrl = (node && node.activeUrl !== "") ? node.activeUrl : serverUrl;
+        var primaryToken = PlexUrlHelper.resolvePrimaryToken(cm, rootApp ? rootApp.appSettings : null);
+        var overrideUrl = PlexUrlHelper.resolveNodeUrl(cm, serverName, serverUrl);
         var effectiveUrl = overrideUrl !== "" ? overrideUrl : primaryUrl;
         if (effectiveUrl === "") {
             retryTimer.restart();
@@ -60,10 +65,39 @@ ColumnLayout {
         return false;
     }
 
-    onRootAppChanged: if (_initialized) refresh()
+    onRootAppChanged: {
+        updateServerNode();
+        if (_initialized) refresh();
+    }
+    onServerNameChanged: {
+        updateServerNode();
+        if (_initialized) refresh();
+    }
     Connections {
         target: rootApp && rootApp.controller && rootApp.controller.connectionManager ? rootApp.controller.connectionManager : null
-        function onActiveUrlChanged() { cwRoot.refresh() }
+        function onActiveUrlChanged() {
+            if (cwRoot._initialized && target && target.activeUrl !== "") {
+                cwRoot.refresh();
+            }
+        }
+        function onServersChanged() {
+            var prevNode = cwRoot.serverNode;
+            var prevActiveUrl = prevNode ? prevNode.activeUrl : "";
+            cwRoot.updateServerNode();
+            var nextNode = cwRoot.serverNode;
+            var nextActiveUrl = nextNode ? nextNode.activeUrl : "";
+            if (cwRoot._initialized && nextNode !== null && nextActiveUrl !== "" && (nextNode !== prevNode || nextActiveUrl !== prevActiveUrl)) {
+                cwRoot.refresh();
+            }
+        }
+    }
+    Connections {
+        target: cwRoot.serverNode
+        function onActiveUrlChanged() {
+            if (cwRoot._initialized && cwRoot.serverNode && cwRoot.serverNode.activeUrl !== "") {
+                cwRoot.refresh();
+            }
+        }
     }
     onServerUrlChanged: if (_initialized) refresh()
     
@@ -75,6 +109,7 @@ ColumnLayout {
     }
 
     Component.onCompleted: {
+        updateServerNode();
         _initialized = true;
         refresh();
     }

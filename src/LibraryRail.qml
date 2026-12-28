@@ -28,7 +28,13 @@ ColumnLayout {
     property string lastFetchedEndpoint: ""
     property Component movieDelegate
     property bool hasItems: delegateRecentList.count > 0
+    property var serverNode: null
     property bool _initialized: false
+
+    function updateServerNode() {
+        var cm = (rootApp && rootApp.controller) ? rootApp.controller.connectionManager : null;
+        serverNode = (cm && serverName !== "") ? cm.getServer(serverName) : null;
+    }
 
     signal railLoaded(bool isLatest)
 
@@ -64,13 +70,14 @@ ColumnLayout {
 
         var cm = (rootApp && rootApp.controller) ? rootApp.controller.connectionManager : null;
         var primaryUrl = cm ? cm.activeUrl : "";
-        var primaryToken = (rootApp && rootApp.appSettings) ? rootApp.appSettings.token : "";
-        var resolvedUrl = serverUrl !== "" ? serverUrl : primaryUrl;
+        var primaryToken = PlexUrlHelper.resolvePrimaryToken(cm, rootApp ? rootApp.appSettings : null);
+        var overrideUrl = PlexUrlHelper.resolveNodeUrl(cm, serverName, serverUrl);
+        var resolvedUrl = overrideUrl !== "" ? overrideUrl : primaryUrl;
         if (resolvedUrl === "") {
             retryTimer.restart();
             return false;
         }
-        var ep = PlexUrlHelper.resolveServerEndpoint(serverUrl, serverToken, primaryUrl, primaryToken);
+        var ep = PlexUrlHelper.resolveServerEndpoint(overrideUrl, serverToken, primaryUrl, primaryToken);
         if (ep) {
             delegateRecentModel.fetchEndpoint(ep.url, ep.token, endpoint);
             return true;
@@ -78,10 +85,39 @@ ColumnLayout {
         return false;
     }
 
-    onRootAppChanged: if (_initialized) refresh()
+    onRootAppChanged: {
+        updateServerNode();
+        if (_initialized) refresh();
+    }
+    onServerNameChanged: {
+        updateServerNode();
+        if (_initialized) refresh();
+    }
     Connections {
         target: rootApp && rootApp.controller && rootApp.controller.connectionManager ? rootApp.controller.connectionManager : null
-        function onActiveUrlChanged() { railRoot.refresh() }
+        function onActiveUrlChanged() {
+            if (railRoot._initialized && target && target.activeUrl !== "") {
+                railRoot.refresh();
+            }
+        }
+        function onServersChanged() {
+            var prevNode = railRoot.serverNode;
+            var prevActiveUrl = prevNode ? prevNode.activeUrl : "";
+            railRoot.updateServerNode();
+            var nextNode = railRoot.serverNode;
+            var nextActiveUrl = nextNode ? nextNode.activeUrl : "";
+            if (railRoot._initialized && nextNode !== null && nextActiveUrl !== "" && (nextNode !== prevNode || nextActiveUrl !== prevActiveUrl)) {
+                railRoot.refresh();
+            }
+        }
+    }
+    Connections {
+        target: railRoot.serverNode
+        function onActiveUrlChanged() {
+            if (railRoot._initialized && railRoot.serverNode && railRoot.serverNode.activeUrl !== "") {
+                railRoot.refresh();
+            }
+        }
     }
     onLibraryIdChanged: if (_initialized) refresh()
     onLibraryTypeChanged: if (_initialized) refresh()
@@ -95,6 +131,7 @@ ColumnLayout {
     }
 
     Component.onCompleted: {
+        updateServerNode();
         _initialized = true;
         refresh();
     }

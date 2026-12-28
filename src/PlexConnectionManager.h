@@ -127,6 +127,7 @@ signals:
     void tokenChanged();
     void isResolvingChanged();
     void resolutionFinished(bool success);
+    void serversChanged();
 
 private:
     QNetworkAccessManager m_manager;

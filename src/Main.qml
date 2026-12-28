@@ -64,8 +64,13 @@ ApplicationWindow {
     PlexConnectionManager {
         id: connectionManager
         objectName: "connectionManager"
-        token: appSettings.token
-        
+
+        Component.onCompleted: {
+            if (token === "" && appSettings && appSettings.token !== "") {
+                token = appSettings.token;
+            }
+        }
+
         onActiveUrlChanged: {
             if (activeUrl !== "" && activeUrl !== appSettings.serverUrl) {
                 appSettings.serverUrl = activeUrl
@@ -167,7 +172,7 @@ ApplicationWindow {
     function resolveNavigationEndpoint(itemServerUrl, itemServerToken) {
         var cmUrl = (controller && controller.connectionManager) ? controller.connectionManager.activeUrl : "";
         var primaryUrl = cmUrl !== "" ? cmUrl : appSettings.serverUrl;
-        var primaryToken = appSettings.token;
+        var primaryToken = PlexUrlHelper.resolvePrimaryToken(controller ? controller.connectionManager : null, appSettings);
         var trimmedItemUrl = (itemServerUrl || "").toString().trim();
         var hasExplicitUrl = trimmedItemUrl !== "";
         var overrideUrl = hasExplicitUrl ? trimmedItemUrl : controller.currentServerUrl;

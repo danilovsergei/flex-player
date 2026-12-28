@@ -74,9 +74,10 @@ Popup {
             text: "Save"
             onClicked: {
                 if (!dialogRoot.appCtrl) return;
-                var cmUrl = dialogRoot.appCtrl.connectionManager ? dialogRoot.appCtrl.connectionManager.activeUrl : "";
+                var cm = dialogRoot.appCtrl.connectionManager || null;
+                var cmUrl = cm ? cm.activeUrl : "";
                 var primaryUrl = cmUrl !== "" ? cmUrl : (dialogRoot.appSet ? dialogRoot.appSet.serverUrl : "");
-                var primaryToken = dialogRoot.appSet ? dialogRoot.appSet.token : "";
+                var primaryToken = PlexUrlHelper.resolvePrimaryToken(cm, dialogRoot.appSet);
                 var ep = PlexUrlHelper.resolveServerEndpoint(
                     dialogRoot.appCtrl.currentServerUrl,
                     dialogRoot.appCtrl.currentServerToken,

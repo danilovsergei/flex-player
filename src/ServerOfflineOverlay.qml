@@ -12,6 +12,13 @@ Item {
 
     onServerNameChanged: updateNode()
     onConnectionManagerChanged: updateNode()
+
+    Connections {
+        target: wrapper.connectionManager
+        function onServersChanged() {
+            wrapper.updateNode();
+        }
+    }
     
     function updateNode() {
         if (serverName !== "" && connectionManager) {

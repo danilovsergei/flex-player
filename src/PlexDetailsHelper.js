@@ -4,13 +4,15 @@
 function resolveDetailsEndpoint(rootApp) {
     if (!rootApp) return null;
     var dm = (rootApp.controller && rootApp.controller.detailsModel) ? rootApp.controller.detailsModel : null;
-    var activeUrl = (rootApp.controller && rootApp.controller.connectionManager && rootApp.controller.connectionManager.activeUrl) ? rootApp.controller.connectionManager.activeUrl : "";
+    var cm = (rootApp.controller && rootApp.controller.connectionManager) ? rootApp.controller.connectionManager : null;
+    var activeUrl = (cm && cm.activeUrl) ? cm.activeUrl : "";
     var primaryUrl = activeUrl !== "" ? activeUrl : (rootApp.serverUrl || "");
+    var primaryToken = PlexUrlHelper.resolvePrimaryToken(cm, rootApp.appSettings || rootApp);
     return PlexUrlHelper.resolveServerEndpoint(
         dm ? dm.currentServerUrl : "",
         dm ? dm.currentServerToken : "",
         primaryUrl,
-        rootApp.token
+        primaryToken
     );
 }
 
@@ -19,6 +21,7 @@ function buildDetailsResourceUrl(rootApp, path, extraQuery) {
     var ep = resolveDetailsEndpoint(rootApp);
     if (!ep) return "";
     var raw = path.toString().trim();
+    if (raw === "") return "";
     var isAbsoluteHttp = /^https?:\/\//i.test(raw);
     var url = "";
     if (isAbsoluteHttp) {
@@ -38,9 +41,10 @@ function buildDetailsResourceUrl(rootApp, path, extraQuery) {
 
 function resolveLibraryEndpoint(appCtrl, appSettings) {
     if (!appCtrl) return null;
-    var activeUrl = (appCtrl.connectionManager && appCtrl.connectionManager.activeUrl) ? appCtrl.connectionManager.activeUrl : "";
+    var cm = appCtrl.connectionManager || null;
+    var activeUrl = (cm && cm.activeUrl) ? cm.activeUrl : "";
     var primaryUrl = activeUrl !== "" ? activeUrl : (appSettings ? appSettings.serverUrl : "");
-    var primaryToken = appSettings ? appSettings.token : "";
+    var primaryToken = PlexUrlHelper.resolvePrimaryToken(cm, appSettings);
     return PlexUrlHelper.resolveServerEndpoint(
         appCtrl.currentServerUrl,
         appCtrl.currentServerToken,
