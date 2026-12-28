@@ -186,7 +186,7 @@ Item {
             url,
             appSettings ? appSettings.serverList : "[]",
             appSettings ? appSettings.serverUrl : "",
-            appSettings ? appSettings.token : "",
+            PlexUrlHelper.resolvePrimaryToken(appCtrl ? appCtrl.connectionManager : null, appSettings),
             null
         );
     }

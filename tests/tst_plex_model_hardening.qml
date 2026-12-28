@@ -1282,4 +1282,90 @@ TestCase {
             app.appSettings.enabledLibraries = origEnabledLibs
         }
     }
+
+    function test_default_playlist_refresh_never_leaks_account_token_to_shared_primary_server() {
+        var settingsWindow = findChild(app, "settingsWindow")
+        var plexAuth = findChild(settingsWindow, "plexAuth")
+        verify(settingsWindow !== null && plexAuth !== null)
+        var origToken = app.appSettings.token
+        var origServerUrl = app.appSettings.serverUrl
+        var origServerList = app.appSettings.serverList
+        var origDefaultPlaylist = app.appSettings.defaultPlaylist
+        try {
+            app.appSettings.token = "primary-account-secret"
+            app.appSettings.serverUrl = "https://127.0.0.1:32400"
+            app.appSettings.defaultPlaylist = JSON.stringify([
+                {
+                    title: "Shared Track",
+                    album: "A",
+                    artist: "R",
+                    mediaUrl: "https://127.0.0.1:32400/library/parts/1/file.mp3?X-Plex-Token=old-shared-tok",
+                    duration: 60000,
+                    ratingKey: "1"
+                }
+            ])
+
+            plexAuth.serversReceived([
+                {
+                    name: "SharedPrimary",
+                    product: "Plex Media Server",
+                    accessToken: "",
+                    owned: false,
+                    sourceTitle: "Friend",
+                    connections: [{ protocol: "https", address: "127.0.0.1", port: 32400, local: true }]
+                }
+            ])
+
+            compare(app.appSettings.defaultPlaylist.indexOf("primary-account-secret"), -1, "serversReceived must never leak account token into defaultPlaylist for unowned primary server")
+            compare(JSON.parse(app.appSettings.defaultPlaylist)[0].mediaUrl, "https://127.0.0.1:32400/library/parts/1/file.mp3?X-Plex-Token=old-shared-tok")
+
+            var sharedListJson = JSON.stringify([
+                {
+                    name: "SharedPrimary",
+                    enabled: true,
+                    owned: false,
+                    sourceTitle: "Friend",
+                    accessToken: "",
+                    connections: [{ protocol: "https", address: "127.0.0.1", port: 32400, local: true }]
+                }
+            ])
+            compare(
+                PlexUrlHelper.refreshMediaUrlToken(
+                    "https://127.0.0.1:32400/library/parts/1/file.mp3?X-Plex-Token=old-shared-tok",
+                    sharedListJson,
+                    "https://127.0.0.1:32400",
+                    "primary-account-secret",
+                    null
+                ),
+                "https://127.0.0.1:32400/library/parts/1/file.mp3?X-Plex-Token=old-shared-tok",
+                "refreshMediaUrlToken must fail closed on matched unowned server with empty accessToken"
+            )
+
+            var ownedListJson = JSON.stringify([
+                {
+                    name: "OwnedPrimary",
+                    enabled: true,
+                    owned: true,
+                    accessToken: "",
+                    connections: [{ protocol: "https", address: "127.0.0.1", port: 32400, local: true }]
+                }
+            ])
+            compare(
+                PlexUrlHelper.refreshMediaUrlToken(
+                    "https://127.0.0.1:32400/library/parts/1/file.mp3?X-Plex-Token=old-owned-tok",
+                    ownedListJson,
+                    "https://127.0.0.1:32400",
+                    "primary-account-secret",
+                    null
+                ),
+                "https://127.0.0.1:32400/library/parts/1/file.mp3?X-Plex-Token=primary-account-secret",
+                "refreshMediaUrlToken should refresh matched owned server via fallbackToken"
+            )
+        } finally {
+            app.appSettings.token = origToken
+            app.appSettings.serverUrl = origServerUrl
+            app.appSettings.serverList = origServerList
+            app.appSettings.defaultPlaylist = origDefaultPlaylist
+        }
+    }
 }

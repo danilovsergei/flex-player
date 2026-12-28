@@ -229,7 +229,10 @@ void PlexAuth::onServersFetched() {
             server["name"] = obj["name"].toString();
             server["product"] = obj["product"].toString();
             server["accessToken"] = obj["accessToken"].toString();
-            server["owned"] = obj["owned"].toBool() || obj["owned"].toString() == "1";
+            const QJsonValue ownedVal = obj["owned"];
+            server["owned"] = ownedVal.isBool() ? ownedVal.toBool()
+                : (ownedVal.isDouble() ? ownedVal.toDouble() == 1.0
+                   : ownedVal.toString() == QLatin1String("1"));
             server["sourceTitle"] = obj["sourceTitle"].toString();
 
             QVariantList connections;

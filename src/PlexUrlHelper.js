@@ -161,7 +161,7 @@ function refreshMediaUrlToken(mediaUrl, serverListJson, fallbackServerUrl, fallb
 
     for (var i = 0; i < servers.length; i++) {
         var srv = servers[i];
-        if (!srv || !srv.accessToken) continue;
+        if (!srv) continue;
         var matched = false;
         if (resolvedUrlsByServer && srv.name && resolvedUrlsByServer[srv.name]) {
             if (extractOrigin(resolvedUrlsByServer[srv.name]) === origin) {
@@ -193,7 +193,13 @@ function refreshMediaUrlToken(mediaUrl, serverListJson, fallbackServerUrl, fallb
             }
         }
         if (matched) {
-            return replacePlexToken(s, srv.accessToken);
+            var srvTok = (srv.accessToken !== undefined && srv.accessToken !== null) ? String(srv.accessToken).trim() : "";
+            if (srvTok !== "") {
+                return replacePlexToken(s, srvTok);
+            }
+            if (!isOwnedServer(srv)) {
+                return s;
+            }
         }
     }
 

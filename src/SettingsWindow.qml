@@ -182,7 +182,7 @@ Rectangle {
                 for (var li = 0; li < libKeys.length; li++) {
                     var libEntry = libs[libKeys[li]]
                     if (!libEntry) continue
-                    var nextTok = (libEntry.serverName && tokenByServer && tokenByServer[libEntry.serverName]) ? tokenByServer[libEntry.serverName] : ""
+                    var nextTok = (libEntry.serverName && tokenByServer && Object.prototype.hasOwnProperty.call(tokenByServer, libEntry.serverName)) ? tokenByServer[libEntry.serverName] : ""
                     if (nextTok !== "") {
                         if (libEntry.hasOwnProperty("serverToken") && libEntry.serverToken !== nextTok) {
                             libEntry.serverToken = nextTok
@@ -330,7 +330,7 @@ Rectangle {
             if (settingsWindow._hostAppSettings) {
                 settingsWindow._hostAppSettings.serverList = JSON.stringify(updatedList)
             }
-            var tokenByServer = {}
+            var tokenByServer = Object.create(null)
             for (var ti = 0; ti < updatedList.length; ti++) {
                 var srvTok = (updatedList[ti].accessToken !== undefined && updatedList[ti].accessToken !== null)
                     ? String(updatedList[ti].accessToken).trim()
@@ -340,6 +340,13 @@ Rectangle {
                 }
             }
             var libsChanged = settingsWindow._syncEnabledLibrariesTokens(tokenByServer)
+            var enabledServers = updatedList.filter(function(s) { return s && s.enabled });
+            var primarySrv = enabledServers.length > 0 ? enabledServers[0] : null
+            var primarySrvTok = (primarySrv && primarySrv.accessToken !== undefined && primarySrv.accessToken !== null) ? String(primarySrv.accessToken).trim() : ""
+            var primaryOwned = primarySrv ? PlexUrlHelper.isOwnedServer(primarySrv) : false
+            var fallbackTok = primarySrvTok !== ""
+                ? primarySrvTok
+                : (primaryOwned && settingsWindow._hostAppSettings && settingsWindow._hostAppSettings.token ? String(settingsWindow._hostAppSettings.token).trim() : "")
             try {
                 var savedPlaylist = JSON.parse((settingsWindow._hostAppSettings && settingsWindow._hostAppSettings.defaultPlaylist) ? settingsWindow._hostAppSettings.defaultPlaylist : "[]")
                 if (Array.isArray(savedPlaylist)) {
@@ -351,7 +358,7 @@ Rectangle {
                                 track.mediaUrl,
                                 settingsWindow._hostAppSettings.serverList,
                                 settingsWindow._hostAppSettings.serverUrl,
-                                settingsWindow._hostAppSettings.token,
+                                fallbackTok,
                                 null
                             )
                             if (freshTrackUrl !== track.mediaUrl) {
@@ -367,7 +374,6 @@ Rectangle {
             } catch (e) {
                 console.warn("[Settings] Failed to refresh defaultPlaylist tokens:", e)
             }
-            var enabledServers = updatedList.filter(function(s) { return s.enabled });
             var shouldRunStartup = wasExpired || serverTokensChanged || libsChanged || forceStartup
             if (!settingsWindow.isTestEnvironment && shouldRunStartup && settingsWindow.rootApp && typeof settingsWindow.rootApp.startupLogic === "function") {
                 settingsWindow.rootApp.startupLogic()
