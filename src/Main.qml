@@ -94,6 +94,9 @@ ApplicationWindow {
         appSettings: appSettings
         playerView: playerView
         settingsWindow: settingsWindow
+        onMutationError: function(message) {
+            mainWindow.showActionErrorToast(message);
+        }
     }
 
     property int currentTab: AppTabs.Home

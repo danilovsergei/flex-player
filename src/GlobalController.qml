@@ -30,18 +30,44 @@ Item {
 
 
     signal hdrCommandExecuted(string command)
+    signal mutationError(string message)
 
+    function handleModelRequestFailed(op, statusCode, errMsg) {
+        if (op === "fetchEndpoint") return;
+        var detail = (errMsg && errMsg !== "") ? errMsg : "Request failed";
+        if (statusCode > 0 && detail.indexOf("HTTP " + statusCode) !== 0) {
+            detail = "HTTP " + statusCode + ": " + detail;
+        }
+        root.mutationError(detail);
+    }
 
     PlexModel { connectionManager: root.connectionManager; id: m_recentlyAddedModel; objectName: "recentlyAddedModel" }
     PlexModel { connectionManager: root.connectionManager; id: m_continueWatchingModel }
-    PlexModel { connectionManager: root.connectionManager; id: m_collectionsModel }
-    PlexModel { connectionManager: root.connectionManager; id: m_collectionMoviesModel }
+    PlexModel {
+        connectionManager: root.connectionManager
+        id: m_collectionsModel
+        onRequestFailed: function(op, status, err) { root.handleModelRequestFailed(op, status, err); }
+    }
+    PlexModel {
+        connectionManager: root.connectionManager
+        id: m_collectionMoviesModel
+        onRequestFailed: function(op, status, err) { root.handleModelRequestFailed(op, status, err); }
+    }
     PlexModel { connectionManager: root.connectionManager; id: m_allLibrariesModel }
     PlexModel { connectionManager: root.connectionManager; id: m_detailsModel }
     PlexModel { connectionManager: root.connectionManager; id: m_libraryRecentlyAddedModel }
     PlexModel { connectionManager: root.connectionManager; id: m_libraryContinueWatchingModel }
-    PlexModel { connectionManager: root.connectionManager; id: m_libraryCollectionsModel }
-    PlexModel { connectionManager: root.connectionManager; id: m_libraryAllModel; objectName: "libraryAllModel" }
+    PlexModel {
+        connectionManager: root.connectionManager
+        id: m_libraryCollectionsModel
+        onRequestFailed: function(op, status, err) { root.handleModelRequestFailed(op, status, err); }
+    }
+    PlexModel {
+        connectionManager: root.connectionManager
+        id: m_libraryAllModel
+        objectName: "libraryAllModel"
+        onRequestFailed: function(op, status, err) { root.handleModelRequestFailed(op, status, err); }
+    }
 
 
     property alias globalRecentModel: m_recentlyAddedModel
@@ -452,7 +478,10 @@ Item {
             console.log("[Migration] Connection logic version mismatch. Performing factory reset of server list.");
             appSettings.serverList = "[]";
             appSettings.connectionVersion = 4;
-            // Force return to login state if no servers
+            if (!(typeof mainWindow !== "undefined" && mainWindow && mainWindow.isTestMode)) {
+                clearActiveSession(false);
+                openSettings();
+            }
             return;
         }
         

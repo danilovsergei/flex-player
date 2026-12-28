@@ -747,4 +747,64 @@ TestCase {
             fakeCtrl.destroy()
         }
     }
+
+    function test_first_launch_migration_and_plex_model_error_signals() {
+        // (a) First-launch connectionVersion < 4 migration must clear serverList, bump version to 4, and open Settings
+        var openTabCalls = 0
+        var fakeSettings = Qt.createQmlObject('import QtQuick; QtObject { property string serverUrl: "https://old.invalid:32400"; property string token: "tok"; property string serverList: "[{\\"name\\":\\"Old\\"}]"; property string enabledLibraries: "{}"; property int connectionVersion: 0 }', testRoot, "migSettings")
+        var fakeSw = Qt.createQmlObject('import QtQuick; QtObject { property var onOpen: null; function openTab(i, u, t) { if (onOpen) onOpen() } }', testRoot, "migSw")
+        fakeSw.onOpen = function() { openTabCalls++ }
+        var cm = Qt.createQmlObject('import flex.plex 1.0; PlexConnectionManager {}', testRoot, "migCm")
+        var ctrlComp = Qt.createComponent("qrc:/qt/qml/flex_player_test_module/src/GlobalController.qml")
+        compare(ctrlComp.status, Component.Ready)
+        var ctrl = ctrlComp.createObject(testRoot, {
+            connectionManager: cm,
+            appSettings: fakeSettings,
+            settingsWindow: fakeSw
+        })
+        verify(ctrl !== null)
+        try {
+            ctrl.startupLogic()
+            compare(fakeSettings.connectionVersion, 4, "Migration must bump connectionVersion to 4")
+            compare(fakeSettings.serverList, "[]", "Migration must clear serverList")
+            compare(openTabCalls, 1, "First-launch migration must open Settings")
+        } finally {
+            ctrl.destroy()
+            cm.destroy()
+            fakeSw.destroy()
+            fakeSettings.destroy()
+        }
+
+        // (b) PlexModel error signals for empty fetchEndpoint, path-traversal collectionId, and failed deleteEndpoint
+        var errModel = Qt.createQmlObject('import flex.plex 1.0; PlexModel {}', testRoot, "errSigModel")
+        var failedSpy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "requestFailed" }', testRoot, "errFailedSpy")
+        failedSpy.target = errModel
+        var loadedSpy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "endpointLoaded" }', testRoot, "errLoadedSpy")
+        loadedSpy.target = errModel
+        try {
+            errModel.fetchEndpoint("", "tok", "/library/sections")
+            tryVerify(function() { return failedSpy.count === 1 && loadedSpy.count === 1 }, 2000, "Empty fetchEndpoint must emit requestFailed and endpointLoaded(true)")
+            compare(failedSpy.signalArguments[0][0], "fetchEndpoint")
+            compare(loadedSpy.signalArguments[0][0], true)
+
+            failedSpy.clear()
+            errModel.addToCollection("https://127.0.0.1:32400", "tok", "..", "1")
+            tryVerify(function() { return failedSpy.count === 1 }, 2000, "addToCollection must reject '..' collectionId")
+            compare(failedSpy.signalArguments[0][0], "addToCollection")
+
+            failedSpy.clear()
+            errModel.updateSmartCollection("https://127.0.0.1:32400", "tok", "..", "1", "title=a")
+            tryVerify(function() { return failedSpy.count === 1 }, 2000, "updateSmartCollection must reject '..' collectionId")
+            compare(failedSpy.signalArguments[0][0], "updateSmartCollection")
+
+            failedSpy.clear()
+            errModel.deleteEndpoint("https://127.0.0.1:9999", "tok", "/library/collections/1")
+            tryVerify(function() { return failedSpy.count === 1 }, 5000, "Failed deleteEndpoint must emit requestFailed")
+            compare(failedSpy.signalArguments[0][0], "deleteEndpoint")
+        } finally {
+            loadedSpy.destroy()
+            failedSpy.destroy()
+            errModel.destroy()
+        }
+    }
 }

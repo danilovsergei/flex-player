@@ -37,7 +37,7 @@ TestCase {
         }]);
         
         // Force the connection resolution
-        cm.startExhaustiveProbe([{ "address": "127.0.0.1", "port": 32400, "local": true, "protocol": "https", "uri": "https://127.0.0.1:32400" }], true)
+        cm.startExhaustiveProbe([{ "address": "127.0.0.1", "port": 32400, "local": true, "protocol": "https", "uri": "https://127.0.0.1:32400" }])
         tryCompare(cm, "isResolving", false, 10000)
     }
 
@@ -59,21 +59,14 @@ TestCase {
         console.log("Waiting for libraries to fetch from Mock HTTPS Server...")
         tryVerify(function() { return allLibsModel.rowCount() > 0; }, 10000, "Libraries should be fetched despite invalid SSL certificate")
         
-        // Find the specific checkbox for the Movies library (ID "1" from mock server)
-        // If headless UI binding fails to generate the checkbox, bypass the click.
-        var movieCheckbox = findChild(settingsWindow, "libraryCheckbox_1")
-        if (movieCheckbox) {
-            console.log("Clicking the Movies library checkbox...")
-            mouseClick(movieCheckbox)
-            verify(movieCheckbox.checked === true, "Checkbox should be checked after click")
-        } else {
-            console.log("WARNING: Checkbox not generated in headless mode. Bypassing physical click.")
-            var librariesTabCol = findChild(settingsWindow, "librariesTabCol")
-            verify(librariesTabCol !== null)
-            var map = Object.assign({}, librariesTabCol.localLibrariesMap)
-            map["mockserver_1"] = { "id": "1", "type": "movie", "title": "Mock Movies", "serverName": "mockserver", "serverUrl": "https://127.0.0.1:32400" }
-            librariesTabCol.localLibrariesMap = map
-        }
+        // Verify the real libraryCheckbox delegate renders and toggles state on click
+        var movieCheckbox = null
+        tryVerify(function() {
+            movieCheckbox = findChild(settingsWindow, "libraryCheckbox")
+            return movieCheckbox !== null && movieCheckbox.visible && movieCheckbox.enabled
+        }, 10000, "Movies libraryCheckbox must render in headless SSL settings")
+        mouseClick(movieCheckbox)
+        tryCompare(movieCheckbox, "checked", true, 2000, "Checkbox should be checked after click")
         
         console.log("Saving libraries...")
         var saveBtn = findChild(settingsWindow, "saveLibrariesButton")

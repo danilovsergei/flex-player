@@ -109,6 +109,7 @@ public:
 signals:
     void moviesLoaded(const QString &firstMediaUrl, const QString &firstTitle);
     void endpointLoaded(bool isLatest);
+    void requestFailed(const QString &operation, int statusCode, const QString &errorMessage);
     void itemDetailsLoaded(const QString &jsonString);
     void itemUnmatched(const QString &serverUrl, const QString &token, const QString &ratingKey, bool success, const QString &errorMessage);
     void itemMatched(const QString &serverUrl, const QString &token, const QString &ratingKey, bool success, const QString &errorMessage);
