@@ -178,10 +178,8 @@ void PlexNotificationListener::openStream() {
     QNetworkReply *reply = m_networkManager.get(request);
     m_reply = reply;
 
-    connect(reply, &QNetworkReply::sslErrors, reply, [reply](const QList<QSslError> &) {
-        if (PlexConnectionManager::shouldIgnoreSslErrorsForUrl(reply->url())) {
-            reply->ignoreSslErrors();
-        }
+    connect(reply, &QNetworkReply::sslErrors, reply, [reply](const QList<QSslError> &errors) {
+        PlexConnectionManager::handleSslErrors(reply, errors);
     });
 
     connect(reply, &QNetworkReply::metaDataChanged, this, [this, reply]() {
@@ -287,11 +285,21 @@ void PlexNotificationListener::processBuffer() {
         }
 
         if (field == "event") {
+            if (value.size() > 1024) {
+                qWarning() << "[PlexNotificationListener] SSE event name exceeded limit; dropping frame";
+                m_currentEvent.clear();
+                m_currentDataLines.clear();
+                m_currentDataBytes = 0;
+                m_droppingOversizedFrame = true;
+                continue;
+            }
             m_currentEvent = QString::fromUtf8(value).trimmed();
         } else if (field == "data") {
             if (m_currentDataBytes + value.size() > kMaxFrameBufferBytes) {
                 qWarning() << "[PlexNotificationListener] SSE frame data exceeded limit; dropping frame";
-                resetFrameState();
+                m_currentEvent.clear();
+                m_currentDataLines.clear();
+                m_currentDataBytes = 0;
                 m_droppingOversizedFrame = true;
                 continue;
             }

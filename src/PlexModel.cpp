@@ -137,10 +137,8 @@ QNetworkRequest PlexModel::buildPlexRequest(const QUrl &url, const QString &toke
 }
 
 void PlexModel::attachSslIgnore(QNetworkReply *reply) const {
-    connect(reply, &QNetworkReply::sslErrors, reply, [reply](const QList<QSslError>&) {
-        if (PlexConnectionManager::shouldIgnoreSslErrorsForUrl(reply->url())) {
-            reply->ignoreSslErrors();
-        }
+    connect(reply, &QNetworkReply::sslErrors, reply, [reply](const QList<QSslError> &errors) {
+        PlexConnectionManager::handleSslErrors(reply, errors);
     });
 }
 
@@ -545,6 +543,14 @@ void PlexModel::onReplyFinished(QNetworkReply *reply) {
         
         const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         emit requestFailed(QStringLiteral("fetchEndpoint"), httpStatus, reply->errorString());
+        emit endpointLoaded(true);
+        reply->deleteLater();
+        return;
+    }
+
+    const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    if (httpStatus < 200 || httpStatus >= 300) {
+        emit requestFailed(QStringLiteral("fetchEndpoint"), httpStatus, QStringLiteral("HTTP %1").arg(httpStatus));
         emit endpointLoaded(true);
         reply->deleteLater();
         return;

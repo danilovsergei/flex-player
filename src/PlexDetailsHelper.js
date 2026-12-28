@@ -89,10 +89,12 @@ function populateTrackQueue(tracks, playlistQueue, serverUrl, serverToken, fallb
     }
 }
 
-function fetchMetadataList(rootApp, path, label, onSuccess) {
+function fetchMetadataList(rootApp, path, label, onSuccess, isStale) {
     var ep = resolveDetailsEndpoint(rootApp);
     if (!ep || !rootApp.controller || !rootApp.controller.connectionManager) return;
+    var sessGen = (rootApp.controller && rootApp.controller.sessionGen !== undefined) ? rootApp.controller.sessionGen : -1;
     rootApp.controller.connectionManager.fetchJson(ep.url + path, ep.token, function(responseText) {
+        if ((sessGen !== -1 && (!rootApp.controller || rootApp.controller.sessionGen !== sessGen)) || (isStale && isStale())) return;
         if (!responseText) return;
         try {
             var data = JSON.parse(responseText);

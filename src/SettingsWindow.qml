@@ -133,19 +133,39 @@ Rectangle {
         onWheel: {}
     }
 
-    PlexAuth {
-        id: plexAuth
-        objectName: "plexAuth"
-        onTokenReceived: function(token) {
+    function applyAccountToken(token) {
+        var trimmedToken = (token || "").trim()
+        var currentToken = (settingsWindow._hostAppSettings && settingsWindow._hostAppSettings.token) ? String(settingsWindow._hostAppSettings.token).trim() : ""
+        var tokenChanged = !!(settingsWindow._hostAppSettings && trimmedToken !== currentToken)
+        if (tokenChanged) {
             settingsWindow.authTokenExpired = false
             settingsWindow.authErrorMessage = ""
             settingsWindow._connectionErrorRaw = false
             settingsWindow.connectionState = 0
             settingsWindow.connectionError = ""
-            tokenField.text = token
-            if (!settingsWindow.isTestEnvironment) {
-                if (settingsWindow._hostAppSettings) settingsWindow._hostAppSettings.token = token
-                settingsWindow.requestServers(token, false, true)
+        }
+        if (tokenChanged || trimmedToken === "") {
+            settingsWindow.localServersList = []
+            if (settingsWindow._hostAppSettings) {
+                settingsWindow._hostAppSettings.serverList = "[]"
+                settingsWindow._hostAppSettings.serverUrl = ""
+            }
+            if (settingsWindow.rootApp && settingsWindow.rootApp.controller && typeof settingsWindow.rootApp.controller.clearActiveSession === "function") {
+                settingsWindow.rootApp.controller.clearActiveSession(true)
+            }
+        }
+        if (settingsWindow._hostAppSettings) settingsWindow._hostAppSettings.token = trimmedToken
+        return { trimmedToken: trimmedToken, tokenChanged: tokenChanged }
+    }
+
+    PlexAuth {
+        id: plexAuth
+        objectName: "plexAuth"
+        onTokenReceived: function(token) {
+            var result = settingsWindow.applyAccountToken(token)
+            tokenField.text = result.trimmedToken
+            if (result.trimmedToken !== "") {
+                settingsWindow.requestServers(result.trimmedToken, false, true)
             }
         }
         onAuthTokenExpired: function(errorMsg) {
@@ -191,7 +211,7 @@ Rectangle {
         }
         onPinCodeChanged: {
             if (plexAuth.pinCode !== "") {
-                var authUrl = "https://app.plex.tv/auth#?clientID=" + plexAuth.clientId + "&code=" + plexAuth.pinCode + "&context[device][product]=Flex%20Player"
+                var authUrl = "https://app.plex.tv/auth#?clientID=" + encodeURIComponent(plexAuth.clientId) + "&code=" + encodeURIComponent(plexAuth.pinCode) + "&context[device][product]=Flex%20Player"
                 Qt.openUrlExternally(authUrl)
             }
         }
@@ -456,26 +476,9 @@ Rectangle {
                     }
                     onCloseRequested: closeSettings()
                     onSaveRequested: function(token) {
-                        var trimmedToken = (token || "").trim()
-                        var tokenChanged = !!(settingsWindow._hostAppSettings && trimmedToken !== settingsWindow._hostAppSettings.token)
-                        if (tokenChanged) {
-                            settingsWindow.authTokenExpired = false
-                            settingsWindow.authErrorMessage = ""
-                            settingsWindow._connectionErrorRaw = false
-                            settingsWindow.connectionState = 0
-                            settingsWindow.connectionError = ""
-                        }
-                        if (settingsWindow._hostAppSettings) settingsWindow._hostAppSettings.token = trimmedToken
-                        if (trimmedToken === "") {
-                            settingsWindow.localServersList = []
-                            if (settingsWindow._hostAppSettings) {
-                                settingsWindow._hostAppSettings.serverList = "[]"
-                                settingsWindow._hostAppSettings.serverUrl = ""
-                            }
-                            if (settingsWindow.rootApp && settingsWindow.rootApp.controller && typeof settingsWindow.rootApp.controller.clearActiveSession === "function") {
-                                settingsWindow.rootApp.controller.clearActiveSession(true)
-                            }
-                        }
+                        var result = settingsWindow.applyAccountToken(token)
+                        var trimmedToken = result.trimmedToken
+                        var tokenChanged = result.tokenChanged
                         closeSettings()
                         if (!isTestEnvironment) {
                             if (tokenChanged && trimmedToken !== "") {

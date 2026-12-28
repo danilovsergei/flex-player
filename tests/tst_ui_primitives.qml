@@ -7,6 +7,8 @@ import "../src/Theme.js" as Theme
 import "../src/AppTabs.js" as AppTabs
 import "../src/LibraryFilterHelper.js" as LibraryFilterHelper
 import "../src/PlaylistQueueHelper.js" as PlaylistQueueHelper
+import "../src/PlaylistApiHelper.js" as PlaylistApiHelper
+import "../src/PlexDetailsHelper.js" as PlexDetailsHelper
 import "../src/PlexUrlHelper.js" as PlexUrlHelper
 
 TestCase {
@@ -880,6 +882,143 @@ TestCase {
             tab.appSettings = null;
             fakeSettings.destroy();
             cm.destroy();
+        }
+    }
+
+    function test_playlist_api_and_locate_track_stale_session_guards() {
+        var ep = { url: "https://127.0.0.1:32400", token: "tok" };
+        var stale = false;
+        var pending = [];
+        var requestCount = 0;
+        var fakeConn = {
+            requestJson: function(method, url, token, cb) {
+                requestCount++;
+                pending.push({ url: url, cb: cb });
+            }
+        };
+        var model = Qt.createQmlObject('import QtQuick; ListModel {}', testRoot, "staleApiModel");
+        var plModel = Qt.createQmlObject('import QtQuick; ListModel {}', testRoot, "stalePlModel");
+
+        try {
+            // (a) crawlFolderTracksDfs stops issuing further requests and appends nothing once stale
+            PlaylistApiHelper.crawlFolderTracksDfs(fakeConn, ep, "lib1", "root", model, 0, function() { return stale; });
+            compare(requestCount, 1, "Initial DFS request should start");
+            var firstCb = pending.shift().cb;
+            firstCb(JSON.stringify({
+                MediaContainer: {
+                    Metadata: [
+                        { ratingKey: "sub1", title: "Sub1", type: "folder" },
+                        { ratingKey: "t1", title: "Track1", type: "track", duration: 1000, Media: [{ Part: [{ key: "/t1" }] }] }
+                    ]
+                }
+            }), 200, "");
+            compare(model.count, 1, "Fresh DFS response should insert Track1");
+            compare(requestCount, 2, "DFS should advance to child folder while fresh");
+            stale = true;
+            var secondCb = pending.shift().cb;
+            secondCb(JSON.stringify({
+                MediaContainer: {
+                    Metadata: [
+                        { ratingKey: "sub2", title: "Sub2", type: "folder" },
+                        { ratingKey: "t2", title: "Track2", type: "track", duration: 1000, Media: [{ Part: [{ key: "/t2" }] }] }
+                    ]
+                }
+            }), 200, "");
+            compare(model.count, 1, "Stale DFS callback must not append Track2");
+            compare(requestCount, 2, "Stale DFS must not issue follow-up requests");
+
+            // (b) fetchLatestAudioPlaylist, fetchAudioPlaylists, fetchPlexPlaylistTracks drop stale callbacks
+            var latestCalled = false;
+            PlaylistApiHelper.fetchLatestAudioPlaylist(fakeConn, ep, function() { latestCalled = true; }, function() { return true; });
+            pending.shift().cb(JSON.stringify({ MediaContainer: { Metadata: [{ ratingKey: "p1", title: "PL" }] } }), 200, "");
+            compare(latestCalled, false, "Stale fetchLatestAudioPlaylist must not invoke callback");
+
+            PlaylistApiHelper.fetchAudioPlaylists(fakeConn, ep, plModel, function() { return true; });
+            pending.shift().cb(JSON.stringify({ MediaContainer: { Metadata: [{ ratingKey: "p1", title: "PL", playlistType: "audio" }] } }), 200, "");
+            compare(plModel.count, 0, "Stale fetchAudioPlaylists must not populate plexPlaylistsModel");
+
+            PlaylistApiHelper.fetchPlexPlaylistTracks(fakeConn, ep, "p1", model, 0, function() { return true; });
+            pending.shift().cb(JSON.stringify({ MediaContainer: { Metadata: [{ ratingKey: "t3", title: "Track3", type: "track", duration: 1000, Media: [{ Part: [{ key: "/t3" }] }] }] } }), 200, "");
+            compare(model.count, 1, "Stale fetchPlexPlaylistTracks must not append Track3");
+
+            // (c) MusicBrowserView.locateTrackInTree drops in-flight callbacks after resetSession()
+            var locatePending = [];
+            var fakeSettings = Qt.createQmlObject('import QtQuick; QtObject { property string serverUrl: "https://127.0.0.1:32400"; property string token: "tok" }', testRoot, "locateSettings");
+            var fakeCtrl = Qt.createQmlObject('import QtQuick; QtObject { property string currentLibraryId: "3"; property string currentServerUrl: "https://127.0.0.1:32400"; property string currentServerToken: "tok"; property var connectionManager: null; property var detailsModel: null; property var homeLibrariesList: [] }', testRoot, "locateCtrl");
+            fakeCtrl.connectionManager = {
+                activeUrl: "https://127.0.0.1:32400",
+                token: "tok",
+                requestJson: function(method, url, token, cb) { locatePending.push({ url: url, cb: cb }); },
+                getServer: function() { return null; }
+            };
+            var musicComp = Qt.createComponent("qrc:/qt/qml/flex_player_test_module/src/MusicBrowserView.qml");
+            compare(musicComp.status, Component.Ready, "MusicBrowserView.qml must load cleanly");
+            var musicView = createTemporaryObject(musicComp, testRoot.Window.contentItem, {
+                width: 1000,
+                height: 600,
+                visible: true,
+                appCtrl: fakeCtrl,
+                appSettings: fakeSettings
+            });
+            verify(musicView !== null, "MusicBrowserView should instantiate");
+            try {
+                musicView.locateTrackInTree("trk1");
+                compare(locatePending.length, 1, "locateTrackInTree should issue metadata request");
+                musicView.resetSession();
+                locatePending.shift().cb(JSON.stringify({
+                    MediaContainer: { Metadata: [{ ratingKey: "trk1", Media: [{ Part: [{ file: "/Music/Artist/Track.mp3" }] }] }] }
+                }), 200, "");
+                compare(locatePending.length, 0, "Stale locateTrackInTree callback must not issue folder request");
+                compare(musicView._pathToExpand.length, 0, "Stale locateTrackInTree must leave _pathToExpand empty");
+
+                // Overlapping locateTrackInTree calls drop the earlier call via _locateGen
+                musicView.locateTrackInTree("trkA");
+                musicView.locateTrackInTree("trkB");
+                compare(locatePending.length, 2, "Two overlapping locateTrackInTree calls issue two metadata requests");
+                locatePending.shift().cb(JSON.stringify({
+                    MediaContainer: { Metadata: [{ ratingKey: "trkA", Media: [{ Part: [{ file: "/Music/Artist/A.mp3" }] }] }] }
+                }), 200, "");
+                compare(locatePending.length, 1, "Superseded locateTrackInTree callback must not issue folder request");
+            } finally {
+                musicView.appCtrl = null;
+                musicView.appSettings = null;
+                fakeCtrl.destroy();
+                fakeSettings.destroy();
+            }
+
+            // (d) PlexDetailsHelper.fetchMetadataList drops callbacks on sessionGen change or isStale()
+            var detailsCbs = [];
+            var detailsResults = [];
+            var detailsApp = {
+                appSettings: { serverUrl: "https://127.0.0.1:32400", token: "tok" },
+                currentServerUrl: "https://127.0.0.1:32400",
+                currentServerToken: "tok",
+                controller: {
+                    sessionGen: 1,
+                    currentServerUrl: "https://127.0.0.1:32400",
+                    currentServerToken: "tok",
+                    connectionManager: {
+                        activeUrl: "https://127.0.0.1:32400",
+                        token: "tok",
+                        fetchJson: function(url, token, cb) { detailsCbs.push(cb); }
+                    }
+                }
+            };
+            PlexDetailsHelper.fetchMetadataList(detailsApp, "/library/metadata/1/children", "testFresh", function(items) { detailsResults.push(items.length); });
+            detailsCbs.shift()(JSON.stringify({ MediaContainer: { Metadata: [{ ratingKey: "e1" }] } }));
+            compare(detailsResults.length, 1, "Fresh fetchMetadataList callback should fire");
+
+            PlexDetailsHelper.fetchMetadataList(detailsApp, "/library/metadata/1/children", "testStaleSess", function(items) { detailsResults.push(items.length); });
+            detailsApp.controller.sessionGen = 2;
+            detailsCbs.shift()(JSON.stringify({ MediaContainer: { Metadata: [{ ratingKey: "e2" }] } }));
+            compare(detailsResults.length, 1, "fetchMetadataList callback must drop after sessionGen change");
+
+            PlexDetailsHelper.fetchMetadataList(detailsApp, "/library/metadata/1/children", "testStaleFn", function(items) { detailsResults.push(items.length); }, function() { return true; });
+            detailsCbs.shift()(JSON.stringify({ MediaContainer: { Metadata: [{ ratingKey: "e3" }] } }));
+            compare(detailsResults.length, 1, "fetchMetadataList callback must drop when isStale() returns true");
+        } finally {
+            model.destroy();
+            plModel.destroy();
         }
     }
 }

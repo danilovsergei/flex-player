@@ -32,6 +32,9 @@ Item {
     property var boundPlayerView: null
     
     property int _trackDetailsGen: 0
+    property int _sessionGen: 0
+    property int _latestPlaylistGen: 0
+    property int _playlistsGen: 0
     property var _pendingPlaylistMutationIds: ({})
     readonly property bool shortcutsActive: root.visible &&
         !saveQueueDialog.opened &&
@@ -47,6 +50,9 @@ Item {
     }
 
     function resetSession() {
+        root._sessionGen++;
+        root._latestPlaylistGen++;
+        root._playlistsGen++;
         root._pendingPlaylistMutationIds = ({});
         root._trackDetailsGen++;
         root.latestPlaylistId = "";
@@ -221,16 +227,18 @@ Item {
     function fetchLatestPlaylist() {
         var ep = PlexDetailsHelper.resolveLibraryEndpoint(appCtrl, appSettings);
         if (!ep || !appCtrl || !appCtrl.connectionManager) return;
+        var gen = ++root._latestPlaylistGen;
         PlaylistApiHelper.fetchLatestAudioPlaylist(appCtrl.connectionManager, ep, function(id, title) {
             root.latestPlaylistId = id;
             root.latestPlaylistTitle = title;
-        });
+        }, function() { return gen !== root._latestPlaylistGen; });
     }
 
     function loadPlexPlaylists() {
         var ep = PlexDetailsHelper.resolveLibraryEndpoint(appCtrl, appSettings);
         if (!ep || !appCtrl || !appCtrl.connectionManager) return;
-        PlaylistApiHelper.fetchAudioPlaylists(appCtrl.connectionManager, ep, plexPlaylistsModel);
+        var gen = ++root._playlistsGen;
+        PlaylistApiHelper.fetchAudioPlaylists(appCtrl.connectionManager, ep, plexPlaylistsModel, function() { return gen !== root._playlistsGen; });
     }
 
     property bool _isLoadingPlaylist: false
@@ -632,13 +640,15 @@ Item {
     function addPlexPlaylist(playlistId, insertIndex) {
         var ep = PlexDetailsHelper.resolveLibraryEndpoint(appCtrl, appSettings);
         if (!ep || !appCtrl || !appCtrl.connectionManager) return;
-        PlaylistApiHelper.fetchPlexPlaylistTracks(appCtrl.connectionManager, ep, playlistId, playlistModel, insertIndex);
+        var sessGen = root._sessionGen;
+        PlaylistApiHelper.fetchPlexPlaylistTracks(appCtrl.connectionManager, ep, playlistId, playlistModel, insertIndex, function() { return sessGen !== root._sessionGen; });
     }
 
     function recursivelyAddFolder(folderId, insertIndex) {
         var ep = PlexDetailsHelper.resolveLibraryEndpoint(appCtrl, appSettings);
         if (!ep || !appCtrl || !appCtrl.connectionManager) return;
-        PlaylistApiHelper.crawlFolderTracksDfs(appCtrl.connectionManager, ep, appCtrl.currentLibraryId, folderId, playlistModel, insertIndex);
+        var sessGen = root._sessionGen;
+        PlaylistApiHelper.crawlFolderTracksDfs(appCtrl.connectionManager, ep, appCtrl.currentLibraryId, folderId, playlistModel, insertIndex, function() { return sessGen !== root._sessionGen; });
     }
 
     function getQueueRatingKeys() {

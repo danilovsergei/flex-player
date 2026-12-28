@@ -616,4 +616,82 @@ TestCase {
         albumQueue.deleteSelectedItems()
         compare(albumQueue.playlistModel.count, 2, "deleteSelectedItems must be a no-op in read-only album mode")
     }
+
+    function test_account_switch_clears_previous_session_and_tokens() {
+        var settingsWindow = findChild(app, "settingsWindow")
+        var musicView = findChild(app, "musicBrowserView")
+        verify(settingsWindow !== null && musicView !== null)
+        var musicQueue = findChild(musicView, "playlistQueueView")
+        verify(musicQueue !== null)
+
+        var tokenField = findChild(settingsWindow, "tokenField")
+        var saveSettingsButton = findChild(settingsWindow, "saveSettingsButton")
+        verify(tokenField !== null && saveSettingsButton !== null)
+
+        // Seed Account A persisted and in-memory session state
+        app.appSettings.token = "account-a-tok"
+        app.appSettings.serverUrl = "https://account-a.example:32400"
+        app.appSettings.localServerUrl = "http://192.168.1.50:32400"
+        app.appSettings.remoteServerUrl = "https://account-a.example:32400"
+        app.appSettings.serverList = JSON.stringify([{ name: "AccountAServer", enabled: true, connections: [] }])
+        app.appSettings.enabledLibraries = JSON.stringify({
+            "sec_a": { id: "1", type: "movie", title: "A", serverName: "AccountAServer", serverUrl: "https://account-a.example:32400", serverToken: "account-a-lib-tok" }
+        })
+        app.appSettings.defaultPlaylist = JSON.stringify([
+            { title: "A1", album: "A", artist: "R", mediaUrl: "https://account-a.example:32400/track?X-Plex-Token=account-a-q-tok", duration: 1000, ratingKey: "a1" }
+        ])
+        musicQueue._isLoadingPlaylist = true
+        try {
+            musicQueue.playlistModel.clear()
+            musicQueue.playlistModel.append({ title: "A1", album: "A", artist: "R", mediaUrl: "https://account-a.example:32400/track?X-Plex-Token=account-a-q-tok", duration: 1000, isSelected: false, ratingKey: "a1" })
+        } finally {
+            musicQueue._isLoadingPlaylist = false
+        }
+
+        settingsWindow.visible = true
+        tryCompare(settingsWindow, "visible", true, 2000)
+        tokenField.text = "account-b-tok"
+        saveSettingsButton.clicked()
+        tryCompare(settingsWindow, "visible", false, 2000, "Settings window should close after saving new token")
+
+        compare(app.appSettings.token, "account-b-tok", "New non-empty token must be saved")
+        compare(app.appSettings.serverList, "[]", "Account switch must clear previous account serverList")
+        compare(app.appSettings.serverUrl, "", "Account switch must clear previous account serverUrl")
+        compare(app.appSettings.localServerUrl, "", "Account switch must clear previous account localServerUrl")
+        compare(app.appSettings.remoteServerUrl, "", "Account switch must clear previous account remoteServerUrl")
+        compare(app.appSettings.defaultPlaylist, "[]", "Account switch must scrub previous account defaultPlaylist")
+        compare(app.appSettings.enabledLibraries.indexOf("account-a-lib-tok"), -1, "Account switch must strip previous account serverToken from enabledLibraries")
+        compare(musicQueue.playlistModel.count, 0, "Account switch must clear musicQueue playlistModel")
+
+        // OAuth account switch (plexAuth.tokenReceived) must run the same session scrubbing
+        var plexAuth = findChild(settingsWindow, "plexAuth")
+        verify(plexAuth !== null, "plexAuth should exist")
+        app.appSettings.serverUrl = "https://account-b.example:32400"
+        app.appSettings.localServerUrl = "http://192.168.1.51:32400"
+        app.appSettings.remoteServerUrl = "https://account-b.example:32400"
+        app.appSettings.serverList = JSON.stringify([{ name: "AccountBServer", enabled: true, connections: [] }])
+        app.appSettings.enabledLibraries = JSON.stringify({
+            "sec_b": { id: "2", type: "movie", title: "B", serverName: "AccountBServer", serverUrl: "https://account-b.example:32400", serverToken: "account-b-lib-tok" }
+        })
+        app.appSettings.defaultPlaylist = JSON.stringify([
+            { title: "B1", album: "B", artist: "R", mediaUrl: "https://account-b.example:32400/track?X-Plex-Token=account-b-q-tok", duration: 1000, ratingKey: "b1" }
+        ])
+        musicQueue._isLoadingPlaylist = true
+        try {
+            musicQueue.playlistModel.append({ title: "B1", album: "B", artist: "R", mediaUrl: "https://account-b.example:32400/track?X-Plex-Token=account-b-q-tok", duration: 1000, isSelected: false, ratingKey: "b1" })
+        } finally {
+            musicQueue._isLoadingPlaylist = false
+        }
+
+        plexAuth.tokenReceived("  account-c-oauth-tok  ")
+        compare(app.appSettings.token, "account-c-oauth-tok", "OAuth switch must trim and save new token")
+        compare(tokenField.text, "account-c-oauth-tok", "OAuth switch must update tokenField")
+        compare(app.appSettings.serverList, "[]", "OAuth switch must clear previous account serverList")
+        compare(app.appSettings.serverUrl, "", "OAuth switch must clear previous account serverUrl")
+        compare(app.appSettings.localServerUrl, "", "OAuth switch must clear previous account localServerUrl")
+        compare(app.appSettings.remoteServerUrl, "", "OAuth switch must clear previous account remoteServerUrl")
+        compare(app.appSettings.defaultPlaylist, "[]", "OAuth switch must scrub previous account defaultPlaylist")
+        compare(app.appSettings.enabledLibraries.indexOf("account-b-lib-tok"), -1, "OAuth switch must strip previous account serverToken from enabledLibraries")
+        compare(musicQueue.playlistModel.count, 0, "OAuth switch must clear musicQueue playlistModel")
+    }
 }

@@ -198,6 +198,7 @@ Item {
 
     function resetSession() {
         root._treeLoadGen++;
+        root._locateGen++;
         root._folderLoadGens = ({});
         _expandTimer.stop();
         root._pathToExpand = [];
@@ -238,8 +239,11 @@ Item {
 
     function locateTrackInTree(ratingKey) {
         root.leftViewMode = 0; // Switch to Folders
+        var treeGen = root._treeLoadGen;
+        var locateGen = ++root._locateGen;
         
         fetchAsync("/library/metadata/" + encodeURIComponent(ratingKey), function(meta) {
+            if (treeGen !== root._treeLoadGen || locateGen !== root._locateGen) return;
             var metaItems = meta && meta.MediaContainer ? (meta.MediaContainer.Metadata || meta.MediaContainer.MetadataItem) : null;
             if (!metaItems || metaItems.length === 0) {
                 console.warn("Could not find track metadata");
@@ -252,9 +256,11 @@ Item {
             if (!filePath) return;
             
             var parts = filePath.split("/").filter(function(p) { return p !== ""; });
-            var libId = appCtrl.currentLibraryId;
+            var libId = appCtrl ? appCtrl.currentLibraryId : "";
+            if (!libId) return;
             
             fetchAsync("/library/sections/" + libId + "/folder", function(rootFoldersRaw) {
+                if (treeGen !== root._treeLoadGen || locateGen !== root._locateGen) return;
                 var fList = rootFoldersRaw && rootFoldersRaw.MediaContainer ? (rootFoldersRaw.MediaContainer.Metadata || rootFoldersRaw.MediaContainer.MetadataItem) : null;
                 if (!fList) return;
                 
@@ -278,6 +284,7 @@ Item {
                 var currentParent = "";
                 
                 function fetchNextLevel(k) {
+                    if (treeGen !== root._treeLoadGen || locateGen !== root._locateGen) return;
                     if (k >= parts.length) {
                         if (pathNodes.length > 0) {
                             _pathToExpand = pathNodes;
@@ -293,6 +300,7 @@ Item {
                     if (currentParent !== "") endpoint += "?parent=" + encodeURIComponent(currentParent);
                     
                     fetchAsync(endpoint, function(levelData) {
+                        if (treeGen !== root._treeLoadGen || locateGen !== root._locateGen) return;
                         var items = levelData && levelData.MediaContainer ? (levelData.MediaContainer.Metadata || levelData.MediaContainer.MetadataItem) : null;
                         if (!items) {
                             fetchNextLevel(parts.length); // break
@@ -410,6 +418,7 @@ Item {
     function appendQueueToPlaylist(id) { playlistQueue.appendQueueToPlaylist(id); }
     
     property int _treeLoadGen: 0
+    property int _locateGen: 0
     property var _folderLoadGens: ({})
 
     function enqueueAndPlayTreeTrack(node) {

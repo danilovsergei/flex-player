@@ -27,6 +27,7 @@ Item {
     property string currentServerUrl: ""
     property string currentServerToken: ""
     property string currentServerName: ""
+    property int sessionGen: 0
     readonly property string primaryToken: (connectionManager && (connectionManager.token || "").trim() !== "")
         ? connectionManager.token.trim()
         : ((appSettings && appSettings.token) ? appSettings.token.trim() : "")
@@ -384,6 +385,7 @@ Item {
     }
 
     function clearActiveSession(clearPersistedServers) {
+        root.sessionGen++;
         m_notificationListener.connectToServer("", "");
         homeLibrariesList = [];
         activeServersList = [];
@@ -428,6 +430,12 @@ Item {
         if (clearPersistedServers && appSettings) {
             appSettings.serverList = "[]";
             appSettings.serverUrl = "";
+            if (appSettings.localServerUrl !== undefined) {
+                appSettings.localServerUrl = "";
+            }
+            if (appSettings.remoteServerUrl !== undefined) {
+                appSettings.remoteServerUrl = "";
+            }
             if (appSettings.defaultPlaylist !== undefined) {
                 appSettings.defaultPlaylist = "[]";
             }

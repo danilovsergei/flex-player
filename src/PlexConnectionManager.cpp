@@ -35,12 +35,34 @@ QString normalizeSslHost(const QString &host) {
 
 bool isBlockedPublicSslHost(const QString &host) {
     return host == QLatin1String("plex.tv")
-        || host.endsWith(QLatin1String(".plex.tv"));
+        || host.endsWith(QLatin1String(".plex.tv"))
+        || host == QLatin1String("plex.direct")
+        || host.endsWith(QLatin1String(".plex.direct"));
+}
+
+bool isLocalLanHostname(const QString &host) {
+    if (!host.contains(QLatin1Char('.'))) {
+        return true;
+    }
+    static const QStringList kLanSuffixes = {
+        QStringLiteral(".lan"),
+        QStringLiteral(".home.arpa"),
+        QStringLiteral(".home"),
+        QStringLiteral(".internal"),
+        QStringLiteral(".localdomain"),
+        QStringLiteral(".corp"),
+        QStringLiteral(".priv"),
+    };
+    for (const QString &suffix : kLanSuffixes) {
+        if (host.endsWith(suffix)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool isImplicitlyAllowedSslHost(const QString &host) {
     if (host == QLatin1String("localhost")
-        || host.endsWith(QLatin1String(".plex.direct"))
         || host.endsWith(QLatin1String(".local"))) {
         return true;
     }
@@ -66,16 +88,6 @@ bool isImplicitlyAllowedSslHost(const QString &host) {
 }
 }
 
-void PlexConnectionManager::registerAllowedSslHost(const QString &host) {
-    const QString normalized = normalizeSslHost(host);
-    if (normalized.isEmpty() || isBlockedPublicSslHost(normalized) || isImplicitlyAllowedSslHost(normalized)) return;
-    QMutexLocker locker(&allowedSslHostsMutex());
-    if (allowedSslHosts().size() >= kMaxAllowedSslHosts && !allowedSslHosts().contains(normalized)) {
-        return;
-    }
-    allowedSslHosts().insert(normalized);
-}
-
 bool PlexConnectionManager::shouldIgnoreSslErrorsForUrl(const QUrl &url) {
     if (!url.isValid()) return false;
     const QString host = normalizeSslHost(url.host());
@@ -90,13 +102,42 @@ bool PlexConnectionManager::isAllowedSslUrl(const QString &url) const {
     return shouldIgnoreSslErrorsForUrl(QUrl(url));
 }
 
+QList<QSslError> PlexConnectionManager::filterIgnorableSslErrors(const QUrl &url, const QList<QSslError> &errors) {
+    if (errors.isEmpty() || !shouldIgnoreSslErrorsForUrl(url)) {
+        return {};
+    }
+    QList<QSslError> expectedErrors;
+    expectedErrors.reserve(errors.size());
+    for (const QSslError &err : errors) {
+        switch (err.error()) {
+        case QSslError::SelfSignedCertificate:
+        case QSslError::SelfSignedCertificateInChain:
+        case QSslError::HostNameMismatch:
+        case QSslError::UnableToGetLocalIssuerCertificate:
+        case QSslError::UnableToVerifyFirstCertificate:
+        case QSslError::CertificateUntrusted:
+            expectedErrors.append(err);
+            break;
+        default:
+            return {};
+        }
+    }
+    return expectedErrors;
+}
+
+void PlexConnectionManager::handleSslErrors(QNetworkReply *reply, const QList<QSslError> &errors) {
+    if (!reply) return;
+    const QList<QSslError> ignorable = filterIgnorableSslErrors(reply->url(), errors);
+    if (!ignorable.isEmpty()) {
+        reply->ignoreSslErrors(ignorable);
+    }
+}
+
 QNetworkAccessManager *PlexNetworkAccessManagerFactory::create(QObject *parent) {
     QNetworkAccessManager *nam = new QNetworkAccessManager(parent);
     QObject::connect(nam, &QNetworkAccessManager::sslErrors,
-                     nam, [](QNetworkReply *reply, const QList<QSslError> &) {
-        if (reply && PlexConnectionManager::shouldIgnoreSslErrorsForUrl(reply->url())) {
-            reply->ignoreSslErrors();
-        }
+                     nam, [](QNetworkReply *reply, const QList<QSslError> &errors) {
+        PlexConnectionManager::handleSslErrors(reply, errors);
     });
     return nam;
 }
@@ -154,9 +195,6 @@ void PlexServerNode::setIsResolving(bool resolving) {
 
 void PlexServerNode::setActiveUrl(const QString &url) {
     if (m_activeUrl != url) {
-        if (!url.isEmpty()) {
-            PlexConnectionManager::registerAllowedSslHost(QUrl(url).host());
-        }
         qDebug() << "[PlexServerNode]" << m_name << "Setting activeUrl to:" << url;
         m_activeUrl = url;
         emit activeUrlChanged();
@@ -296,15 +334,12 @@ void PlexServerNode::finalizeResolution(const QString &winner) {
 void PlexServerNode::checkUrl(const QString &url, bool isLocal, bool isHeartbeat) {
     QUrl qurl(url + "/identity");
     QNetworkRequest request(qurl);
-    request.setRawHeader("X-Plex-Token", m_token.toUtf8());
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     request.setTransferTimeout(3000);
 
     QNetworkReply *reply = m_manager->get(request);
-    connect(reply, &QNetworkReply::sslErrors, reply, [reply](const QList<QSslError>&) {
-        if (PlexConnectionManager::shouldIgnoreSslErrorsForUrl(reply->url())) {
-            reply->ignoreSslErrors();
-        }
+    connect(reply, &QNetworkReply::sslErrors, reply, [reply](const QList<QSslError> &errors) {
+        PlexConnectionManager::handleSslErrors(reply, errors);
     });
     connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
     connect(this, &QObject::destroyed, reply, &QNetworkReply::abort, Qt::QueuedConnection);
@@ -483,24 +518,24 @@ void PlexConnectionManager::syncServers(const QString &serverListJson, const QSt
             node->setToken(stoken);
 
             QVariantList conns = s["connections"].toArray().toVariantList();
+            auto tryAddLocalHost = [&nextAllowedHosts](const QString &rawHost) {
+                const QString h = normalizeSslHost(rawHost);
+                if (!h.isEmpty()
+                    && QHostAddress(h).isNull()
+                    && !isBlockedPublicSslHost(h)
+                    && !isImplicitlyAllowedSslHost(h)
+                    && isLocalLanHostname(h)
+                    && nextAllowedHosts.size() < kMaxAllowedSslHosts) {
+                    nextAllowedHosts.insert(h);
+                }
+            };
             for (const QVariant &cv : conns) {
                 const QVariantMap cm = cv.toMap();
-                const QString addr = normalizeSslHost(cm.value("address").toString());
-                if (!addr.isEmpty() && !isBlockedPublicSslHost(addr) && !isImplicitlyAllowedSslHost(addr) && nextAllowedHosts.size() < kMaxAllowedSslHosts) {
-                    nextAllowedHosts.insert(addr);
-                }
-                const QString uriHost = normalizeSslHost(QUrl(cm.value("uri").toString()).host());
-                if (!uriHost.isEmpty() && !isBlockedPublicSslHost(uriHost) && !isImplicitlyAllowedSslHost(uriHost) && nextAllowedHosts.size() < kMaxAllowedSslHosts) {
-                    nextAllowedHosts.insert(uriHost);
-                }
+                if (!cm.value("local").toBool()) continue;
+                tryAddLocalHost(cm.value("address").toString());
+                tryAddLocalHost(QUrl(cm.value("uri").toString()).host());
             }
             node->startProbe(conns);
-        }
-    }
-    if (m_primaryNode && !m_primaryNode->activeUrl().isEmpty()) {
-        const QString primaryHost = normalizeSslHost(QUrl(m_primaryNode->activeUrl()).host());
-        if (!primaryHost.isEmpty() && !isBlockedPublicSslHost(primaryHost) && !isImplicitlyAllowedSslHost(primaryHost) && nextAllowedHosts.size() < kMaxAllowedSslHosts) {
-            nextAllowedHosts.insert(primaryHost);
         }
     }
     {
@@ -525,6 +560,14 @@ PlexServerNode* PlexConnectionManager::getServer(const QString &name) const {
 }
 
 void PlexConnectionManager::clearSession() {
+    ++m_sessionGen;
+    QList<QPointer<QNetworkReply>> repliesToAbort;
+    repliesToAbort.swap(m_activeJsonReplies);
+    for (QNetworkReply *reply : repliesToAbort) {
+        if (reply) {
+            reply->abort();
+        }
+    }
     {
         QMutexLocker locker(&allowedSslHostsMutex());
         allowedSslHosts().clear();
@@ -600,14 +643,20 @@ void PlexConnectionManager::requestJson(const QString &method, const QString &ur
         reply = m_manager.deleteResource(request);
     }
 
-    connect(reply, &QNetworkReply::sslErrors, reply, [reply](const QList<QSslError>&) {
-        if (PlexConnectionManager::shouldIgnoreSslErrorsForUrl(reply->url())) {
-            reply->ignoreSslErrors();
-        }
+    connect(reply, &QNetworkReply::sslErrors, reply, [reply](const QList<QSslError> &errors) {
+        PlexConnectionManager::handleSslErrors(reply, errors);
     });
 
+    QPointer<QNetworkReply> guardedReply(reply);
+    m_activeJsonReplies.append(guardedReply);
+    const quint64 sessionGen = m_sessionGen;
     QJSValue cb = callback;
-    connect(reply, &QNetworkReply::finished, this, [reply, cb, verb]() mutable {
+    connect(reply, &QNetworkReply::finished, this, [this, sessionGen, reply, guardedReply, cb, verb]() mutable {
+        m_activeJsonReplies.removeAll(guardedReply);
+        if (sessionGen != m_sessionGen) {
+            reply->deleteLater();
+            return;
+        }
         const int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const bool statusOk = (statusCode >= 200 && statusCode < 300);
         const bool ok = (reply->error() == QNetworkReply::NoError) && statusOk;

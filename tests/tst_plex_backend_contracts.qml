@@ -306,7 +306,7 @@ TestCase {
         verify(testConnManager.isAllowedSslUrl("https://192.168.1.5:32400/identity"), "192.168/16 must be allowed")
         verify(testConnManager.isAllowedSslUrl("https://10.0.0.2:32400/identity"), "10/8 must be allowed")
         verify(testConnManager.isAllowedSslUrl("https://172.16.5.1:32400/identity"), "172.16/12 must be allowed")
-        verify(testConnManager.isAllowedSslUrl("https://abc-123.plex.direct:32400/identity"), "*.plex.direct must be allowed")
+        verify(!testConnManager.isAllowedSslUrl("https://abc-123.plex.direct:32400/identity"), "*.plex.direct must keep full TLS verification")
 
         verify(!testConnManager.isAllowedSslUrl("https://plex.tv/api/v2/pins"), "Public plex.tv must keep TLS verification")
         verify(!testConnManager.isAllowedSslUrl("https://plex.tv./api/v2/pins"), "Trailing-dot plex.tv. must keep TLS verification")
@@ -314,21 +314,35 @@ TestCase {
         verify(!testConnManager.isAllowedSslUrl("https://metadata.provider.plex.tv/library"), "*.plex.tv must keep TLS verification")
         verify(!testConnManager.isAllowedSslUrl("https://evil.example/payload"), "Arbitrary public host must keep TLS verification")
 
-        // Configured remote host registered via syncServers becomes allowed; plex.tv stays blocked
+        // Only local:true non-IP LAN hostnames registered via syncServers are allowlisted; remote hosts, public IPs, and plex.tv stay blocked
         testConnManager.setIsTestMode(true)
+        testConnManager.setMockResponse("https://plex.lan:32400", true)
         testConnManager.setMockResponse("https://custom-plex.example:32400", true)
         testConnManager.syncServers(JSON.stringify([
             { name: "RemotePlex", enabled: true, connections: [
+                { protocol: "https", address: "plex.lan", port: 32400, local: true },
+                { protocol: "https", address: "198.51.100.10", port: 32400, local: true },
+                { protocol: "https", address: "evil.example", port: 32400, local: true },
                 { protocol: "https", address: "custom-plex.example", port: 32400, local: false },
                 { protocol: "https", address: "plex.tv", port: 443, local: false }
             ]}
         ]), "tok")
-        verify(testConnManager.isAllowedSslUrl("https://custom-plex.example:32400/library/sections"), "Explicitly configured Plex host must be allowed")
+        verify(testConnManager.isAllowedSslUrl("https://plex.lan:32400/library/sections"), "local:true LAN hostname must be allowed")
+        verify(!testConnManager.isAllowedSslUrl("https://198.51.100.10:32400/library/sections"), "Public IP must never be allowlisted even if local:true")
+        verify(!testConnManager.isAllowedSslUrl("https://evil.example:32400/library/sections"), "Public domain must never be allowlisted even if local:true")
+        verify(!testConnManager.isAllowedSslUrl("https://custom-plex.example:32400/library/sections"), "Remote host (local:false) must keep full TLS verification")
         verify(!testConnManager.isAllowedSslUrl("https://plex.tv/api/v2/pins"), "plex.tv must never be added to SSL allowlist even if listed in server config")
 
-        // Disabling the server evicts custom-plex.example from the allowlist
+        // Verify filterIgnorableSslErrors only ignores expected self-signed/LAN error types and fails closed on mixed/revoked/expired or non-LAN hosts
+        verify(sslPolicyTestBridge.allowsErrors("https://plex.lan:32400/identity", ["selfSigned", "hostMismatch"]), "Allowlisted LAN host should ignore expected self-signed/mismatch errors")
+        verify(!sslPolicyTestBridge.allowsErrors("https://plex.lan:32400/identity", ["selfSigned", "expired"]), "Mixed self-signed + expired errors must fail closed")
+        verify(!sslPolicyTestBridge.allowsErrors("https://plex.lan:32400/identity", ["revoked"]), "Revoked certificate must fail closed even on LAN")
+        verify(!sslPolicyTestBridge.allowsErrors("https://abc-123.plex.direct:32400/identity", ["selfSigned"]), "*.plex.direct must fail closed")
+        verify(!sslPolicyTestBridge.allowsErrors("https://evil.example:32400/identity", ["selfSigned"]), "Public domain must fail closed")
+
+        // Disabling the server evicts plex.lan from the allowlist
         testConnManager.syncServers(JSON.stringify([]), "tok")
-        verify(!testConnManager.isAllowedSslUrl("https://custom-plex.example:32400/library/sections"), "Removed server host must be evicted from SSL allowlist")
+        verify(!testConnManager.isAllowedSslUrl("https://plex.lan:32400/library/sections"), "Removed server host must be evicted from SSL allowlist")
     }
 
     function test_fetch_item_details_sequence_guard_and_encoding() {
@@ -590,13 +604,15 @@ TestCase {
         var cm = Qt.createQmlObject('import flex.plex 1.0; PlexConnectionManager {}', testRoot, "logoutConnMgr")
         cm.setIsTestMode(true)
         cm.setMockResponse("https://custom-logout.example:32400", true)
+        cm.setMockResponse("https://plex.lan:32400", true)
         var serverListJson = JSON.stringify([
             {
                 name: "RemotePlex",
                 enabled: true,
                 accessToken: "server-override-tok",
                 connections: [
-                    { protocol: "https", address: "custom-logout.example", port: 32400, local: false }
+                    { protocol: "https", address: "custom-logout.example", port: 32400, local: false },
+                    { protocol: "https", address: "plex.lan", port: 32400, local: true }
                 ]
             }
         ])
@@ -618,8 +634,9 @@ TestCase {
         try {
             ctrl.startupLogic()
             compare(cm.token, "server-override-tok", "startupLogic should apply primary accessToken override")
-            compare(cm.activeUrl, "https://custom-logout.example:32400")
-            verify(cm.isAllowedSslUrl("https://custom-logout.example:32400/identity"), "Configured server host should be allowlisted")
+            compare(cm.activeUrl, "https://plex.lan:32400")
+            verify(!cm.isAllowedSslUrl("https://custom-logout.example:32400/identity"), "Remote server host (local:false) must keep TLS verification")
+            verify(cm.isAllowedSslUrl("https://plex.lan:32400/identity"), "local:true LAN hostname should be allowlisted")
             verify(cm.getServer("RemotePlex") !== null, "RemotePlex server node should exist")
             compare(ctrl.homeLibrariesList.length, 1)
             compare(ctrl.activeServersList.length, 1)
@@ -629,7 +646,7 @@ TestCase {
             compare(cm.token, "", "Clearing token must revoke connectionManager.token even after imperative override")
             compare(cm.activeUrl, "", "Clearing token must clear connectionManager.activeUrl")
             verify(cm.getServer("RemotePlex") === null, "Clearing token must remove active server nodes")
-            verify(!cm.isAllowedSslUrl("https://custom-logout.example:32400/identity"), "Clearing token must clear dynamic SSL allowlist")
+            verify(!cm.isAllowedSslUrl("https://plex.lan:32400/identity"), "Clearing token must clear dynamic SSL allowlist")
             compare(ctrl.homeLibrariesList.length, 0, "Clearing token must clear homeLibrariesList")
             compare(ctrl.activeServersList.length, 0, "Clearing token must clear activeServersList")
             verify(!ctrl.notificationListener.connected, "Clearing token must leave notificationListener disconnected")
@@ -820,6 +837,82 @@ TestCase {
             loadedSpy.destroy()
             failedSpy.destroy()
             errModel.destroy()
+        }
+    }
+
+    function test_hardening_identity_probe_redirect_302_clear_session_and_sse_event_cap() {
+        var cm = Qt.createQmlObject('import flex.plex 1.0; PlexConnectionManager {}', testRoot, "hardenCm")
+        var model = Qt.createQmlObject('import flex.plex 1.0; PlexModel {}', testRoot, "hardenModel")
+        var listener = Qt.createQmlObject('import flex.plex 1.0; PlexNotificationListener {}', testRoot, "hardenSse")
+        var failedSpy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "requestFailed" }', testRoot, "hardenFailedSpy")
+        failedSpy.target = model
+        var libSpy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "notificationReceived" }', testRoot, "hardenLibSpy")
+        libSpy.target = listener
+        verify(libSpy.valid, "notificationReceived SignalSpy must be valid")
+
+        try {
+            // (a) Reset probe tracker and run live /identity probe — must omit X-Plex-Token
+            var resetDone = false
+            cm.fetchJson("https://127.0.0.1:32400/tests/identity_probe_status?reset=1", "mocktoken", function() { resetDone = true })
+            tryVerify(function() { return resetDone }, 5000, "Reset identity probe status")
+
+            cm.setIsTestMode(false)
+            cm.token = "secret-probe-tok"
+            cm.startExhaustiveProbe([{ protocol: "https", address: "127.0.0.1", port: 32400, local: true }])
+            tryCompare(cm, "activeUrl", "https://127.0.0.1:32400", 5000, "Live /identity probe should succeed")
+
+            var probeInfo = null
+            cm.fetchJson("https://127.0.0.1:32400/tests/identity_probe_status", "mocktoken", function(body, status) {
+                if (status === 200 && body) probeInfo = JSON.parse(body)
+            })
+            tryVerify(function() { return probeInfo !== null }, 5000, "Should read identity probe status")
+            verify(probeInfo.probeCount >= 1, "Mock server should have observed /identity probe")
+            compare(probeInfo.sawTokenHeader, "", "/identity probe must NOT send X-Plex-Token header")
+
+            // (b) 302 redirect with valid JSON body must fail cleanly in both PlexModel::fetchEndpoint and requestJson
+            var redirStatus = 0
+            var redirBody = "unset"
+            cm.fetchJson("https://127.0.0.1:32400/tests/redirect_302", "mocktoken", function(body, status) {
+                redirBody = body
+                redirStatus = status
+            })
+            tryVerify(function() { return redirStatus !== 0 }, 5000, "requestJson should finish on 302")
+            compare(redirStatus, 302, "requestJson must not follow 302 redirects")
+            compare(redirBody, "", "requestJson must drop redirect body")
+
+            model.fetchEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/redirect_302")
+            tryVerify(function() { return failedSpy.count === 1 }, 5000, "PlexModel::fetchEndpoint must emit requestFailed on 302")
+            compare(failedSpy.signalArguments[0][0], "fetchEndpoint")
+            compare(failedSpy.signalArguments[0][1], 302)
+
+            // (c) In-flight requestJson callback must be dropped when clearSession() runs
+            var slowCalled = false
+            cm.fetchJson("https://127.0.0.1:32400/tests/slow_json", "mocktoken", function() { slowCalled = true })
+            cm.clearSession()
+            wait(550)
+            compare(slowCalled, false, "In-flight requestJson callback must be aborted/dropped after clearSession()")
+
+            // (d) SSE oversized event: name (>1024 bytes) must drop frame without breaking stream
+            listener.connectToServer("https://127.0.0.1:32400", "mocktoken")
+            tryCompare(listener, "connected", true, 5000, "SSE listener should connect")
+
+            var pushDone = false
+            cm.requestJson("POST", "https://127.0.0.1:32400/tests/push_sse_scenario?name=oversized_event_name", "mocktoken", function() { pushDone = true })
+            tryVerify(function() { return pushDone }, 5000, "Should push oversized_event_name scenario")
+            wait(250)
+            compare(libSpy.count, 0, "Oversized SSE event name frame must be dropped")
+
+            var pushValidDone = false
+            cm.requestJson("POST", "https://127.0.0.1:32400/tests/push_sse_scenario?name=timeline_state9", "mocktoken", function() { pushValidDone = true })
+            tryVerify(function() { return pushValidDone }, 5000, "Should push valid timeline_state9 scenario")
+            tryVerify(function() { return libSpy.count === 1 }, 5000, "Valid SSE frame after oversized event name must still be delivered")
+        } finally {
+            listener.disconnectFromServer()
+            libSpy.destroy()
+            failedSpy.destroy()
+            listener.destroy()
+            model.destroy()
+            cm.destroy()
         }
     }
 }

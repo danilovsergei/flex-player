@@ -2,6 +2,7 @@
 #include <QGuiApplication>
 #include <QQmlEngine>
 #include <QQmlContext>
+#include <QSslError>
 #include <QSurfaceFormat>
 #include <clocale>
 
@@ -11,6 +12,37 @@
 #include "../src/MpvItem.h"
 #include "../src/PlexConnectionManager.h"
 #include "../src/PlexNotificationListener.h"
+
+class SslPolicyTestBridge : public QObject
+{
+    Q_OBJECT
+
+public:
+    explicit SslPolicyTestBridge(QObject *parent = nullptr) : QObject(parent) {}
+
+    Q_INVOKABLE bool allowsErrors(const QString &url, const QStringList &errorNames) const
+    {
+        QList<QSslError> errors;
+        errors.reserve(errorNames.size());
+        for (const QString &name : errorNames) {
+            if (name == QLatin1String("selfSigned")) {
+                errors.append(QSslError(QSslError::SelfSignedCertificate));
+            } else if (name == QLatin1String("hostMismatch")) {
+                errors.append(QSslError(QSslError::HostNameMismatch));
+            } else if (name == QLatin1String("untrusted")) {
+                errors.append(QSslError(QSslError::CertificateUntrusted));
+            } else if (name == QLatin1String("expired")) {
+                errors.append(QSslError(QSslError::CertificateExpired));
+            } else if (name == QLatin1String("revoked")) {
+                errors.append(QSslError(QSslError::CertificateRevoked));
+            } else {
+                errors.append(QSslError(QSslError::UnspecifiedError));
+            }
+        }
+        if (errors.isEmpty()) return false;
+        return PlexConnectionManager::filterIgnorableSslErrors(QUrl(url), errors).size() == errors.size();
+    }
+};
 
 class Setup : public QObject
 {
@@ -33,6 +65,7 @@ public slots:
     void qmlEngineAvailable(QQmlEngine *engine)
     {
         engine->setNetworkAccessManagerFactory(new PlexNetworkAccessManagerFactory());
+        engine->rootContext()->setContextProperty(QStringLiteral("sslPolicyTestBridge"), new SslPolicyTestBridge(engine));
 
         qmlRegisterType<MpvObject>("flex.mpv", 1, 0, "MpvObject");
         qmlRegisterUncreatableType<PlexServerNode>("flex.plex", 1, 0, "PlexServerNode", "Cannot create PlexServerNode in QML");

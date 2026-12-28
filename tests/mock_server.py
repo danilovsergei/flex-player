@@ -240,6 +240,10 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
                 for _ in range(18):
                     delivered = state.broadcast_sse_raw(chunk)
                 state.broadcast_sse_raw(b"\n")
+            elif scenario == "oversized_event_name":
+                delivered = state.broadcast_sse_raw(
+                    b"event: " + (b"e" * 1200) + b'\ndata: {"TimelineEntry":[{"identifier":"com.plexapp.plugins.library","state":5}]}\n\n'
+                )
             state.send_json(self, 200, {"delivered": delivered, "scenario": scenario})
             return
 

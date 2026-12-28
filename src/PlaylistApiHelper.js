@@ -29,9 +29,10 @@ function insertTrack(playlistModel, state, trackData) {
     state.currentIndex++;
 }
 
-function fetchLatestAudioPlaylist(connMgr, ep, onResult) {
+function fetchLatestAudioPlaylist(connMgr, ep, onResult, isStale) {
     if (!connMgr || !ep) return;
     connMgr.requestJson("GET", ep.url + "/playlists?playlistType=audio&sort=updatedAt:desc&limit=1", ep.token, function(responseText, statusCode, errorString) {
+        if (isStale && isStale()) return;
         if (statusCode === 200 && errorString === "" && responseText !== "") {
             try {
                 var json = JSON.parse(responseText);
@@ -48,9 +49,10 @@ function fetchLatestAudioPlaylist(connMgr, ep, onResult) {
     });
 }
 
-function fetchAudioPlaylists(connMgr, ep, plexPlaylistsModel) {
+function fetchAudioPlaylists(connMgr, ep, plexPlaylistsModel, isStale) {
     if (!connMgr || !ep || !plexPlaylistsModel) return;
     connMgr.requestJson("GET", ep.url + "/playlists", ep.token, function(responseText, statusCode, errorString) {
+        if (isStale && isStale()) return;
         if (statusCode === 200 && errorString === "" && responseText !== "") {
             try {
                 var json = JSON.parse(responseText);
@@ -75,13 +77,14 @@ function fetchAudioPlaylists(connMgr, ep, plexPlaylistsModel) {
     });
 }
 
-function fetchPlexPlaylistTracks(connMgr, ep, playlistId, playlistModel, insertIndex) {
+function fetchPlexPlaylistTracks(connMgr, ep, playlistId, playlistModel, insertIndex, isStale) {
     if (!connMgr || !ep || !playlistModel) return;
     var url = ep.url;
     var token = ep.token;
     var state = { currentIndex: insertIndex !== undefined ? insertIndex : playlistModel.count };
     var endpoint = "/playlists/" + encodeURIComponent(playlistId) + "/items";
     connMgr.requestJson("GET", url + endpoint, token, function(responseText, statusCode, errorString) {
+        if (isStale && isStale()) return;
         if (statusCode === 200 && errorString === "" && responseText !== "") {
             try {
                 var json = JSON.parse(responseText);
@@ -99,7 +102,7 @@ function fetchPlexPlaylistTracks(connMgr, ep, playlistId, playlistModel, insertI
     });
 }
 
-function crawlFolderTracksDfs(connMgr, ep, libId, folderId, playlistModel, insertIndex) {
+function crawlFolderTracksDfs(connMgr, ep, libId, folderId, playlistModel, insertIndex, isStale) {
     if (!connMgr || !ep || !playlistModel) return;
     var url = ep.url;
     var token = ep.token;
@@ -108,6 +111,7 @@ function crawlFolderTracksDfs(connMgr, ep, libId, folderId, playlistModel, inser
     var visited = Object.create(null);
 
     function processNext() {
+        if (isStale && isStale()) return;
         var pId = null;
         while (pendingFolders.length > 0) {
             var candidate = pendingFolders.shift();
@@ -121,6 +125,7 @@ function crawlFolderTracksDfs(connMgr, ep, libId, folderId, playlistModel, inser
         var endpoint = "/library/sections/" + encodeURIComponent(libId) + "/folder";
         if (pId !== "") endpoint += "?parent=" + encodeURIComponent(pId);
         connMgr.requestJson("GET", url + endpoint, token, function(responseText, statusCode, errorString) {
+            if (isStale && isStale()) return;
             if (statusCode === 200 && errorString === "" && responseText !== "") {
                 var json = null;
                 try {

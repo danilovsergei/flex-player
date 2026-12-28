@@ -2,6 +2,7 @@ import copy
 import json
 import os
 import queue
+import time
 from urllib.parse import parse_qs, urlparse
 
 import mock_server_state as state
@@ -69,6 +70,34 @@ def handle_early_test_get(handler, early_path):
     if handler.path.startswith("/tests/set_refresh_mode"):
         state.REFRESH_MODE_ENABLED = "enabled=1" in handler.path
         state.send_json(handler, 200, b"{}")
+        return True
+
+    if early_path == "/tests/identity_probe_status":
+        parsed_probe = urlparse(handler.path)
+        probe_query = parse_qs(parsed_probe.query)
+        payload = {
+            "probeCount": state.IDENTITY_PROBE_COUNT,
+            "sawTokenHeader": state.LAST_IDENTITY_TOKEN_HEADER or "",
+        }
+        if probe_query.get("reset", ["0"])[0] == "1":
+            state.IDENTITY_PROBE_COUNT = 0
+            state.LAST_IDENTITY_TOKEN_HEADER = None
+        state.send_json(handler, 200, payload)
+        return True
+
+    if early_path == "/tests/slow_json":
+        time.sleep(0.35)
+        state.send_json(handler, 200, {"ok": True})
+        return True
+
+    if early_path == "/tests/redirect_302":
+        body = json.dumps({"MediaContainer": {"Metadata": []}}).encode("utf-8")
+        handler.send_response(302)
+        handler.send_header("Location", "https://evil.example/steal")
+        handler.send_header("Content-type", "application/json")
+        handler.send_header("Content-Length", str(len(body)))
+        handler.end_headers()
+        handler.wfile.write(body)
         return True
 
     return False
@@ -610,6 +639,10 @@ def handle_get(handler):
     if early_path == "/:/eventsource/notifications":
         handle_sse_stream(handler, early_query)
         return
+
+    if early_path == "/identity":
+        state.IDENTITY_PROBE_COUNT += 1
+        state.LAST_IDENTITY_TOKEN_HEADER = handler.headers.get("X-Plex-Token", "") if getattr(handler, "headers", None) else ""
 
     if handle_early_test_get(handler, early_path):
         return

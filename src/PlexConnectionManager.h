@@ -5,6 +5,9 @@
 #include <QStringList>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
+#include <QPointer>
+#include <QList>
+#include <QSslError>
 #include <QTimer>
 #include <QtQml/qqml.h>
 #include <QMap>
@@ -119,8 +122,9 @@ public:
     Q_INVOKABLE PlexServerNode* getServer(const QString &name) const;
     Q_INVOKABLE bool isAllowedSslUrl(const QString &url) const;
 
-    static void registerAllowedSslHost(const QString &host);
     static bool shouldIgnoreSslErrorsForUrl(const QUrl &url);
+    static QList<QSslError> filterIgnorableSslErrors(const QUrl &url, const QList<QSslError> &errors);
+    static void handleSslErrors(QNetworkReply *reply, const QList<QSslError> &errors);
 
 signals:
     void activeUrlChanged();
@@ -136,6 +140,8 @@ private:
 
     bool m_isTestMode = false;
     QMap<QString, bool> m_mockResponses;
+    quint64 m_sessionGen = 0;
+    QList<QPointer<QNetworkReply>> m_activeJsonReplies;
 };
 
 class PlexNetworkAccessManagerFactory : public QQmlNetworkAccessManagerFactory {
