@@ -50,7 +50,6 @@ Item {
     ListModel { id: treeModel }
     property int leftViewMode: 0
     property alias playlistQueue: playlistQueue
-    property alias musicSidebarPanel: musicSidebarPanel
 
     function refreshRecommendedRails() {
         if (musicRecommendedTab && typeof musicRecommendedTab.refreshRails === "function") {
@@ -76,6 +75,9 @@ Item {
         treeModel.clear();
         if (playlistQueue && typeof playlistQueue.resetSession === "function") {
             playlistQueue.resetSession();
+        }
+        if (musicRecommendedTab && typeof musicRecommendedTab.resetSession === "function") {
+            musicRecommendedTab.resetSession();
         }
     }
 

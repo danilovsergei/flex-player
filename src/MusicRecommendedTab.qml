@@ -18,6 +18,15 @@ ScrollView {
         }
     }
 
+    function resetSession() {
+        for (var i = 0; i < recommendedContentLayout.children.length; i++) {
+            var child = recommendedContentLayout.children[i];
+            if (child && typeof child.resetSession === "function") {
+                child.resetSession();
+            }
+        }
+    }
+
     contentWidth: availableWidth
     contentHeight: recommendedContentLayout.implicitHeight
     clip: true

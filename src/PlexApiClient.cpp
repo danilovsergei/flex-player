@@ -480,7 +480,7 @@ void PlexApiClient::fetchItemDetails(const QString &serverUrl, const QString &to
     const QUrl url(effectiveUrl + QStringLiteral("/library/metadata/") + encodedKey);
     QNetworkReply *reply = sharedPlexNetworkManager()->get(buildPlexRequest(url, token));
     attachReplyHandlers(reply);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, url, seq, serverUrl, token, effectiveUrl]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, url, seq, token, effectiveUrl]() {
         if (seq != m_detailsSeq) {
             reply->deleteLater();
             return;

@@ -73,7 +73,7 @@ TestCase {
             console.warn("Failed to parse serverList JSON in test:", e)
         }
         var primaryServerName = (servers.length > 0 && servers[0].name) ? servers[0].name : "primary"
-        map["1"] = { "type": "movie", "title": "Movies", "serverName": primaryServerName }
+        map[primaryServerName + "_1"] = { "id": "1", "type": "movie", "title": "Movies", "serverName": primaryServerName }
         librariesTabCol.localLibrariesMap = map
         
         console.log("Saving libraries...")

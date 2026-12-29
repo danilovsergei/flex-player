@@ -18,6 +18,12 @@ Rectangle {
     signal settingsRequested()
     signal sidebarToggleRequested()
 
+    function resetSession() {
+        searchDebounce.stop();
+        searchField.text = "";
+        searchPopup.close();
+    }
+
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: 20

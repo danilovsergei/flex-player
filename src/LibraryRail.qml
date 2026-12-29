@@ -57,6 +57,12 @@ Item {
         }
     }
 
+    function resetSession() {
+        retryTimer.stop();
+        lastFetchedEndpoint = "";
+        delegateRecentModel.resetSession();
+    }
+
     function refresh() {
         if (!rootApp || !libraryId || libraryId === "" || libraryId === "undefined") {
             return false;
@@ -135,6 +141,7 @@ Item {
     
     Timer {
         id: retryTimer
+        objectName: "retryTimer"
         interval: 1000
         repeat: false
         onTriggered: railRoot.refresh()

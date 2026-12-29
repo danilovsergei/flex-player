@@ -252,7 +252,12 @@ Item {
     property bool _isLoadingPlaylist: false
     ListModel {
         id: playlistModel
-        objectName: "playlistModel" 
+        objectName: "playlistModel"
+        onRowsInserted: function(parent, first, last) {
+            if (!root._isLoadingPlaylist && root.currentlyPlayingIndex >= 0 && first <= root.currentlyPlayingIndex) {
+                root.currentlyPlayingIndex += (last - first + 1);
+            }
+        }
         onCountChanged: {
             root.selectionAnchor = -1;
             root.updateRequiredWidth();

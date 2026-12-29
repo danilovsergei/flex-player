@@ -12,6 +12,7 @@
     "(^|/)__pycache__/",
     "\\.pyc$",
     "^build/",
+    "^build-asan/",
     "^build-dir/",
     "^\\.flatpak-builder/",
     "^repo/",

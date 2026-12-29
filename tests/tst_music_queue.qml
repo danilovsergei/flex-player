@@ -607,4 +607,49 @@ FlexMainTestCase {
             musicView.playlistQueue._isLoadingPlaylist = false;
         }
     }
+
+    function test_96z_insert_above_playing_shifts_currently_playing_index() {
+        mainWindow.currentTab = AppTabs.Music;
+        var musicView = findChild(mainWindow, "musicBrowserView");
+        var playlistQueueView = findChild(musicView, "playlistQueueView");
+        var playlistView = findChild(playlistQueueView, "musicPlaylistView");
+        var playlistModel = playlistView.model;
+        var playerView = findChild(mainWindow, "playerView");
+        var mpvObject = findChild(playerView, "mpvObject");
+        tryCompare(musicView, "visible", true, 5000, "MusicBrowserView must be visible on AppTabs.Music");
+
+        try {
+            musicView.playlistQueue._isLoadingPlaylist = true;
+            playlistModel.clear();
+            playlistModel.append({"title": "Track 0", "mediaUrl": "url0", "duration": 1000, "isSelected": false, "ratingKey": "t0"});
+            playlistModel.append({"title": "Track 1", "mediaUrl": "url1", "duration": 1000, "isSelected": false, "ratingKey": "t1"});
+            playlistModel.append({"title": "Track 2", "mediaUrl": "url2", "duration": 1000, "isSelected": false, "ratingKey": "t2"});
+            musicView.playlistQueue._isLoadingPlaylist = false;
+
+            mainWindow.appSettings.musicRepeatMode = 0; // Off
+            musicView.playlistQueue.playTrackAtIndex(1);
+            tryCompare(playlistQueueView, "currentlyPlayingIndex", 1, 2000);
+
+            playlistModel.insert(0, {"title": "Prepended", "mediaUrl": "url_pre", "duration": 1000, "isSelected": false, "ratingKey": "pre"});
+            compare(playlistQueueView.currentlyPlayingIndex, 2, "Insert at 0 must shift currentlyPlayingIndex from 1 to 2");
+            compare(playlistModel.get(playlistQueueView.currentlyPlayingIndex).title, "Track 1");
+
+            playlistModel.insert(2, {"title": "Before Playing", "mediaUrl": "url_mid", "duration": 1000, "isSelected": false, "ratingKey": "mid"});
+            compare(playlistQueueView.currentlyPlayingIndex, 3, "Insert at currentlyPlayingIndex must shift it from 2 to 3");
+            compare(playlistModel.get(playlistQueueView.currentlyPlayingIndex).title, "Track 1");
+
+            playlistModel.append({"title": "Appended", "mediaUrl": "url_end", "duration": 1000, "isSelected": false, "ratingKey": "end"});
+            compare(playlistQueueView.currentlyPlayingIndex, 3, "Append after currentlyPlayingIndex must leave it at 3");
+
+            playlistQueueView.mediaEndedHandler();
+            compare(playlistQueueView.currentlyPlayingIndex, 4, "Repeat Off must advance from shifted index 3 to 4");
+            compare(playlistModel.get(playlistQueueView.currentlyPlayingIndex).title, "Track 2");
+        } finally {
+            if (mpvObject) mpvObject.command(["stop"]);
+            mainWindow.appSettings.musicRepeatMode = 0;
+            musicView.playlistQueue._isLoadingPlaylist = true;
+            playlistModel.clear();
+            musicView.playlistQueue._isLoadingPlaylist = false;
+        }
+    }
 }

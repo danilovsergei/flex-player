@@ -118,6 +118,9 @@ ApplicationWindow {
             if (playerView && typeof playerView.resetSession === "function") {
                 playerView.resetSession();
             }
+            if (topToolbar && typeof topToolbar.resetSession === "function") {
+                topToolbar.resetSession();
+            }
             tabHistory = [];
             previousTab = AppTabs.Home;
             currentTab = AppTabs.Home;

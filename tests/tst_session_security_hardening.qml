@@ -712,4 +712,58 @@ TestCase {
             app.appSettings.defaultPlaylist = origDefaultPlaylist
         }
     }
+
+    function test_logout_resets_music_recommended_rails_and_search_toolbar() {
+        var musicView = findChild(app, "musicBrowserView")
+        var topToolbar = findChild(app, "topToolbar")
+        verify(musicView !== null && topToolbar !== null)
+
+        var recLayout = findChild(musicView, "recommendedContentLayout")
+        verify(recLayout !== null, "recommendedContentLayout should exist")
+        var playlistsRail = findChild(recLayout, "recentlyPlayedPlaylistsRail")
+        verify(playlistsRail !== null, "recentlyPlayedPlaylistsRail should exist")
+        var playlistsModel = findChild(playlistsRail, "delegateRecentModel")
+        var playlistsRetry = findChild(playlistsRail, "retryTimer")
+        verify(playlistsModel !== null && playlistsRetry !== null)
+
+        var searchField = findChild(topToolbar, "searchField")
+        var searchDebounce = findChild(topToolbar, "searchDebounce")
+        var searchPopup = findChild(topToolbar, "searchPopup")
+        verify(searchField !== null && searchDebounce !== null && searchPopup !== null)
+
+        playlistsModel.fetchEndpoint("https://127.0.0.1:32400", "mocktoken", "/playlists?playlistType=audio&sort=lastViewedAt:desc")
+        tryVerify(function() { return playlistsModel.rowCount() > 0 }, 5000, "recentlyPlayedPlaylistsRail should load items before logout")
+        playlistsRail.lastFetchedEndpoint = "/playlists?playlistType=audio&sort=lastViewedAt:desc"
+        playlistsRetry.start()
+        compare(playlistsRetry.running, true)
+
+        searchField.text = "matrix"
+        searchDebounce.restart()
+        searchPopup.open()
+        compare(searchDebounce.running, true)
+        compare(searchPopup.opened, true)
+
+        app.controller.clearActiveSession(true)
+
+        var checkedRails = 0
+        for (var i = 0; i < recLayout.children.length; i++) {
+            var child = recLayout.children[i]
+            if (child && typeof child.resetSession === "function") {
+                checkedRails++
+                var model = findChild(child, "delegateRecentModel")
+                var timer = findChild(child, "retryTimer")
+                verify(model !== null && timer !== null)
+                compare(model.rowCount(), 0, "Logout must clear LibraryRail model rows")
+                compare(model.currentServerUrl, "", "Logout must clear LibraryRail currentServerUrl")
+                compare(model.currentServerToken, "", "Logout must clear LibraryRail currentServerToken")
+                compare(timer.running, false, "Logout must stop LibraryRail retryTimer")
+            }
+        }
+        compare(checkedRails, 3, "All 3 static LibraryRail children in MusicRecommendedTab must be reset")
+        compare(playlistsRail.lastFetchedEndpoint, "", "Logout must clear lastFetchedEndpoint")
+
+        compare(searchField.text, "", "Logout must clear searchField text")
+        compare(searchDebounce.running, false, "Logout must stop searchDebounce timer")
+        compare(searchPopup.opened, false, "Logout must close searchPopup")
+    }
 }
