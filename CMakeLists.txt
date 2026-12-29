@@ -6,10 +6,12 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Quick Network OpenGL Test QuickTest Gui DBus)
+find_package(Qt6 REQUIRED COMPONENTS Quick Network OpenGL Gui DBus)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(MPV REQUIRED mpv)
 add_subdirectory(3rdparty/mpvqt)
+
+include(CTest)
 
 qt_standard_project_setup()
 if(COMMAND qt_policy)
@@ -69,25 +71,27 @@ qt_add_qml_module(flex_player_app
 
 target_link_libraries(flex_player_app PRIVATE flex_plex flex_plexplugin flex_mpv flex_mpvplugin Qt6::Quick Qt6::Network Qt6::OpenGL Qt6::DBus MpvQt::MpvQt ${MPV_LIBRARIES})
 
-# Test Executable
-enable_testing()
-qt_add_executable(flex_player_test tests/main_test.cpp)
+# Test Executables
+if(BUILD_TESTING)
+    find_package(Qt6 REQUIRED COMPONENTS Test QuickTest)
+    qt_add_executable(flex_player_test tests/main_test.cpp)
 
-qt_add_qml_module(flex_player_test
-    URI flex_player_test_module
-    VERSION 1.0
-    QML_FILES ${APP_QML_FILES}
-    RESOURCES ${APP_RESOURCES}
-)
+    qt_add_qml_module(flex_player_test
+        URI flex_player_test_module
+        VERSION 1.0
+        QML_FILES ${APP_QML_FILES}
+        RESOURCES ${APP_RESOURCES}
+    )
 
-target_link_libraries(flex_player_test PRIVATE flex_plex flex_plexplugin flex_mpv flex_mpvplugin Qt6::Quick Qt6::Network Qt6::OpenGL Qt6::DBus Qt6::Test Qt6::QuickTest MpvQt::MpvQt ${MPV_LIBRARIES})
-target_compile_definitions(flex_player_test PRIVATE QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
-add_test(NAME flex_player_test COMMAND flex_player_test)
+    target_link_libraries(flex_player_test PRIVATE flex_plex flex_plexplugin flex_mpv flex_mpvplugin Qt6::Quick Qt6::Network Qt6::OpenGL Qt6::DBus Qt6::Test Qt6::QuickTest MpvQt::MpvQt ${MPV_LIBRARIES})
+    target_compile_definitions(flex_player_test PRIVATE QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
+    add_test(NAME flex_player_test COMMAND flex_player_test)
 
-qt_add_executable(flex_player_cpp_test tests/cpp/tst_plex_cpp.cpp)
-target_link_libraries(flex_player_cpp_test PRIVATE flex_plex Qt6::Test)
-add_test(NAME flex_player_cpp_test COMMAND flex_player_cpp_test)
-set_tests_properties(flex_player_cpp_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;FLEX_PLAYER_TEST_MODE=1")
+    qt_add_executable(flex_player_cpp_test tests/cpp/tst_plex_cpp.cpp)
+    target_link_libraries(flex_player_cpp_test PRIVATE flex_plex Qt6::Test)
+    add_test(NAME flex_player_cpp_test COMMAND flex_player_cpp_test)
+    set_tests_properties(flex_player_cpp_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;FLEX_PLAYER_TEST_MODE=1")
+endif()
 
 option(BUILD_PHYS_PROBES "Build physical GPU/VAAPI/Wayland hardware probes in tests/phys" OFF)
 if(BUILD_PHYS_PROBES)

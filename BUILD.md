@@ -6,7 +6,7 @@
 - **CMake** 3.16 or newer
 - **Extra CMake Modules (ECM)** 6.15.0 or newer (required by `3rdparty/mpvqt/CMakeLists.txt`)
 - **pkg-config**
-- **Qt 6** modules: `Gui`, `Quick`, `Network`, `OpenGL`, `DBus`, `Test`, `QuickTest` (plus `Svg` at runtime for SVG icons)
+- **Qt 6** modules: `Gui`, `Quick`, `Network`, `OpenGL`, `DBus` (plus `Test`, `QuickTest` when `BUILD_TESTING=ON`, and `Svg` at runtime for SVG icons)
 - **libmpv** development headers and library
 - **MpvQt** (vendored as a git submodule at `3rdparty/mpvqt`)
 
@@ -28,9 +28,12 @@ If you also want to build the optional physical hardware probes in `tests/phys/`
    ```
    `tests/calc_build_jobs.sh` caps parallelism using live `MemAvailable` (defaults: 8 GB reserved, 2 GB per job, max 12 jobs) so cold builds do not exhaust memory on high-core-count machines.
 
-   This builds two executables in `build/`:
+   With `BUILD_TESTING=ON` (the default), this builds three executables in `build/`:
    - `flex_player_app`: main application
    - `flex_player_test`: Qt Quick Test runner
+   - `flex_player_cpp_test`: native C++ unit test runner (`ctest --test-dir build -R '^flex_player_cpp_test$' --output-on-failure`)
+
+   Pass `-DBUILD_TESTING=OFF` (as the Flatpak manifest does) to build only `flex_player_app` without `Qt6::Test` / `Qt6::QuickTest`.
 
 ### Debug / ASan / UBSan Build
 
@@ -61,7 +64,7 @@ Flex Player configures `mpv` for native Wayland rendering with `hwdec=auto-safe`
 
 ## Verification
 
-Run the configured delivery suite (host build, Docker test image rebuild, and headless Weston UI tests):
+Run all configured delivery suites (`mock-and-scripts`, `cpp-unit`, and `app-headless` — Python/shell checks, native C++ unit tests, host build, Docker test image rebuild, and headless Weston UI tests):
 
 ```bash
 ./verify_all.sh

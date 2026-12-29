@@ -1,6 +1,6 @@
 # Testing Architecture
 
-Flex Player uses Qt Quick Test (`QTest`) for UI and backend contract tests, plus standalone C++ probes for verifying host Wayland/VAAPI hardware playback.
+Flex Player uses Qt Quick Test (`QTest`) for UI and backend contract tests, native C++ unit tests (`flex_player_cpp_test`), Python mock-server unit tests, and standalone C++ probes for verifying host Wayland/VAAPI hardware playback.
 
 ## Test Suites
 
@@ -8,7 +8,7 @@ Flex Player uses Qt Quick Test (`QTest`) for UI and backend contract tests, plus
 
 The headless suite runs each Qt Quick Test function inside its own Docker container with a Weston headless compositor so `libmpv` and QML state cannot leak between tests. `tests/docker_entrypoint.sh` starts two instances of the local Python mock server (`tests/mock_server.py`) on loopback HTTPS (`https://127.0.0.1:32400` and `https://127.0.0.1:32401`).
 
-Run everything (host build, Docker image build, and headless suite):
+Run everything (`mock-and-scripts`, `cpp-unit`, and `app-headless`):
 
 ```bash
 ./verify_all.sh
@@ -34,7 +34,28 @@ docker run --rm --memory=2g --pull=never --add-host mock-remote.test:127.0.0.1 f
 
 `tests/run_headless_suite.sh` skips `RealConnectionTest` cases because they require a live Plex server on the host network.
 
-### 2. Physical Hardware Probes
+### 2. Native C++ Unit Tests
+
+`tests/cpp/tst_plex_cpp.cpp` builds as `flex_player_cpp_test` (when `BUILD_TESTING=ON`, the default) and covers backend C++ behavior without requiring Wayland or Docker:
+
+```bash
+cmake -B build
+cmake --build build --target flex_player_cpp_test -j "$(./tests/calc_build_jobs.sh)"
+ctest --test-dir build -R '^flex_player_cpp_test$' --no-tests=error --output-on-failure
+```
+
+CI runs this same target inside `flex-player-test` via `ctest --test-dir /app/build_container -R '^flex_player_cpp_test$' --no-tests=error --output-on-failure`.
+
+### 3. Mock Server & Script Unit Tests
+
+`tests/mock_server_test.py` verifies the local mock Plex server routes, auth checks, SSE broadcast/cleanup, and reset behavior; CI and `./verify_all.sh` also syntax-check the Python modules and shell scripts:
+
+```bash
+python3 -m py_compile tests/mock_server.py tests/mock_server_get.py tests/mock_server_state.py tests/mock_server_test.py
+python3 -m unittest discover -s tests -p '*_test.py' -v
+```
+
+### 4. Physical Hardware Probes
 
 `tests/phys/` contains standalone Wayland/VAAPI/MpvQt probes (`phys_vaapi`, `phys_vaapi_wl_connect`, `phys_hwdec`, `phys_fps`, `phys_qt_render`), plus `tst_real_connection.qml` (`RealConnectionTest`) for testing against a live Plex server. The compiled probes are disabled by default and require an active Wayland session (`WAYLAND_DISPLAY`).
 
@@ -44,7 +65,7 @@ cmake --build build -j "$(./tests/calc_build_jobs.sh)"
 ./tests/run_phys_suite.sh
 ```
 
-### 3. UX Screenshot Capture
+### 5. UX Screenshot Capture
 
 Capture `1280x720` screenshots of key views and dialogs inside headless Weston Docker:
 

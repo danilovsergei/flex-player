@@ -12,9 +12,6 @@
         "--device=dri",
         "--share=ipc",
         "--talk-name=org.freedesktop.ScreenSaver",
-        "--talk-name=org.freedesktop.PowerManagement",
-        "--talk-name=org.gnome.SessionManager",
-        "--talk-name=org.kde.Solid.PowerManagement",
         "--env=QML_DISABLE_DISK_CACHE=1"
     ],
     "modules": [
@@ -107,6 +104,9 @@
         {
             "name": "flex-player",
             "buildsystem": "cmake-ninja",
+            "config-opts": [
+                "-DBUILD_TESTING=OFF"
+            ],
             "sources": [
                 {
                     "type": "dir",

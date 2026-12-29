@@ -37,5 +37,8 @@ jobs:
       - name: Build test Docker image
         run: docker build -t flex-player-test -f Dockerfile.test .
 
+      - name: Run native C++ unit tests
+        run: docker run --rm --entrypoint ctest flex-player-test --test-dir /app/build_container -R '^flex_player_cpp_test$' --no-tests=error --output-on-failure
+
       - name: Run headless UI suite
         run: ./tests/run_headless_suite.sh -j "$(nproc)"
