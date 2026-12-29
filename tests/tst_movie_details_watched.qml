@@ -84,7 +84,7 @@ TestCase {
 
         resetMockWatchedState()
         app.startupLogic()
-        wait(200)
+        tryVerify(function() { return app.controller.connectionManager.activeUrl !== ""; }, 5000, "Connection manager should resolve")
     }
 
     function cleanup() {
@@ -228,7 +228,8 @@ TestCase {
         // Leave Movie Details before a watched callback arrives: must not yank user back to tab 3
         app.currentTab = 0
         app.controller.apiClient.itemWatchedStateChanged("https://127.0.0.1:32400", "mocktoken", "101", true, true, "")
-        wait(200)
+        // Negative guard: wait briefly to confirm stale watched success does not switch tabs.
+        wait(100)
         compare(app.currentTab, 0, "Stale watched success after leaving details must not yank user back to tab 3")
 
         // Return to Movie Details and simulate error from another server with same ratingKey
@@ -267,9 +268,9 @@ TestCase {
         movieDetailsView.isUpdatingWatched = true
         movieDetailsView.unmatchError = "Failed to mark watched: HTTP 500"
         app.currentTab = 0
-        wait(50)
+        tryCompare(app, "currentTab", 0, 2000)
         app.currentTab = 3
-        wait(50)
+        tryCompare(app, "currentTab", 3, 2000)
         verify(movieDetailsView.isUpdatingWatched, "isUpdatingWatched must survive tab switch")
         compare(movieDetailsView.unmatchError, "Failed to mark watched: HTTP 500")
     }

@@ -33,7 +33,7 @@ mkdir -p ~/.config/flex-player /tmp/flex-player-test
 cat << 'EOF' > ~/.config/flex-player/config.ini
 [Login]
 serverList="[{\"connections\":[{\"local\":true,\"uri\":\"https://127.0.0.1:32400\"}],\"enabled\":true,\"name\":\"mockserver\",\"product\":\"Plex Media Server\"}]"
-connectionVersion=5
+connectionVersion=4
 token=mocktoken
 
 [Libraries]

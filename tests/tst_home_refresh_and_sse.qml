@@ -145,7 +145,7 @@ TestCase {
             var cwRail = homeView ? findChild(homeView, "continueWatchingRail_omv") : null
             return cwRail !== null
         }, 5000, "ContinueWatchingRail should instantiate on Home")
-        wait(150)
+        waitForRendering(app.contentItem)
     }
 
     function cleanup() {
@@ -217,7 +217,7 @@ TestCase {
         // Navigate away to Library tab
         app.loadLibraryContent("1", "Test Movies", "movie", "https://127.0.0.1:32400", "omv_1", "mocktoken", "omv")
         app.currentTab = 1
-        wait(100)
+        tryCompare(app, "currentTab", 1, 2000)
 
         // External player watches half a movie while user is on another tab
         setOnDeckMode("external_movie", true, 1)

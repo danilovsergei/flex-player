@@ -89,7 +89,7 @@ TestCase {
         verify(playlistView !== null && playlistView.model !== null, "musicPlaylistView and model should exist")
         playlistView.model.clear()
         mouseClick(playPauseBtn)
-        wait(50)
+        waitForRendering(musicView)
         verify(mpvObj.idleActive === true, "Empty queue click should remain idle")
         verify(mpvObj.paused === false, "Empty queue click should not toggle paused")
 

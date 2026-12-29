@@ -476,6 +476,7 @@ def build_library_response(path, raw_path, query):
             {"ratingKey": "p5", "title": "Party Time", "playlistType": "audio", "leafCount": 50, "smart": False},
             {"ratingKey": "p6", "title": "Classical Focus", "playlistType": "audio", "leafCount": 20, "smart": False},
         ]
+        base_playlists.extend(state.CREATED_PLAYLISTS)
         base_playlists = [p for p in base_playlists if p["ratingKey"] not in state.DELETED_PLAYLISTS]
         return {"MediaContainer": {"size": len(base_playlists), "Metadata": base_playlists}}
     if path.startswith("/playlists/") and path.endswith("/items"):

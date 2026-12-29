@@ -53,10 +53,9 @@ TestCase {
         app.appSettings.token = "mocktoken"
         
         settingsWindow.visible = true
-        wait(500)
+        tryCompare(settingsWindow, "visible", true, 2000)
         
         settingsWindow.openTab(1)
-        wait(1000)
         
         var allLibsModel = app.controller.allLibrariesModel
         allLibsModel.fetchEndpoint("https://127.0.0.1:32400", "mocktoken", "/library/sections")
@@ -77,11 +76,9 @@ TestCase {
         var saveBtn = findChild(settingsWindow, "saveLibrariesButton")
         verify(saveBtn !== null)
         mouseClick(saveBtn)
-        
-        wait(1000)
+        tryCompare(settingsWindow, "visible", false, 5000, "Settings should close after saving libraries")
         
         app.startupLogic()
-        wait(1000)
         
         var mainContent = findChild(app, "homeView")
         verify(mainContent !== null, "homeView should exist")

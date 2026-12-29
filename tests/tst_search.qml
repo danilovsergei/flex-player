@@ -6,17 +6,6 @@ import flex_player_test_module 1.0
 FlexMainTestCase {
     name: "SearchTest"
 
-    function dummy_70() {
-        mainWindow.height = 720;
-        tryVerify(function() { return mainWindow.currentTab === 3; }, 5000, "App should switch to Movie Details tab");
-        
-        // Now the critical check: Did it route the details fetch to the correct server?
-        verify(mainWindow.controller.apiClient.currentServerUrl === "https://127.0.0.1:32401", "Details model MUST have routed to Server 2 (port 32401)");
-
-        // Cleanup
-        mainWindow.appSettings.enabledLibraries = "{}";
-        mainWindow.appSettings.serverList = JSON.stringify([{name: "Mock Server", enabled: true, connections: [{address: "127.0.0.1", port: 32400, local: true}]}]);
-    }
     function test_71_search_popup() {
         var fakeEnabled = {
             "server1_1": { "id": "1", "type": "movie", "title": "Movies S1", "serverName": "Server 1", "serverUrl": "https://127.0.0.1:32400" },
@@ -67,7 +56,9 @@ FlexMainTestCase {
         verify(targetDelegate !== null, "Server 2 delegate item should be realized");
         var targetMouse = findChild(targetDelegate, "searchDelegateMouse");
         verify(targetMouse !== null, "searchDelegateMouse should exist on delegate");
-        targetMouse.clicked(null);
+        tryVerify(function() { return targetMouse.visible && targetMouse.width > 0 && targetMouse.height > 0; }, 2000, "searchDelegateMouse should be laid out");
+        waitForRendering(searchPopupList);
+        mouseClick(targetMouse, targetMouse.width / 2, targetMouse.height / 2);
 
         tryCompare(mainWindow, "currentTab", 3, 5000, "App should switch to Movie Details tab");
         tryCompare(mainWindow.controller.apiClient, "currentServerUrl", "https://127.0.0.1:32401", 5000, "Details model should route to Server 2");
@@ -105,10 +96,12 @@ FlexMainTestCase {
         
         var searchPopup = findChild(searchField, "searchPopup");
         tryCompare(searchPopup, "opened", true, 5000);
-        var moreBtn = findChild(searchPopup, "moreResultsBtn");
+        var moreBtn = findChild(searchPopup.contentItem, "moreResultsBtn");
         verify(moreBtn !== null, "More results button should exist");
-        
-        searchPopup.moreResultsClicked("Test");
+        tryVerify(function() { return moreBtn.visible && moreBtn.width > 0 && moreBtn.height > 0; }, 3000);
+        waitForRendering(searchPopup.contentItem);
+        mouseClick(moreBtn, moreBtn.width / 2, moreBtn.height / 2);
+        tryCompare(searchPopup, "opened", false, 3000, "Clicking moreResultsBtn should close searchPopup");
         tryCompare(mainWindow, "currentTab", 6, 5000, "App should switch to Search Results tab");
         
         var searchResultsView = findChild(mainWindow, "searchResultsView");
@@ -151,7 +144,12 @@ FlexMainTestCase {
         
         var searchPopup = findChild(searchField, "searchPopup");
         tryCompare(searchPopup, "opened", true, 5000);
-        searchPopup.moreResultsClicked("TestFilter");
+        var moreResultsBtn = findChild(searchPopup.contentItem, "moreResultsBtn");
+        verify(moreResultsBtn !== null, "moreResultsBtn should exist inside searchPopup");
+        tryVerify(function() { return moreResultsBtn.visible && moreResultsBtn.width > 0 && moreResultsBtn.height > 0; }, 3000);
+        waitForRendering(searchPopup.contentItem);
+        mouseClick(moreResultsBtn, moreResultsBtn.width / 2, moreResultsBtn.height / 2);
+        tryCompare(searchPopup, "opened", false, 3000, "Clicking moreResultsBtn should close searchPopup");
         tryCompare(mainWindow, "currentTab", 6, 5000, "App should switch to Search Results tab");
         var searchResultsView = findChild(mainWindow, "searchResultsView");
         var grid = findChild(searchResultsView, "searchResultsGrid");
@@ -160,21 +158,19 @@ FlexMainTestCase {
 
         var episodesFilterBtn = findChild(searchResultsView, "filterBtn_Episodes");
         verify(episodesFilterBtn !== null, "Episodes filter button should exist");
-        
-        mouseClick(episodesFilterBtn, episodesFilterBtn.width / 2, episodesFilterBtn.height / 2);
+        tryVerify(function() { return episodesFilterBtn.visible && episodesFilterBtn.width > 0 && episodesFilterBtn.height > 0; }, 3000, "Episodes filter button should be laid out");
         waitForRendering(searchResultsView);
-        if (searchResultsView.currentFilter !== "Episodes") {
-            searchResultsView.currentFilter = "Episodes";
-        }
+        mouseClick(episodesFilterBtn, episodesFilterBtn.width / 2, episodesFilterBtn.height / 2);
+        tryCompare(searchResultsView, "currentFilter", "Episodes", 3000, "Clicking Episodes filter button should activate Episodes filter");
         
         tryVerify(function() { return grid.count === 2; }, 5000, "Search results grid should show 2 episodes");
         
         var topResultsFilterBtn = findChild(searchResultsView, "filterBtn_Topresults");
-        mouseClick(topResultsFilterBtn, topResultsFilterBtn.width / 2, topResultsFilterBtn.height / 2);
+        verify(topResultsFilterBtn !== null, "Top results filter button should exist");
+        tryVerify(function() { return topResultsFilterBtn.visible && topResultsFilterBtn.width > 0 && topResultsFilterBtn.height > 0; }, 3000, "Top results filter button should be laid out");
         waitForRendering(searchResultsView);
-        if (searchResultsView.currentFilter !== "Top results") {
-            searchResultsView.currentFilter = "Top results";
-        }
+        mouseClick(topResultsFilterBtn, topResultsFilterBtn.width / 2, topResultsFilterBtn.height / 2);
+        tryCompare(searchResultsView, "currentFilter", "Top results", 3000, "Clicking Top results filter button should activate Top results filter");
         
         tryVerify(function() { return grid.count === 12; }, 5000, "Search results grid should show 12 total results again");
 
@@ -226,7 +222,12 @@ FlexMainTestCase {
         
         var searchPopup = findChild(searchField, "searchPopup");
         tryCompare(searchPopup, "opened", true, 5000);
-        searchPopup.moreResultsClicked("WatchedTest");
+        var moreBtn75 = findChild(searchPopup.contentItem, "moreResultsBtn");
+        verify(moreBtn75 !== null, "More results button should exist");
+        tryVerify(function() { return moreBtn75.visible && moreBtn75.width > 0 && moreBtn75.height > 0; }, 3000);
+        waitForRendering(searchPopup.contentItem);
+        mouseClick(moreBtn75, moreBtn75.width / 2, moreBtn75.height / 2);
+        tryCompare(searchPopup, "opened", false, 3000, "Clicking moreResultsBtn should close searchPopup");
         tryCompare(mainWindow, "currentTab", 6, 5000, "App should switch to Search Results tab");
         var searchResultsView = findChild(mainWindow, "searchResultsView");
         var grid = findChild(searchResultsView, "searchResultsGrid");

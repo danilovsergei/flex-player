@@ -1,9 +1,13 @@
 import copy
 import json
+import os
 import queue
 import threading
 
-LOG_PATH = "/app/tests/mock_server_requests.log"
+LOG_PATH = os.environ.get(
+    "MOCK_SERVER_LOG_PATH",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "mock_server_requests.log"),
+)
 
 _INITIAL_COLLECTIONS = {
     "300": {"title": "Mock Collection", "items": ["102"], "smart": False, "content": ""},
@@ -31,6 +35,8 @@ IDENTITY_PROBE_COUNT = 0
 IDENTITY_DELAY_MS = 0
 LAST_IDENTITY_TOKEN_HEADER = None
 DELETED_PLAYLISTS = []
+CREATED_PLAYLISTS = []
+NEXT_PLAYLIST_ID = 500
 
 SSE_LOCK = threading.Lock()
 SSE_CLIENTS = []
@@ -111,7 +117,7 @@ def reset_state():
     global UNMATCHED_ITEMS, UNMATCHED_POLL_COUNTS, MATCHED_OVERRIDES, MATCH_POLL_COUNTS
     global WATCHED_OVERRIDES, ONDECK_OVERRIDE, COLLECTION_FETCH_COUNT, GLOBAL_FETCH_COUNT
     global IDENTITY_PROBE_COUNT, IDENTITY_DELAY_MS, LAST_IDENTITY_TOKEN_HEADER
-    global DELETED_PLAYLISTS, PLAYLIST_ITEMS
+    global DELETED_PLAYLISTS, CREATED_PLAYLISTS, NEXT_PLAYLIST_ID, PLAYLIST_ITEMS
 
     REFRESH_MODE_ENABLED = False
     COLLECTIONS = copy.deepcopy(_INITIAL_COLLECTIONS)
@@ -128,6 +134,8 @@ def reset_state():
     IDENTITY_DELAY_MS = 0
     LAST_IDENTITY_TOKEN_HEADER = None
     DELETED_PLAYLISTS = []
+    CREATED_PLAYLISTS = []
+    NEXT_PLAYLIST_ID = 500
     PLAYLIST_ITEMS = copy.deepcopy(_INITIAL_PLAYLIST_ITEMS)
     with SSE_LOCK:
         SSE_CLIENTS.clear()

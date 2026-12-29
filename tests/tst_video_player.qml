@@ -43,16 +43,10 @@ FlexMainTestCase {
     function test_1_home_tab_playback() {
         compare(mainWindow.currentTab, 0, "Should start on Home tab")
         
-        var countMatches = false;
-        for (var i = 0; i < 50; i++) {
-
-            if (findChild(mainWindow, "homeView").homeLibrariesList.length > 0) {
-                countMatches = true;
-                break;
-            }
-            wait(100);
-        }
-        verify(countMatches, "Should load recently added list data")
+        tryVerify(function() {
+            var hv = findChild(mainWindow, "homeView");
+            return hv !== null && hv.homeLibrariesList.length > 0;
+        }, 5000, "Should load recently added list data");
         
         var playerView = findChild(mainWindow, "playerView")
         var mpvObject = findChild(mainWindow, "mpvObject")
@@ -76,8 +70,7 @@ FlexMainTestCase {
 
         function test_4_fullscreen() {
         mainWindow.manualFullScreen = true;
-        wait(100);
-        verify(mainWindow.isFullScreenMode === true, "Should detect full screen mode");
+        tryVerify(function() { return mainWindow.isFullScreenMode === true; }, 2000, "Should detect full screen mode");
         mainWindow.toggleFullScreen();
         tryVerify(function() { return mainWindow.isFullScreenMode === false; }, 2000, "toggleFullScreen should exit full screen mode");
         mainWindow.toggleFullScreen();
@@ -125,15 +118,22 @@ FlexMainTestCase {
         mainWindow.loadLibraryContent("1", "Movies", "movie");
         tryVerify(function() { return mainWindow.controller.libraryRecentModel && mainWindow.controller.libraryRecentModel.rowCount() >= 4; }, 10000, "Model should fetch items");
         mainWindow.currentTab = 1;
-        wait(1000);
         var libraryView = findChild(mainWindow, "libraryView");
         var list = findChild(libraryView, "recentlyAddedListLib");
-        tryVerify(function() { return list.count > 0; }, 10000, "Rail should fetch items");
-        var poster = list.itemAtIndex(3);
-        mainWindow.height = 1500;
-        wait(200);
-        mouseClick(poster, poster.width / 2, poster.height / 2);
-        mainWindow.height = 720;
+        tryVerify(function() { return list !== null && list.count >= 4; }, 10000, "Rail should fetch items");
+        var poster = null;
+        tryVerify(function() {
+            poster = list.itemAtIndex(3);
+            return poster !== null;
+        }, 5000, "Fourth poster delegate should be realized");
+        var oldHeight = mainWindow.height;
+        try {
+            mainWindow.height = 1500;
+            waitForRendering(mainWindow.contentItem);
+            mouseClick(poster, poster.width / 2, poster.height / 2);
+        } finally {
+            mainWindow.height = oldHeight;
+        }
         tryVerify(function() { return mainWindow.currentTab === 3; }, 5000, "App should switch to Details tab");
         
         var movieDetailsView = findChild(mainWindow, "movieDetailsView");
@@ -141,7 +141,7 @@ FlexMainTestCase {
         
         var playBtn = findChild(movieDetailsView, "detailsPlayButton");
         tryVerify(function() { return playBtn !== null; }, 5000, "Play btn should exist");
-        if (playBtn !== null) { playBtn.clicked(); } // explicit invocation
+        playBtn.clicked();
         
         var playerView = findChild(mainWindow, "playerView");
         tryVerify(function() { return playerView.visible === true; }, 5000, "Player view should become visible");
@@ -280,20 +280,10 @@ FlexMainTestCase {
         // Override rootApp for the isolated PlayerView instance.
         pv.rootApp = { serverUrl: "mock://server", token: "mock" };
         
-        // Let"s inject a mock request into the global scope? QML doesn"t allow global XMLHttpRequest override.
-        // But what if we just assert it fails gracefully, and we test the assignment logic?
-        // Since we need to prove it parses data, let"s inject mediaStreams directly and check if Repeater updates!
-        
-        // Actually, the user asked for a test that catches when we open from poster and NO streams are displayed.
-        // Before my fix, `mediaStreams` assignment inside `onreadystatechange` did NOT update `playerView.mediaStreams` property.
-        // So I can simulate exactly what `onreadystatechange` does!
+        // Verify PlayerView populates audio and subtitle menus when mediaStreams is assigned.
         var mockResponseText = JSON.stringify(mockJson);
-        
-
         var data = JSON.parse(mockResponseText);
         pv.mediaStreams = data.MediaContainer.Metadata[0].Media[0].Part[0].Stream || [];
-        
-        wait(200); // give Repeater time to update
         
         var audioBtn = findChild(pv, "playerAudioButton");
         verify(audioBtn !== null, "Audio selection button should exist");
@@ -301,11 +291,11 @@ FlexMainTestCase {
         
         var audioMenu = findChild(pv, "playerAudioMenu");
         verify(audioMenu !== null, "Audio menu should exist");
-        verify(audioMenu.count === 1, "Audio menu should have 1 item after dynamic fetch simulation");
+        tryCompare(audioMenu, "count", 1, 2000, "Audio menu should have 1 item after stream assignment");
         
         var subMenu = findChild(pv, "playerSubtitleMenu");
         verify(subMenu !== null, "Subtitle menu should exist");
-        verify(subMenu.count === 2, "Subtitle menu should have 2 items (including None) after dynamic fetch simulation");
+        tryCompare(subMenu, "count", 2, 2000, "Subtitle menu should have 2 items (including None) after stream assignment");
         
         pv.destroy();
     }
@@ -322,22 +312,19 @@ FlexMainTestCase {
         ];
         
         pv.playMedia("dummy.mkv", 0, "999", 50000, "1", "no", mockStreams);
-        wait(200);
         
         var audioBtn = findChild(pv, "playerAudioButton");
         var subBtn = findChild(pv, "playerSubtitleButton");
         
-        // ToolTip text verification (since ToolTip is attached we might need to access it differently, but QML test runner can read bindings)
-        // Wait, ToolTip attached properties in C++ test runner might be tricky to query directly via child. Let"s just test menu items instead!
-        
         var audioMenu = findChild(pv, "playerAudioMenu");
         var subMenu = findChild(pv, "playerSubtitleMenu");
+        tryVerify(function() { return audioMenu.count >= 1 && subMenu.count >= 1; }, 2000, "Menus should populate");
         
         var audioItem = audioMenu.itemAt(0); // The first item which corresponds to audio "1"
-        verify(audioItem.text.indexOf("✓") !== -1, "Selected audio item should have checkmark. Actual: " + audioItem.text);
+        tryVerify(function() { return audioItem.text.indexOf("✓") !== -1; }, 2000, "Selected audio item should have checkmark. Actual: " + audioItem.text);
         
         var noneSubItem = subMenu.itemAt(0); // The None item which corresponds to "no"
-        verify(noneSubItem.text.indexOf("✓") !== -1, "Selected None subtitle item should have checkmark. Actual: " + noneSubItem.text);
+        tryVerify(function() { return noneSubItem.text.indexOf("✓") !== -1; }, 2000, "Selected None subtitle item should have checkmark. Actual: " + noneSubItem.text);
         
         pv.destroy();
     }
@@ -355,23 +342,18 @@ FlexMainTestCase {
         
         // Initial play sets to auto
         pv.playMedia("dummy.mkv", 0, "999", 50000, "auto", "no", mockStreams);
-        wait(200);
         
         var mpvObj = findChild(pv, "mpvObject");
         verify(mpvObj !== null, "mpvObject should exist");
-        
+        var audioMenu = findChild(pv, "playerAudioMenu");
+        tryVerify(function() { return audioMenu !== null && audioMenu.count >= 1; }, 2000, "Audio menu should populate");
 
         mpvObj.aid = "1";
         
-        wait(100);
+        tryCompare(pv, "currentAudioId", "1", 2000, "currentAudioId should be updated to match mpv internal selection");
         
-        verify(pv.currentAudioId === "1", "currentAudioId should be updated to match mpv internal selection");
-        
-        var audioBtn = findChild(pv, "playerAudioButton");
-        var audioMenu = findChild(pv, "playerAudioMenu");
         var audioItem = audioMenu.itemAt(0); // Item for "1"
-        
-        verify(audioItem.text.indexOf("✓") !== -1, "Selected audio item should have checkmark. Actual: " + audioItem.text);
+        tryVerify(function() { return audioItem.text.indexOf("✓") !== -1; }, 2000, "Selected audio item should have checkmark. Actual: " + audioItem.text);
         
         pv.destroy();
     }
@@ -390,7 +372,6 @@ FlexMainTestCase {
         ];
         
         pv.playMedia("dummy.mkv", 0, "999", 50000, "1", "no", mockStreams);
-        wait(200);
         
         var audioMenu = findChild(pv, "playerAudioMenu");
         var subMenu = findChild(pv, "playerSubtitleMenu");
@@ -398,8 +379,8 @@ FlexMainTestCase {
         verify(audioMenu !== null, "Audio menu should exist");
         verify(subMenu !== null, "Subtitle menu should exist");
         
-        verify(audioMenu.count === 2, "Audio menu should have 2 items");
-        verify(subMenu.count === 3, "Subtitle menu should have 3 items (including None)");
+        tryCompare(audioMenu, "count", 2, 2000, "Audio menu should have 2 items");
+        tryCompare(subMenu, "count", 3, 2000, "Subtitle menu should have 3 items (including None)");
         
         verify(pv.currentAudioId === "1", "Default audio ID should be 1");
         verify(pv.currentSubId === "no", "Default subtitle ID should be no");
@@ -420,12 +401,11 @@ FlexMainTestCase {
         }
         verify(audioItem1 !== null, "Should find English audio item");
         audioItem1.clicked();
-        wait(100);
         
-        verify(pv.currentAudioId === "2", "currentAudioId should update to 2");
+        tryCompare(pv, "currentAudioId", "2", 2000, "currentAudioId should update to 2");
         var mpvObj = findChild(pv, "mpvObject");
-        verify(mpvObj.aid === "2", "mpvObject.aid should be explicitly updated to 2");
-        verify(audioItem1.text.indexOf("✓") !== -1, "Newly selected audio item should be visually selected");
+        tryCompare(mpvObj, "aid", "2", 2000, "mpvObject.aid should be explicitly updated to 2");
+        tryVerify(function() { return audioItem1.text.indexOf("✓") !== -1; }, 2000, "Newly selected audio item should be visually selected");
         
         var subItem1 = null;
         for (var i = 0; i < subMenu.count; i++) {
@@ -437,11 +417,10 @@ FlexMainTestCase {
         }
         verify(subItem1 !== null, "Should find Russian subtitle item");
         subItem1.clicked();
-        wait(100);
         
-        verify(pv.currentSubId === "1", "currentSubId should update to 1");
-        verify(mpvObj.sid === "1", "mpvObject.sid should be explicitly updated to 1");
-        verify(subItem1.text.indexOf("✓") !== -1, "Newly selected subtitle item should be visually selected");
+        tryCompare(pv, "currentSubId", "1", 2000, "currentSubId should update to 1");
+        tryCompare(mpvObj, "sid", "1", 2000, "mpvObject.sid should be explicitly updated to 1");
+        tryVerify(function() { return subItem1.text.indexOf("✓") !== -1; }, 2000, "Newly selected subtitle item should be visually selected");
         
         pv.destroy();
     }
@@ -550,7 +529,6 @@ FlexMainTestCase {
         
         // In headless mode, wait for duration
         tryVerify(function() { return mpvObject.duration > 0; }, 15000, "Playback should start")
-        wait(500)
         
         var pos1 = mpvObject.position;
         console.log("Current MPV Position: " + pos1)
@@ -559,8 +537,10 @@ FlexMainTestCase {
         
         // Stop playback
         var backButton = findChild(playerView, "backButton")
+        mpvObject.paused = true
+        tryCompare(backButton, "visible", true, 2000)
         mouseClick(backButton)
-        wait(500)
+        tryCompare(playerView, "visible", false, 5000)
         
         // Play without an offset
         console.log("Starting playback with 0ms offset")
@@ -568,7 +548,6 @@ FlexMainTestCase {
         playerView.playMedia("https://127.0.0.1:32400/library/parts/2/file.mkv", 0, "2", 10000, "auto", "no", [])
         
         tryVerify(function() { return mpvObject.duration > 0; }, 15000, "Playback should start")
-        wait(500)
         
         var pos2 = mpvObject.position;
         console.log("Second MPV Position: " + pos2)
@@ -600,8 +579,7 @@ FlexMainTestCase {
         console.log("Starting playback with 0ms offset")
         playerView.playMedia("https://127.0.0.1:32400/library/parts/2/file.mkv", 0, "999", 5400000, "auto", "no", [])
         
-        tryVerify(function() { return mpvObject.duration > 0; }, 15000, "Playback should start")
-        wait(500) // Let it play a little bit
+        tryVerify(function() { return mpvObject.duration > 0 && mpvObject.position > 0; }, 15000, "Playback should advance past 0")
         
         var spy = Qt.createQmlObject('import QtTest; SignalSpy {}', mainWindow);
         spy.target = playerView;

@@ -200,16 +200,18 @@ FlexMainTestCase {
         verify(existingPlaylistsView !== null, "existingPlaylistsView must exist");
 
         var eplModel = existingPlaylistsView.model;
-        tryCompare(eplModel, "count", 5, 5000, "existing playlists model should have 5 items");
+        // Stateful POST /playlists adds "New UI Test Playlist" on top of the 5 base audio playlists
+        tryCompare(eplModel, "count", 6, 5000, "existing playlists model should have 6 items after creating one");
 
         var lastItemIdx = eplModel.count - 1;
+        compare(eplModel.get(lastItemIdx).title, "New UI Test Playlist", "Newly created playlist must appear in list");
         var pOpt = null;
         tryVerify(function() {
             existingPlaylistsView.forceLayout();
             existingPlaylistsView.positionViewAtIndex(lastItemIdx, ListView.Visible);
             pOpt = existingPlaylistsView.itemAtIndex(lastItemIdx);
             return pOpt !== null && pOpt.height > 0 && pOpt.visible;
-        }, 3000, "5th item must exist and be physically visible");
+        }, 3000, "Newly created playlist item must exist and be physically visible");
 
         pOpt.clicked();
 

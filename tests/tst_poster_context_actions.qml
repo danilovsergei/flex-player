@@ -499,7 +499,7 @@ TestCase {
         resetMockState("/tests/reset_watched", "/tests/watched_state", function(s) { return s.watchedOverrideCount === 0 }, "Initial reset watched")
         resetMockState("/tests/reset_unmatched", "/tests/unmatch_state", function(s) { return s.unmatchedCount === 0 && s.matchedOverrideCount === 0 }, "Initial reset unmatched")
         app.startupLogic()
-        wait(200)
+        tryVerify(function() { return app.controller.connectionManager.activeUrl !== ""; }, 5000, "Connection manager should resolve")
 
         app.loadLibraryContent("1", "Test Movies", "movie", "https://127.0.0.1:32400", "omv_1", "mocktoken", "omv")
         app.currentTab = 1
@@ -578,7 +578,7 @@ TestCase {
         verify(pollTimer !== null)
         pollTimer.pollIntervalMs = 50
         app.startupLogic()
-        wait(200)
+        tryVerify(function() { return app.controller.connectionManager.activeUrl !== ""; }, 5000, "Connection manager should resolve")
 
         app.openCollection("302", "https://127.0.0.1:32400", "mocktoken")
         var collectionView = findChild(app, "collectionMoviesView")
@@ -647,7 +647,7 @@ TestCase {
     function test_poster_menu_mutation_failure_shows_error_toast_and_re_enables_item() {
         usesMockServer = true
         app.startupLogic()
-        wait(200)
+        tryVerify(function() { return app.controller.connectionManager.activeUrl !== ""; }, 5000, "Connection manager should resolve")
 
         var failModel = Qt.createQmlObject('import QtQuick; ListModel { ListElement { ratingKey: "998"; type: "movie"; title: "Failing Movie"; guid: "plex://movie/998"; year: 2026; thumbUrl: ""; mediaUrl: ""; viewOffset: 0; duration: 60000; isWatched: false; smart: false; parentTitle: ""; grandparentTitle: ""; parentIndex: 0; index: 0; childCount: 0; leafCount: 0; viewedLeafCount: 0; serverUrl: "https://127.0.0.1:32400"; serverToken: "mocktoken"; content: "" } }', app)
         var collectionView = findChild(app, "collectionMoviesView")

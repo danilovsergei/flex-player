@@ -152,7 +152,7 @@ FlexMainTestCase {
         triggerF5();
         verifyToast();
         tryVerify(function() { return treeView.count > 0; }, 5000, "Music Folders reloaded after F5");
-        wait(100);
+        waitForRendering(treeView);
         compare(treeView.count, initialCount, "F5 in Music Folders must not duplicate root folders");
     }
 

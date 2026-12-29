@@ -85,6 +85,10 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
                         "duration": 100000,
                         "Media": [{"Part": [{"file": "/media/appended.mp3"}]}],
                     })
+                for pl in state.CREATED_PLAYLISTS:
+                    if pl["ratingKey"] == pid:
+                        pl["leafCount"] = len(state.PLAYLIST_ITEMS[pid])
+                        break
             state.send_json(self, 200, b"{}")
             return
 
@@ -270,15 +274,59 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
 
         if path == "/library/collections":
             col_title = query.get("title", [""])[0]
+            is_smart = query.get("smart", ["0"])[0] == "1"
+            content_uri = query.get("uri", [""])[0]
+            metadata = []
             if col_title:
                 found_id = str(state.NEXT_COLLECTION_ID)
-                state.COLLECTIONS[found_id] = {"title": col_title, "items": []}
+                state.COLLECTIONS[found_id] = {
+                    "title": col_title,
+                    "items": [],
+                    "smart": is_smart,
+                    "content": content_uri,
+                }
                 state.NEXT_COLLECTION_ID += 1
-            state.send_json(self, 200, b"{}")
+                metadata.append({
+                    "ratingKey": found_id,
+                    "title": col_title,
+                    "type": "collection",
+                    "smart": is_smart,
+                    "content": content_uri,
+                })
+            state.send_json(self, 200, {"MediaContainer": {"size": len(metadata), "Metadata": metadata}})
             return
 
         if path == "/playlists":
-            state.send_json(self, 200, b"{}")
+            pl_title = query.get("title", [""])[0]
+            pl_type = query.get("type", ["audio"])[0]
+            is_smart = query.get("smart", ["0"])[0] == "1"
+            uri = query.get("uri", [""])[0]
+            items = []
+            if uri:
+                keys_str = uri.split("/")[-1]
+                for k in keys_str.split(","):
+                    if k:
+                        items.append({
+                            "ratingKey": k,
+                            "title": "Track " + k,
+                            "parentTitle": "Mock Album",
+                            "grandparentTitle": "Mock Artist",
+                            "type": "track",
+                            "duration": 180000,
+                            "Media": [{"Part": [{"file": f"/media/{k}.mp3"}]}],
+                        })
+            new_id = f"p{state.NEXT_PLAYLIST_ID}"
+            state.NEXT_PLAYLIST_ID += 1
+            entry = {
+                "ratingKey": new_id,
+                "title": pl_title or f"Playlist {new_id}",
+                "playlistType": pl_type,
+                "leafCount": len(items),
+                "smart": is_smart,
+            }
+            state.CREATED_PLAYLISTS.append(entry)
+            state.PLAYLIST_ITEMS[new_id] = items
+            state.send_json(self, 200, {"MediaContainer": {"size": 1, "Metadata": [entry]}})
             return
 
         state.send_json(self, 404, {"error": f"Unknown POST endpoint: {path}"})

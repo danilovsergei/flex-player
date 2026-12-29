@@ -78,10 +78,11 @@ TestCase {
         
         app.width = 800
         app.height = 600
-        wait(200)
-        
-        verify(Math.abs(spinner.x - (player.width - spinner.width) / 2) < 5)
-        verify(Math.abs(spinner.y - (player.height - spinner.height) / 2) < 5)
+        waitForRendering(app.contentItem)
+        tryVerify(function() {
+            return Math.abs(spinner.x - (player.width - spinner.width) / 2) < 5 &&
+                   Math.abs(spinner.y - (player.height - spinner.height) / 2) < 5
+        }, 2000, "Spinner should stay centered after resize")
     }
 }
 

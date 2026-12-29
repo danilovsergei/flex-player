@@ -387,8 +387,8 @@ FlexMainTestCase {
 
     function test_69_sidebar_multi_server_click_routing() {
         var fakeEnabled = {
-            "server1_100": { "id": "100", "type": "movie", "title": "Movies S1", "serverName": "Server 1", "serverUrl": "http://10.0.0.1:32400" },
-            "server2_200": { "id": "200", "type": "movie", "title": "Movies S2", "serverName": "Server 2", "serverUrl": "http://10.0.0.2:32400" }
+            "server1_100": { "id": "100", "type": "movie", "title": "Movies S1", "serverName": "Server 1", "serverUrl": "http://192.0.2.101:32400" },
+            "server2_200": { "id": "200", "type": "movie", "title": "Movies S2", "serverName": "Server 2", "serverUrl": "http://198.51.100.102:32400" }
         };
         mainWindow.appSettings.enabledLibraries = JSON.stringify(fakeEnabled);
         mainWindow.appSettings.serverList = JSON.stringify([{name: "Server 1", enabled: true, connections: [{address: "127.0.0.1", port: 32400, local: true}]}, {name: "Server 2", enabled: true, connections: [{address: "127.0.0.1", port: 32401, local: true}]}]);

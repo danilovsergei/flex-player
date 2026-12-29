@@ -65,7 +65,7 @@ TestCase {
             rl.visible = true;
             tryCompare(rl, "visible", true, 5000);
         }
-        wait(200);
+        waitForRendering(view);
     }
 
     

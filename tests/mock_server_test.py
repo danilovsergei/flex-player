@@ -117,8 +117,23 @@ class MockServerUnmatchTest(unittest.TestCase):
         status, _ = self._call("GET", "/:/timeline?ratingKey=100&state=playing")
         self.assertEqual(status, 200)
 
-        status, _ = self._call("POST", "/playlists?type=audio&title=Mix")
+        status, pl_body = self._call("POST", "/playlists?type=audio&title=Mix&uri=server%3A%2F%2Fmock%2Fcom.plexapp.plugins.library%2Flibrary%2Fmetadata%2F701%2C702")
         self.assertEqual(status, 200)
+        created = pl_body["MediaContainer"]["Metadata"][0]
+        self.assertEqual(created["title"], "Mix")
+        self.assertEqual(created["leafCount"], 2)
+        new_pid = created["ratingKey"]
+
+        _, listed = self._call("GET", "/playlists")
+        self.assertIn(new_pid, [p["ratingKey"] for p in listed["MediaContainer"]["Metadata"]])
+        _, items_body = self._call("GET", f"/playlists/{new_pid}/items")
+        self.assertEqual([it["ratingKey"] for it in items_body["MediaContainer"]["Metadata"]], ["701", "702"])
+
+        status, col_body = self._call("POST", "/library/collections?title=SmartMix&smart=1&uri=library%3A%2F%2Fsection%2F1")
+        self.assertEqual(status, 200)
+        col_meta = col_body["MediaContainer"]["Metadata"][0]
+        self.assertTrue(col_meta["smart"])
+        self.assertEqual(col_meta["content"], "library://section/1")
 
         self.assertGreater(len(state.PLAYLIST_ITEMS["p1"]), 0)
         status, _ = self._call("DELETE", "/playlists/p1/items")

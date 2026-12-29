@@ -474,7 +474,9 @@ FlexMainTestCase {
                                 var parsed = JSON.parse(body);
                                 var items = (parsed.MediaContainer && parsed.MediaContainer.Metadata) ? parsed.MediaContainer.Metadata : [];
                                 foundKeys = items.map(function(it) { return String(it.ratingKey); });
-                            } catch (e) {}
+                            } catch (e) {
+                                console.warn("Failed to parse playlist items JSON in test:", e);
+                            }
                         }
                         done = true;
                     }

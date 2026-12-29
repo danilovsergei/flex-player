@@ -54,8 +54,7 @@ TestCase {
 
         var player = findChild(app, "playerView")
         player.visible = true
-        
-        wait(200)
+        tryCompare(player, "visible", true, 2000)
         
         console.log("TEST: Setting videoIsHdr to true")
         player.mpvObject.videoIsHdr = true
@@ -65,13 +64,10 @@ TestCase {
 
         console.log("TEST: Clicking back button")
         player.mpvObject.paused = true
-        wait(200)
         var backBtn = findChild(player, "backButton")
-        if (backBtn !== null) {
-            backBtn.clicked() // Explicitly trigger signal
-        } else {
-            player.visible = false;
-        }
+        verify(backBtn !== null, "Player backButton should exist")
+        tryCompare(backBtn, "visible", true, 2000)
+        backBtn.clicked()
         
         tryCompare(spy, "count", 2, 5000)
         compare(spy.signalArguments[1][0], "MOCK_HDR_OFF")
@@ -85,8 +81,8 @@ TestCase {
         compare(spy.signalArguments[2][0], "MOCK_HDR_ON")
         
         player.mpvObject.paused = true
-        wait(200)
-        if (backBtn !== null) { backBtn.clicked() }
+        tryCompare(backBtn, "visible", true, 2000)
+        backBtn.clicked()
         tryCompare(spy, "count", 4, 5000)
         compare(spy.signalArguments[3][0], "MOCK_HDR_OFF")
     }

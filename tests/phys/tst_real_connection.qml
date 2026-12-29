@@ -12,7 +12,6 @@ TestCase {
     Component {
         id: appComponent
         Main {
-            // NOT setting isTestMode: true, so it loads real config.ini!
         }
     }
 
@@ -48,14 +47,13 @@ TestCase {
         console.log("Active URL is now: " + cm.activeUrl)
         
         settingsWindow.visible = true
-        wait(500)
+        tryCompare(settingsWindow, "visible", true, 2000)
         
         tryCompare(settingsWindow, "connectionState", 2, 5000)
         verify(cm.activeUrl.length > 0, "Should resolve an active Plex server URL")
         
         settingsWindow.openTab(1)
-        wait(1000)
-        verify(app.appSettings.enabledLibraries !== "{}", "enabledLibraries should be updated")
+        tryVerify(function() { return app.appSettings.enabledLibraries !== "{}"; }, 5000, "enabledLibraries should be updated")
         
         var allLibsModel = app.controller.allLibrariesModel
         console.log("Waiting for libraries to fetch...")
@@ -69,7 +67,11 @@ TestCase {
         
         var map = Object.assign({}, librariesTabCol.localLibrariesMap)
         var servers = []
-        try { servers = JSON.parse(app.appSettings.serverList || "[]") } catch (e) {}
+        try {
+            servers = JSON.parse(app.appSettings.serverList || "[]")
+        } catch (e) {
+            console.warn("Failed to parse serverList JSON in test:", e)
+        }
         var primaryServerName = (servers.length > 0 && servers[0].name) ? servers[0].name : "primary"
         map["1"] = { "type": "movie", "title": "Movies", "serverName": primaryServerName }
         librariesTabCol.localLibrariesMap = map
@@ -82,11 +84,8 @@ TestCase {
         saveBtn.clicked()
         console.log("After save: " + app.appSettings.enabledLibraries)
         
-        // Force startupLogic since it might be skipped if isTestEnvironment is somehow true
         app.startupLogic()
-        
-        wait(1000)
-        verify(app.appSettings.enabledLibraries !== "{}", "enabledLibraries should be updated")
+        tryVerify(function() { return app.appSettings.enabledLibraries !== "{}"; }, 5000, "enabledLibraries should be updated")
         
         console.log("Checking if movies are loaded...")
         
@@ -124,7 +123,7 @@ TestCase {
         
         var playBtn = findChild(movieDetailsView, "detailsPlayButton");
         tryVerify(function() { return playBtn !== null; }, 5000, "Play btn should exist");
-        if (playBtn !== null) { playBtn.clicked(); }
+        playBtn.clicked();
         
         var playerView = findChild(app, "playerView")
         verify(playerView !== null)
@@ -134,11 +133,7 @@ TestCase {
         verify(mpvItem !== null)
         
         tryVerify(function() { return mpvItem.duration > 0; }, 25000, "Playback should start (duration > 0)")
-        
-        console.log("Waiting a few seconds of playback...")
-        wait(5000)
-        
-        tryVerify(function() { return mpvItem.position > 1; }, 5000, "Playback position should advance")
+        tryVerify(function() { return mpvItem.position > 1; }, 10000, "Playback position should advance")
         
         console.log("Playback works on real server!")
         
@@ -162,10 +157,10 @@ TestCase {
         verify(settingsWindow !== null)
         
         settingsWindow.visible = true
-        wait(500)
+        tryCompare(settingsWindow, "visible", true, 2000)
         
         settingsWindow.openTab(1)
-        wait(1000)
+        tryVerify(function() { return settingsWindow.localServersList && settingsWindow.localServersList.length > 0; }, 10000, "Server list should load")
         
         console.log("Looking for a shared server in the server list...")
         var list = settingsWindow.localServersList;
@@ -237,7 +232,7 @@ TestCase {
         
         console.log("Saved shared library to appSettings")
         app.startupLogic()
-        wait(1000)
+        tryVerify(function() { return findChild(app, "homeView") !== null; }, 5000, "homeView should exist")
         
         var mainContent = findChild(app, "homeView")
         verify(mainContent !== null, "homeView should exist")
@@ -284,7 +279,7 @@ TestCase {
         
         var playBtn = findChild(movieDetailsView, "detailsPlayButton");
         tryVerify(function() { return playBtn !== null; }, 5000, "Play btn should exist");
-        if (playBtn !== null) { playBtn.clicked(); }
+        playBtn.clicked();
         
         var playerView = findChild(app, "playerView")
         verify(playerView !== null)
@@ -294,11 +289,7 @@ TestCase {
         verify(mpvItem !== null)
         
         tryVerify(function() { return mpvItem.duration > 0; }, 25000, "Playback should start on shared library (duration > 0)")
-        
-        console.log("Waiting a few seconds of shared playback...")
-        wait(5000)
-        
-        tryVerify(function() { return mpvItem.position > 1; }, 5000, "Playback position should advance on shared library")
+        tryVerify(function() { return mpvItem.position > 1; }, 10000, "Playback position should advance on shared library")
         
         console.log("Shared playback works perfectly!")
     }
@@ -338,8 +329,6 @@ TestCase {
         
         // Simulate click
         mouseClick(sharedButton)
-        wait(1000)
-        
         tryVerify(function() { return app.currentTab === 1; }, 5000, "Should have navigated to Library Tab")
         
         
@@ -372,7 +361,7 @@ TestCase {
         
         var playBtn = findChild(movieDetailsView, "detailsPlayButton");
         tryVerify(function() { return playBtn !== null; }, 5000, "Play btn should exist");
-        if (playBtn !== null) { playBtn.clicked(); }
+        playBtn.clicked();
         
         var playerView = findChild(app, "playerView")
         verify(playerView !== null)
@@ -382,11 +371,7 @@ TestCase {
         verify(mpvItem !== null)
         
         tryVerify(function() { return mpvItem.duration > 0; }, 25000, "Playback should start on shared library from Library View (duration > 0)")
-        
-        console.log("Waiting a few seconds of shared playback...")
-        wait(5000)
-        
-        tryVerify(function() { return mpvItem.position > 1; }, 5000, "Playback position should advance on shared library from Library View")
+        tryVerify(function() { return mpvItem.position > 1; }, 10000, "Playback position should advance on shared library from Library View")
         
         console.log("Shared playback from Library Page works perfectly!")
     }
@@ -582,21 +567,19 @@ TestCase {
         verify(sharedButton !== null, "Could not find the shared Movies library button in the Sidebar");
         console.log("Found Shared button, forcing library load: " + sharedButton.mServerUrl)
         app.loadLibraryContent(sharedButton.mId, sharedButton.mTitle, sharedButton.mType, sharedButton.mServerUrl, sharedButton.mUniqueId, sharedButton.mServerToken)
-        wait(1000)
-        
+        tryVerify(function() { return findChild(recommendView, "libraryTab") !== null; }, 5000, "libraryTab should exist")
         var libraryTab = findChild(recommendView, "libraryTab")
-        verify(libraryTab !== null, "libraryTab should exist")
         
         // Ensure we are on the Library tab
         app.currentTab = 1
         recommendView.libraryTab = 2 // 0: Recommend, 1: Collections, 2: Library
-        wait(500)
         var browserView = findChild(app, "libraryBrowserView")
         verify(browserView !== null, "libraryBrowserView should exist")
+        tryCompare(recommendView, "libraryTab", 2, 2000)
         
         browserView.unwatchedFilterActive = true;
         browserView.applyFilters()
-        wait(500)
+        waitForRendering(browserView)
         
         var saveAsBtn = findChild(browserView, "saveAsBtn")
         verify(saveAsBtn !== null, "saveAsBtn should exist in the DOM")
@@ -622,16 +605,14 @@ TestCase {
         }
         verify(primaryMoviesButton !== null, "Could not find the primary Movies library button");
         app.loadLibraryContent(primaryMoviesButton.mId, primaryMoviesButton.mTitle, primaryMoviesButton.mType, primaryMoviesButton.mServerUrl, primaryMoviesButton.mUniqueId, primaryMoviesButton.mServerToken)
-        wait(1000)
-        
         app.currentTab = 1
         var recommendView = findChild(app, "libraryView")
         recommendView.libraryTab = 0
-        wait(500)
-        
-        // 1. Play something with an offset (from Continue Watching)
+        tryVerify(function() {
+            var cw = findChild(recommendView, "continueWatchingListLib")
+            return cw !== null && cw.count > 0 && app.controller.libraryDeckModel.rowCount() > 0
+        }, 10000, "Continue Watching should load items")
         var cwList = findChild(recommendView, "continueWatchingListLib")
-        verify(cwList !== null && cwList.count > 0, "Continue Watching should have items")
         
         var firstCW = cwList.contentItem.children[0]
         var movieDataCW = app.controller.libraryDeckModel.get(0)
@@ -645,9 +626,8 @@ TestCase {
         
         app.controller.apiClient.fetchItemDetails(mUrl, mToken, movieDataCW.ratingKey)
         app.currentTab = 3
-        wait(1000)
-        
         var movieDetailsView = findChild(app, "movieDetailsView")
+        tryVerify(function() { return movieDetailsView.detailsData && movieDetailsView.detailsData.ratingKey === movieDataCW.ratingKey; }, 10000, "CW details should load")
         var playBtn = findChild(movieDetailsView, "detailsPlayButton")
         playBtn.clicked()
         
@@ -655,17 +635,15 @@ TestCase {
         tryVerify(function() { return playerView.visible; }, 5000, "Player should be visible")
         
         var mpvItem = findChild(playerView, "mpvObject")
-        tryVerify(function() { return mpvItem.duration > 0; }, 15000, "Playback should start")
-        wait(1000)
+        tryVerify(function() { return mpvItem.duration > 0 && mpvItem.position > (cwOffsetSecs - 5); }, 15000, "Playback should start near the offset")
         
         var pos1 = mpvItem.position;
         console.log("Current MPV Position: " + pos1)
-        verify(pos1 > (cwOffsetSecs - 5), "Playback should start near the offset")
         
         // Stop playback
         findChild(playerView, "backButton").clicked()
         app.currentTab = 1
-        wait(500)
+        tryCompare(app, "currentTab", 1, 2000)
         
         // 2. Play something WITHOUT an offset (from Recently Added)
         var raList = findChild(recommendView, "recentlyAddedListLib")
@@ -685,14 +663,13 @@ TestCase {
         
         app.controller.apiClient.fetchItemDetails(mUrl, mToken, movieDataRA.ratingKey)
         app.currentTab = 3
-        wait(1000)
+        tryVerify(function() { return movieDetailsView.detailsData && movieDataRA.ratingKey === movieDetailsView.detailsData.ratingKey; }, 10000, "Unwatched movie details should load")
         
         playBtn = findChild(movieDetailsView, "detailsPlayButton")
         playBtn.clicked()
         
         tryVerify(function() { return playerView.visible; }, 5000, "Player should be visible")
-        tryVerify(function() { return mpvItem.duration > 0; }, 15000, "Playback should start")
-        wait(1000)
+        tryVerify(function() { return mpvItem.duration > 0 && mpvItem.position > 0; }, 15000, "Playback should start")
         
         var pos2 = mpvItem.position;
         console.log("Second MPV Position: " + pos2)

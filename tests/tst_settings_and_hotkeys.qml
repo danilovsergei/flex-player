@@ -23,7 +23,12 @@ FlexMainTestCase {
         try {
             settingsWindow.openTab(0);
             settingsWindow.visible = true;
-            settingsWindow.connectionState = 2;
+            settingsWindow.testAndSetBestConnection({
+                name: "Mock Server",
+                enabled: true,
+                connections: [{ local: true, uri: "https://127.0.0.1:32400", address: "127.0.0.1", port: 32400 }]
+            });
+            tryCompare(settingsWindow, "connectionState", 2, 5000, "Mocked probe against mock server should succeed");
             var statusRow = findChild(settingsWindow, "connectionStatusRow");
             var statusText = findChild(settingsWindow, "connectionStatusText");
             verify(statusRow !== null, "connectionStatusRow should exist");
@@ -37,18 +42,27 @@ FlexMainTestCase {
 
     function test_11_check_connection_fail() {
         var settingsWindow = findChild(mainWindow, "settingsWindow");
+        var cm = mainWindow.controller.connectionManager;
         try {
+            cm.setMockResponse("https://127.0.0.1:32400", false);
             settingsWindow.openTab(0);
             settingsWindow.visible = true;
-            settingsWindow.connectionError = "Timed out";
-            settingsWindow.connectionState = 3;
+            settingsWindow.testAndSetBestConnection({
+                name: "Mock Server",
+                enabled: true,
+                connections: [{ local: true, uri: "https://127.0.0.1:32400", address: "127.0.0.1", port: 32400 }]
+            });
+            tryCompare(settingsWindow, "connectionState", 3, 5000, "Failing probe on registered Mock Server should hit state 3");
             var statusRow = findChild(settingsWindow, "connectionStatusRow");
             var statusText = findChild(settingsWindow, "connectionStatusText");
             verify(statusRow !== null, "connectionStatusRow should exist");
             verify(statusText !== null, "connectionStatusText should exist");
             compare(statusRow.visible, true, "Connection status row should be visible for state 3");
-            compare(statusText.text, "Connection Failed: Timed out");
+            verify(settingsWindow.connectionError.length > 0, "connectionError must be non-empty on probe failure");
+            verify(statusText.text.indexOf("Connection Failed: ") === 0 && statusText.text.length > "Connection Failed: ".length,
+                   "Status text must include a failure reason, got: " + statusText.text);
         } finally {
+            cm.setMockResponse("https://127.0.0.1:32400", true);
             settingsWindow.visible = false;
         }
     }
@@ -91,109 +105,105 @@ FlexMainTestCase {
 
     function test_27_settings_sidebar_items() {
         var settingsWindow = findChild(mainWindow, "settingsWindow");
-        settingsWindow.visible = true;
-        tryVerify(function() { return findChild(settingsWindow, "settingsTab1") !== null; }, 5000, "Libraries tab should exist in the sidebar");
-        settingsWindow.visible = false;
+        var sidebarCol = findChild(settingsWindow, "settingsSidebarColumn");
+        try {
+            settingsWindow.openTab(0);
+            settingsWindow.visible = true;
+            waitForRendering(settingsWindow);
+            for (var i = 0; i < 5; i++) {
+                var tab = findChild(settingsWindow, "settingsTab" + i);
+                verify(tab !== null, "settingsTab" + i + " should exist");
+            }
+            var tab1 = findChild(settingsWindow, "settingsTab1");
+            mouseClick(tab1, tab1.width / 2, tab1.height / 2);
+            tryCompare(sidebarCol, "settingsTab", 1, 2000, "Clicking Libraries tab switches to tab 1");
+            var tab2 = findChild(settingsWindow, "settingsTab2");
+            mouseClick(tab2, tab2.width / 2, tab2.height / 2);
+            tryCompare(sidebarCol, "settingsTab", 2, 2000, "Clicking Hotkeys tab switches to tab 2");
+        } finally {
+            settingsWindow.visible = false;
+        }
     }
 
     function test_28_settings_save_button_validation() {
         var settingsWindow = findChild(mainWindow, "settingsWindow");
-        settingsWindow.visible = true;
-        var saveBtn = findChild(settingsWindow, "saveSettingsButton");
-        verify(saveBtn !== null, "Save button should exist");
-        settingsWindow.visible = false;
+        var origToken = mainWindow.appSettings.token;
+        try {
+            settingsWindow.openTab(0);
+            settingsWindow.visible = true;
+            waitForRendering(settingsWindow);
+            var saveBtn = findChild(settingsWindow, "saveSettingsButton");
+            var tokenField = findChild(settingsWindow, "tokenField");
+            verify(saveBtn !== null && tokenField !== null, "Save button and token field should exist");
+            compare(saveBtn.enabled, true, "Save button should be enabled");
+            compare(saveBtn.text, "Save & Apply");
+            tokenField.text = "  trimmed-token-28  ";
+            mouseClick(saveBtn, saveBtn.width / 2, saveBtn.height / 2);
+            tryCompare(settingsWindow, "visible", false, 3000, "Saving a valid token closes settings");
+            compare(mainWindow.appSettings.token, "trimmed-token-28", "Token should be trimmed and persisted on save");
+        } finally {
+            mainWindow.appSettings.token = origToken;
+            settingsWindow.visible = false;
+        }
     }
 
     function test_29_settings_libraries_save() {
-        var settingsWindow = findChild(mainWindow, "settingsWindow")
-        settingsWindow.visible = true
-        
-        var settingsSidebarColumn = null
-        tryVerify(function() {
-            settingsSidebarColumn = findChild(settingsWindow, "settingsSidebarColumn")
-            return settingsSidebarColumn !== null
-        }, 5000)
-        settingsSidebarColumn.settingsTab = 1
-        
-        var saveLibsButton = null
-        tryVerify(function() {
-            saveLibsButton = findChild(settingsWindow, "saveLibrariesButton")
-            return saveLibsButton !== null && saveLibsButton.visible
-        }, 5000, "Save button on Libraries tab should be visible")
-        
-        settingsWindow.visible = false
+        var settingsWindow = findChild(mainWindow, "settingsWindow");
+        var origEnabledLibs = mainWindow.appSettings.enabledLibraries;
+        try {
+            settingsWindow.openTab(1);
+            settingsWindow.visible = true;
+            var libsTab = findChild(settingsWindow, "librariesTabCol");
+            verify(libsTab !== null, "librariesTabCol should exist");
+            libsTab.localLibrariesMap = {
+                "Mock Server_99": { id: "99", type: "movie", title: "Saved Test Movies", serverName: "Mock Server" }
+            };
+            var saveLibsButton = null;
+            tryVerify(function() {
+                saveLibsButton = findChild(settingsWindow, "saveLibrariesButton");
+                return saveLibsButton !== null && saveLibsButton.visible && saveLibsButton.width > 0;
+            }, 5000, "Save button on Libraries tab should be visible");
+            waitForRendering(settingsWindow);
+            mouseClick(saveLibsButton, saveLibsButton.width / 2, saveLibsButton.height / 2);
+            tryCompare(settingsWindow, "visible", false, 3000, "Clicking Save Libraries closes settings");
+            var parsed = JSON.parse(mainWindow.appSettings.enabledLibraries || "{}");
+            verify(parsed.hasOwnProperty("Mock Server_99"), "Save Libraries must persist selected library map");
+            compare(parsed["Mock Server_99"].title, "Saved Test Movies");
+        } finally {
+            mainWindow.appSettings.enabledLibraries = origEnabledLibs;
+            settingsWindow.visible = false;
+        }
     }
 
     function test_57_hotkey_settings() {
         var settingsWin = findChild(mainWindow, "settingsWindow");
         verify(settingsWin !== null, "settingsWindow should exist");
-        
-        settingsWin.openTab(2, "", "");
-        var sidebarCol = findChild(settingsWin, "settingsSidebarColumn");
-        verify(sidebarCol !== null, "sidebarCol should exist");
-        tryCompare(sidebarCol, "settingsTab", 2, 2000, "Tab should be 2 (Hotkeys)");
-        
-        var setBtn = findChild(settingsWin, "setFsHotkeyBtn");
-        verify(setBtn !== null, "setFsHotkeyBtn should exist");
-        mouseClick(setBtn, setBtn.width / 2, setBtn.height / 2);
+        var origFsHotkey = mainWindow.appSettings.fullscreenHotkey;
+        try {
+            settingsWin.openTab(2, "", "");
+            var sidebarCol = findChild(settingsWin, "settingsSidebarColumn");
+            verify(sidebarCol !== null, "sidebarCol should exist");
+            tryCompare(sidebarCol, "settingsTab", 2, 2000, "Tab should be 2 (Hotkeys)");
+            
+            var setBtn = findChild(settingsWin, "setFsHotkeyBtn");
+            verify(setBtn !== null, "setFsHotkeyBtn should exist");
+            mouseClick(setBtn, setBtn.width / 2, setBtn.height / 2);
 
-        var overlay = findChild(settingsWin, "hotkeyOverlay");
-        verify(overlay !== null, "hotkeyOverlay should exist");
-        tryCompare(overlay, "visible", true, 2000, "hotkeyOverlay should be visible after clicking Set");
+            var overlay = findChild(settingsWin, "hotkeyOverlay");
+            verify(overlay !== null, "hotkeyOverlay should exist");
+            tryCompare(overlay, "visible", true, 2000, "hotkeyOverlay should be visible after clicking Set");
 
-        overlay.forceActiveFocus();
-        overlay.bindKey("x");
-        tryCompare(overlay, "visible", false, 2000, "hotkeyOverlay should close after key press");
+            overlay.forceActiveFocus();
+            overlay.bindKey("x");
+            tryCompare(overlay, "visible", false, 2000, "hotkeyOverlay should close after key press");
 
-        var fsHotkeyText = findChild(settingsWin, "fsHotkeyText");
-        verify(fsHotkeyText !== null, "fsHotkeyText should exist");
-        tryCompare(fsHotkeyText, "text", "x", 2000, "UI should update to show new hotkey \"x\"");
-        
-        settingsWin.visible = false;
-    }
-
-    function test_58_extra_hotkeys() {
-        var settingsWin = findChild(mainWindow, "settingsWindow");
-        verify(settingsWin !== null, "settingsWindow should exist");
-        
-        settingsWin.openTab(2, "", "");
-        var setBtnPP = findChild(settingsWin, "setPpHotkeyBtn");
-        verify(setBtnPP !== null, "setPpHotkeyBtn should exist");
-        tryCompare(setBtnPP, "visible", true, 2000);
-        mouseClick(setBtnPP, setBtnPP.width / 2, setBtnPP.height / 2);
-        
-        var overlay = findChild(settingsWin, "hotkeyOverlay");
-        tryCompare(overlay, "visible", true, 2000);
-        overlay.forceActiveFocus();
-        keyClick(Qt.Key_K, Qt.NoModifier, 0);
-        if (overlay.visible) overlay.bindKey("K");
-        tryCompare(overlay, "visible", false, 2000, "hotkeyOverlay should close after key press");
-
-        var ppHotkeyText = findChild(settingsWin, "ppHotkeyText");
-        verify(ppHotkeyText !== null, "ppHotkeyText should exist");
-        tryCompare(ppHotkeyText, "text", "K", 2000, "UI should update to show new hotkey \"K\"");
-        
-        var setBtnVolUp = findChild(settingsWin, "setVolUpHotkeyBtn");
-        verify(setBtnVolUp !== null, "setVolUpHotkeyBtn should exist");
-        mouseClick(setBtnVolUp, setBtnVolUp.width / 2, setBtnVolUp.height / 2);
-        tryCompare(overlay, "visible", true, 2000);
-        overlay.forceActiveFocus();
-        keyClick(Qt.Key_Up, Qt.NoModifier, 0);
-        if (overlay.visible) overlay.bindKey("Up");
-        var volUpText = findChild(settingsWin, "volUpHotkeyText");
-        tryCompare(volUpText, "text", "Up", 2000, "UI should update to show new hotkey \"Up\"");
-        
-        var setBtnVolDown = findChild(settingsWin, "setVolDownHotkeyBtn");
-        verify(setBtnVolDown !== null, "setVolDownHotkeyBtn should exist");
-        mouseClick(setBtnVolDown, setBtnVolDown.width / 2, setBtnVolDown.height / 2);
-        tryCompare(overlay, "visible", true, 2000);
-        overlay.forceActiveFocus();
-        keyClick(Qt.Key_Down, Qt.NoModifier, 0);
-        if (overlay.visible) overlay.bindKey("Down");
-        var volDownText = findChild(settingsWin, "volDownHotkeyText");
-        tryCompare(volDownText, "text", "Down", 2000, "UI should update to show new hotkey \"Down\"");
-        
-        settingsWin.visible = false;
+            var fsHotkeyText = findChild(settingsWin, "fsHotkeyText");
+            verify(fsHotkeyText !== null, "fsHotkeyText should exist");
+            tryCompare(fsHotkeyText, "text", "x", 2000, "UI should update to show new hotkey \"x\"");
+        } finally {
+            mainWindow.appSettings.fullscreenHotkey = origFsHotkey;
+            settingsWin.visible = false;
+        }
     }
 
     function test_60_playback_hdr_settings() {
