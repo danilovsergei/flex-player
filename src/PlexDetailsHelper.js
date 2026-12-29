@@ -151,3 +151,16 @@ function pickNextEpisode(episodes) {
     }
     return episodes[0];
 }
+
+function parseDetailsItem(rawJson) {
+    if (!rawJson || rawJson === "{}" || rawJson === "undefined") return null;
+    try {
+        var parsed = JSON.parse(rawJson);
+        if (parsed && parsed.MediaContainer && Array.isArray(parsed.MediaContainer.Metadata) && parsed.MediaContainer.Metadata.length > 0) {
+            return parsed.MediaContainer.Metadata[0];
+        }
+    } catch (e) {
+        return null;
+    }
+    return null;
+}

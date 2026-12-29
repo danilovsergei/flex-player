@@ -250,7 +250,6 @@ ApplicationWindow {
         }
         controller.loadLibraryContent(id, title, type, serverUrl, uniqueId, serverToken, serverName) 
     }
-    function getLibraryIcon(type) { return controller.getLibraryIcon(type) }
     function formatTime(seconds) { return controller.formatTime(seconds) }
     
     function openSearchResults() {
@@ -626,7 +625,6 @@ ApplicationWindow {
                 librariesModel: mainWindow.controller ? mainWindow.controller.homeLibrariesList : []
                 currentLibraryUniqueId: mainWindow.controller ? mainWindow.controller.currentLibraryUniqueId : ""
                 connectionManager: mainWindow.controller ? mainWindow.controller.connectionManager : null
-                iconForTypeFn: function(type) { return mainWindow.getLibraryIcon(type); }
                 onHomeRequested: {
                     if (mainWindow.currentTab === AppTabs.Home) {
                         mainWindow.refreshPage();

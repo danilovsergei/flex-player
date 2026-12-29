@@ -300,13 +300,6 @@ Item {
         }
     }
 
-    function getLibraryIcon(type) {
-        if (type === "show") return "📺"
-        if (type === "artist") return "🎵"
-        if (type === "photo") return "📷"
-        return "🎬"
-    }
-    
     function parseEnabledLibraries() {
         try {
             var raw = JSON.parse(appSettings.enabledLibraries);

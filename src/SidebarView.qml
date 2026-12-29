@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "AppTabs.js" as AppTabs
+import "LibraryIcons.js" as LibraryIcons
 import "Theme.js" as Theme
 
 Rectangle {
@@ -16,18 +17,9 @@ Rectangle {
     property var librariesModel: []
     property string currentLibraryUniqueId: ""
     property var connectionManager: null
-    property var iconForTypeFn: null
 
     signal homeRequested()
     signal librarySelected(string id, string title, string type, string serverUrl, string uniqueId, string serverToken, string serverName)
-
-    function iconFor(type) {
-        if (sidebarRoot.iconForTypeFn) return sidebarRoot.iconForTypeFn(type);
-        if (type === "movie") return "🎬";
-        if (type === "show") return "📺";
-        if (type === "artist") return "🎵";
-        return "📁";
-    }
 
     Behavior on Layout.preferredWidth {
         NumberAnimation { duration: 150 }
@@ -116,7 +108,7 @@ Rectangle {
 
                 text: {
                     var suffix = mServerName ? " (" + mServerName + ")" : "";
-                    return sidebarRoot.collapsed ? sidebarRoot.iconFor(mType) : sidebarRoot.iconFor(mType) + " " + mTitle + suffix;
+                    return sidebarRoot.collapsed ? LibraryIcons.iconForType(mType) : LibraryIcons.iconForType(mType) + " " + mTitle + suffix;
                 }
 
                 function updateServerNode() {
@@ -141,7 +133,7 @@ Rectangle {
                     text: {
                         var sName = libBtn.mServerName ? " (" + libBtn.mServerName + ")" : "";
                         var offlineStr = libBtn.isOffline ? " ❌" : "";
-                        return sidebarRoot.collapsed ? sidebarRoot.iconFor(libBtn.mType) : sidebarRoot.iconFor(libBtn.mType) + " " + libBtn.mTitle + sName + offlineStr;
+                        return sidebarRoot.collapsed ? LibraryIcons.iconForType(libBtn.mType) : LibraryIcons.iconForType(libBtn.mType) + " " + libBtn.mTitle + sName + offlineStr;
                     }
                     color: libBtn.isOffline ? Theme.textMuted : (isActiveSection ? Theme.accent : Theme.textPrimary)
                     font.pixelSize: 18

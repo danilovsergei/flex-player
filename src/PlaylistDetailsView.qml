@@ -27,27 +27,21 @@ Item {
     signal backRequested()
 
     onRawJsonChanged: {
-        if (rawJson !== "{}" && rawJson !== "undefined" && rawJson !== "") {
-            try {
-                var parsed = JSON.parse(rawJson)
-                if (parsed && parsed.MediaContainer && Array.isArray(parsed.MediaContainer.Metadata) && parsed.MediaContainer.Metadata.length > 0) {
-                    detailsData = parsed.MediaContainer.Metadata[0]
-                    fetchTracks()
-                } else {
-                    detailsData = null
-                    tracksData = null
-                    playlistQueue.playlistModel.clear()
-                }
-            } catch(e) {
-                detailsData = null
-                tracksData = null
-                playlistQueue.playlistModel.clear()
-            }
-        } else {
+        if (rawJson === "{}" || rawJson === "undefined" || rawJson === "") {
             detailsData = null
             tracksData = null
             historyStack = []
             playlistQueue.resetSession()
+            return
+        }
+        var item = PlexDetailsHelper.parseDetailsItem(rawJson)
+        if (item) {
+            detailsData = item
+            fetchTracks()
+        } else {
+            detailsData = null
+            tracksData = null
+            playlistQueue.playlistModel.clear()
         }
     }
 

@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Theme.js" as Theme
+import "LibraryIcons.js" as LibraryIcons
 import "PlexUrlHelper.js" as PlexUrlHelper
 
 ColumnLayout {
@@ -19,14 +20,6 @@ ColumnLayout {
 
     signal closeRequested()
     signal applyLibrariesRequested()
-
-    function getLibraryIcon(type) {
-        if (type === "movie") return "🎬"
-        if (type === "show") return "📺"
-        if (type === "artist") return "🎵"
-        if (type === "photo") return "📷"
-        return "📁"
-    }
 
     function loadLocalLibraries() {
         try {
@@ -293,7 +286,7 @@ ColumnLayout {
                             root.localLibrariesMap = map
                         }
                     }
-                    Text { text: root.getLibraryIcon(model.type) + " " + model.title; color: "white"; font.pixelSize: 18 }
+                    Text { text: LibraryIcons.iconForType(model.type) + " " + model.title; color: "white"; font.pixelSize: 18 }
                     Text {
                         objectName: "unsupportedWarning"
                         text: " (Not supported yet)"

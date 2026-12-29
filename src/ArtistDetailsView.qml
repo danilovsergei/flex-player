@@ -27,28 +27,22 @@ Item {
     signal backRequested()
 
     onRawJsonChanged: {
-        if (rawJson !== "{}" && rawJson !== "undefined" && rawJson !== "") {
-            try {
-                var parsed = JSON.parse(rawJson)
-                if (parsed && parsed.MediaContainer && Array.isArray(parsed.MediaContainer.Metadata) && parsed.MediaContainer.Metadata.length > 0) {
-                    detailsData = parsed.MediaContainer.Metadata[0]
-                    fetchAlbums()
-                    fetchSimilarArtists()
-                } else {
-                    detailsData = null
-                    albumsData = null
-                    similarArtistsData = null
-                }
-            } catch(e) {
-                detailsData = null
-                albumsData = null
-                similarArtistsData = null
-            }
-        } else {
+        if (rawJson === "{}" || rawJson === "undefined" || rawJson === "") {
             detailsData = null
             albumsData = null
             similarArtistsData = null
             historyStack = []
+            return
+        }
+        var item = PlexDetailsHelper.parseDetailsItem(rawJson)
+        if (item) {
+            detailsData = item
+            fetchAlbums()
+            fetchSimilarArtists()
+        } else {
+            detailsData = null
+            albumsData = null
+            similarArtistsData = null
         }
     }
 
@@ -186,24 +180,8 @@ Item {
                             }
                         }
 
-                        // Style
-                        RowLayout {
-                            spacing: 10
-                            visible: Boolean(detailsData && detailsData.Style && detailsData.Style.length > 0)
-                            Text {
-                                text: "Style:"
-                                color: Theme.textMuted
-                                font.pixelSize: 16
-                                font.bold: true
-                                Layout.alignment: Qt.AlignTop
-                            }
-                            Text {
-                                text: detailsData && detailsData.Style ? detailsData.Style.map(function(s){ return s.tag }).join(" • ") : ""
-                                color: Theme.textSecondary
-                                font.pixelSize: 16
-                                Layout.fillWidth: true
-                                wrapMode: Text.Wrap
-                            }
+                        StyleTagsRow {
+                            detailsData: root.detailsData
                         }
 
                         StarRatingControl {
