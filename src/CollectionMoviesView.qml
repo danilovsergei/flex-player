@@ -47,10 +47,11 @@ Item {
                 anchors.leftMargin: 20
                 
                 Button {
+                    id: backToCollectionsBtn
                     text: "< Back to Collections"
                     objectName: "backToCollectionsButton"
                     contentItem: Text {
-                        text: parent.text
+                        text: backToCollectionsBtn.text
                         color: root.plexOrange
                         font.pixelSize: 16
                         font.bold: true
@@ -74,17 +75,8 @@ Item {
             clip: true
             keyNavigationEnabled: false
             
-            ScrollBar.vertical: ScrollBar {
-                active: hovered || collectionMoviesGrid.moving
-                policy: ScrollBar.AsNeeded
-                background: Rectangle {
-                    color: "transparent"
-                }
-                contentItem: Rectangle {
-                    implicitWidth: 6
-                    radius: 3
-                    color: parent.active ? Theme.overlayMedium : Theme.overlaySubtle
-                }
+            ScrollBar.vertical: FlexScrollBar {
+                targetActive: collectionMoviesGrid.moving
             }
         }
     }

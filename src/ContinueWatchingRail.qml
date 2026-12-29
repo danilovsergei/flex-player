@@ -10,8 +10,11 @@ Item {
     implicitWidth: contentColumn.implicitWidth
     implicitHeight: contentColumn.implicitHeight
 
+    readonly property var _ctrl: rootApp ? rootApp.controller : null
+    readonly property var _connMgr: _ctrl ? _ctrl.connectionManager : null
+
     ServerOfflineOverlay {
-        connectionManager: cwRoot.rootApp ? cwRoot.rootApp.controller.connectionManager : null
+        connectionManager: cwRoot._connMgr
         serverName: cwRoot.serverName
     }
 
@@ -27,7 +30,7 @@ Item {
     property bool _initialized: false
 
     function updateServerNode() {
-        var cm = (rootApp && rootApp.controller) ? rootApp.controller.connectionManager : null;
+        var cm = cwRoot._connMgr;
         serverNode = (cm && serverName !== "") ? cm.getServer(serverName) : null;
     }
 
@@ -36,7 +39,7 @@ Item {
     PlexModel {
         id: delegateCwModel
         objectName: "delegateCwModel"
-        connectionManager: cwRoot.rootApp && cwRoot.rootApp.controller ? cwRoot.rootApp.controller.connectionManager : null
+        connectionManager: cwRoot._connMgr
         onModelReset: {
             if (delegateCwList.width > 0 && delegateCwList.count > 0) {
                 delegateCwList.forceLayout();
@@ -46,14 +49,14 @@ Item {
             cwRoot.railLoaded(isLatest);
         }
         onRequestFailed: function(op, status, err) {
-            if (cwRoot.rootApp && cwRoot.rootApp.controller && typeof cwRoot.rootApp.controller.handleModelRequestFailed === "function") {
-                cwRoot.rootApp.controller.handleModelRequestFailed(op, status, err);
+            if (cwRoot._ctrl && typeof cwRoot._ctrl.handleModelRequestFailed === "function") {
+                cwRoot._ctrl.handleModelRequestFailed(op, status, err);
             }
         }
     }
 
     function refresh() {
-        var cm = (rootApp && rootApp.controller) ? rootApp.controller.connectionManager : null;
+        var cm = cwRoot._connMgr;
         var primaryUrl = cm ? cm.activeUrl : "";
         var primaryToken = PlexUrlHelper.resolvePrimaryToken(cm, rootApp ? rootApp.appSettings : null);
         var overrideUrl = PlexUrlHelper.resolveNodeUrl(cm, serverName, serverUrl);
@@ -79,9 +82,10 @@ Item {
         if (_initialized) refresh();
     }
     Connections {
-        target: rootApp && rootApp.controller && rootApp.controller.connectionManager ? rootApp.controller.connectionManager : null
+        target: cwRoot._connMgr
         function onActiveUrlChanged() {
-            if (cwRoot._initialized && target && target.activeUrl !== "") {
+            var cm = cwRoot._connMgr;
+            if (cwRoot._initialized && cm && cm.activeUrl !== "") {
                 cwRoot.refresh();
             }
         }
@@ -134,84 +138,17 @@ Item {
         visible: delegateCwList.count > 0
     }
 
-    Item {
+    PosterRailList {
+        id: delegateCwList
         Layout.fillWidth: true
         Layout.preferredHeight: 330
         Layout.leftMargin: 20
         visible: delegateCwList.count > 0
-
-        ListView {
-            id: delegateCwList
-            objectName: "continueWatchingList"
-            anchors.fill: parent
-            orientation: ListView.Horizontal
-            spacing: 20
-            model: delegateCwModel
-            delegate: movieDelegate
-            clip: true
-            interactive: false
-            onWidthChanged: {
-                if (width > 0 && count > 0) {
-                    forceLayout();
-                }
-            }
-            
-            Behavior on contentX {
-                NumberAnimation { duration: 300; easing.type: Easing.InOutQuad }
-            }
-        }
-
-        HoverHandler { id: delegateCwHover }
-
-        Rectangle {
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            width: 50
-            color: delegateCwLeftHover.hovered ? Theme.scrimDark : Theme.scrimMedium
-            visible: delegateCwList.contentX > 0
-            opacity: delegateCwHover.hovered ? 1.0 : 0.0
-            Behavior on opacity { NumberAnimation { duration: 200 } }
-
-            Text {
-                anchors.centerIn: parent
-                text: "❮"
-                color: (rootApp && delegateCwLeftHover.hovered) ? rootApp.plexOrange : "white"
-                font.pixelSize: 32
-                font.bold: true
-            }
-            
-            HoverHandler { id: delegateCwLeftHover }
-            MouseArea {
-                anchors.fill: parent
-                onClicked: delegateCwList.contentX = Math.max(0, delegateCwList.contentX - 880)
-            }
-        }
-
-        Rectangle {
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            width: 50
-            color: delegateCwRightHover.hovered ? Theme.scrimDark : Theme.scrimMedium
-            visible: delegateCwList.contentWidth > delegateCwList.width && delegateCwList.contentX < (delegateCwList.contentWidth - delegateCwList.width)
-            opacity: delegateCwHover.hovered ? 1.0 : 0.0
-            Behavior on opacity { NumberAnimation { duration: 200 } }
-
-            Text {
-                anchors.centerIn: parent
-                text: "❯"
-                color: (rootApp && delegateCwRightHover.hovered) ? rootApp.plexOrange : "white"
-                font.pixelSize: 32
-                font.bold: true
-            }
-            
-            HoverHandler { id: delegateCwRightHover }
-            MouseArea {
-                anchors.fill: parent
-                onClicked: delegateCwList.contentX = Math.min(delegateCwList.contentWidth - delegateCwList.width, delegateCwList.contentX + 880)
-            }
-        }
+        listObjectName: "continueWatchingList"
+        model: delegateCwModel
+        delegate: cwRoot.movieDelegate
+        accentColor: Theme.accent
+        forceLayoutOnWidthChange: true
     }
     }
 }

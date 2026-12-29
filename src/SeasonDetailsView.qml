@@ -90,19 +90,9 @@ Item {
             spacing: 20
             z: 10
 
-            Button {
+            DetailsBackButton {
                 id: backBtn
                 objectName: "seasonDetailsBackButton"
-                text: "←"
-                font.pixelSize: 24
-                contentItem: Text {
-                    text: backBtn.text
-                    font: backBtn.font
-                    color: backBtn.hovered ? Theme.accent : "white"
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-                background: Rectangle { color: "transparent" }
                 onClicked: root.backRequested()
             }
 
@@ -310,17 +300,8 @@ Item {
             }
             clip: true
             
-            ScrollBar.vertical: ScrollBar {
-                active: hovered || episodesGrid.moving
-                policy: ScrollBar.AsNeeded
-                background: Rectangle {
-                    color: "transparent"
-                }
-                contentItem: Rectangle {
-                    implicitWidth: 6
-                    radius: 3
-                    color: parent.active ? Theme.overlayMedium : Theme.overlaySubtle
-                }
+            ScrollBar.vertical: FlexScrollBar {
+                targetActive: episodesGrid.moving
             }
             
             footer: Item {

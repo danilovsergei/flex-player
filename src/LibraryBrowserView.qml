@@ -264,20 +264,20 @@ Item {
                                 Layout.preferredHeight: contentHeight > 0 ? Math.min(contentHeight, 400) : 0
                                 clip: true
                                 boundsBehavior: Flickable.StopAtBounds
-                                ScrollBar.vertical: ScrollBar {
-                                    active: parent.hovered || parent.moving
-                                    policy: ScrollBar.AsNeeded
+                                ScrollBar.vertical: FlexScrollBar {
+                                    targetActive: availableFiltersList.moving
                                 }
                                     model: valueFiltersModel
                                     
                                     delegate: ItemDelegate {
+                                        id: availFilterDel
                                         width: implicitWidth
                                         height: visible ? 40 : 0
                                         visible: !model.added
                                         text: model.name
                                         
                                         contentItem: Text {
-                                            text: parent.text
+                                            text: availFilterDel.text
                                             color: "white"
                                             verticalAlignment: Text.AlignVCenter
                                             rightPadding: 10
@@ -285,7 +285,7 @@ Item {
                                         background: Rectangle {
                                             width: ListView.view ? ListView.view.width : 0
                                             height: visible ? 40 : 0
-                                            color: parent.hovered ? Theme.bgSelected : "transparent"
+                                            color: availFilterDel.hovered ? Theme.bgSelected : "transparent"
                                         }
                                         onClicked: {
                                             valueFiltersModel.setProperty(index, "added", true);
@@ -371,6 +371,7 @@ Item {
                 property bool hasValidAdvancedFilter: false
                 function requestApply() { 
                     var valid = false;
+                    // qmllint disable missing-property
                     for (var i = 0; i < advancedFilterRepeater.count; i++) {
                         var chip = advancedFilterRepeater.itemAt(i)
                         if (chip && (chip.currentVal !== "" || chip.isBoolean)) {
@@ -378,6 +379,7 @@ Item {
                             break;
                         }
                     }
+                    // qmllint enable missing-property
                     hasValidAdvancedFilter = valid;
                     root.applyFilters() 
                 }
@@ -466,9 +468,9 @@ Item {
                             advancedFilterRow.requestApply()
                         }
                         onRemoveClicked: {
-                            var p = parent
+                            var row = advancedFilterRow
                             advancedFiltersModel.remove(index)
-                            p.requestApply()
+                            row.requestApply()
                         }
                     }
                 }
@@ -512,18 +514,19 @@ Item {
                             anchors.fill: parent
 
                         ItemDelegate {
+                            id: addToColOpt
                             objectName: "saveAsOpt_addToCollection"
                             width: parent.width
                             height: 40
                             text: "Add to Collection"
                             contentItem: Text {
-                                text: parent.text
+                                text: addToColOpt.text
                                 color: Theme.textPrimary
                                 verticalAlignment: Text.AlignVCenter
                                 leftPadding: 10
                             }
                             background: Rectangle {
-                                color: parent.hovered ? Theme.bgSelected : "transparent"
+                                color: addToColOpt.hovered ? Theme.bgSelected : "transparent"
                                 radius: 8
                             }
                             onClicked: {
@@ -533,18 +536,19 @@ Item {
                         }
 
                         ItemDelegate {
+                            id: saveSmartOpt
                             objectName: "saveAsOpt_saveSmartCollection"
                             width: parent.width
                             height: 40
                             text: "Save as Smart Collection"
                             contentItem: Text {
-                                text: parent.text
+                                text: saveSmartOpt.text
                                 color: Theme.textPrimary
                                 verticalAlignment: Text.AlignVCenter
                                 leftPadding: 10
                             }
                             background: Rectangle {
-                                color: parent.hovered ? Theme.bgSelected : "transparent"
+                                color: saveSmartOpt.hovered ? Theme.bgSelected : "transparent"
                                 radius: 8
                             }
                             onClicked: {
@@ -586,15 +590,8 @@ Item {
         
         delegate: root.movieDelegate
         
-        ScrollBar.vertical: ScrollBar {
-            active: hovered || browserGrid.moving
-            policy: ScrollBar.AsNeeded
-            background: Rectangle { color: "transparent" }
-            contentItem: Rectangle {
-                implicitWidth: 6
-                radius: 3
-                color: parent.active ? Theme.overlayMedium : Theme.overlaySubtle
-            }
+        ScrollBar.vertical: FlexScrollBar {
+            targetActive: browserGrid.moving
         }
     }
     }
@@ -651,6 +648,7 @@ Item {
             }
         }
 
+        // qmllint disable missing-property
         for (var i = 0; i < advancedFilterRepeater.count; i++) {
             var chip = advancedFilterRepeater.itemAt(i)
             if (chip && (chip.currentVal !== "" || chip.isBoolean)) {
@@ -660,6 +658,7 @@ Item {
                 params.push(p)
             }
         }
+        // qmllint enable missing-property
         return params;
     }
 

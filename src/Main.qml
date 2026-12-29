@@ -3,7 +3,6 @@ import QtQuick.Window
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtCore
-import flex.mpv 1.0
 import flex.plex 1.0
 import "Theme.js" as Theme
 import "AppTabs.js" as AppTabs
@@ -111,15 +110,7 @@ ApplicationWindow {
             currentCollectionId = "";
             currentCollectionServerUrl = "";
             currentCollectionServerToken = "";
-            movieDetailsView.rawJson = "{}";
-            seriesDetailsView.rawJson = "{}";
-            seasonDetailsView.rawJson = "{}";
-            artistDetailsView.rawJson = "{}";
-            albumDetailsView.rawJson = "{}";
-            playlistDetailsView.rawJson = "{}";
-            if (musicBrowserView && typeof musicBrowserView.resetSession === "function") {
-                musicBrowserView.resetSession();
-            }
+            contentStack.resetDetailViews();
             if (matchMovieDialog && typeof matchMovieDialog.resetSession === "function") {
                 matchMovieDialog.resetSession();
             }
@@ -179,12 +170,12 @@ ApplicationWindow {
     SseRefreshCoordinator {
         id: sseCoordinator
         hostWindow: mainWindow
-        libraryView: libraryView
-        movieDetailsView: movieDetailsView
-        seriesDetailsView: seriesDetailsView
-        seasonDetailsView: seasonDetailsView
-        playlistDetailsView: playlistDetailsView
-        musicBrowserView: musicBrowserView
+        libraryView: contentStack.libraryView
+        movieDetailsView: contentStack.movieDetailsView
+        seriesDetailsView: contentStack.seriesDetailsView
+        seasonDetailsView: contentStack.seasonDetailsView
+        playlistDetailsView: contentStack.playlistDetailsView
+        musicBrowserView: contentStack.musicBrowserView
         matchMovieDialog: matchMovieDialog
     }
 
@@ -230,11 +221,11 @@ ApplicationWindow {
     }
 
     function refreshAllViewsAfterMutation() {
-        var shouldRefreshBrowser = (libraryView.libraryTab === 2 || controller.libraryAllModel.rowCount() > 0);
+        var shouldRefreshBrowser = (contentStack.libraryView.libraryTab === 2 || controller.libraryAllModel.rowCount() > 0);
         controller.refreshAllContent();
 
-        if (shouldRefreshBrowser && libraryView.browserView && typeof libraryView.browserView.applyFilters === "function") {
-            libraryView.browserView.applyFilters();
+        if (shouldRefreshBrowser && contentStack.libraryView.browserView && typeof contentStack.libraryView.browserView.applyFilters === "function") {
+            contentStack.libraryView.browserView.applyFilters();
         }
 
         if (mainWindow.currentCollectionId !== "") {
@@ -304,11 +295,11 @@ ApplicationWindow {
         if (itemServerUrl && itemServerUrl !== "" && !ep) return;
         clearPendingSseDetailsRefresh();
         if (mainWindow.currentTab !== AppTabs.ArtistDetails) {
-            artistDetailsView.historyStack = [];
+            contentStack.artistDetailsView.historyStack = [];
         } else {
-            var newStack = artistDetailsView.historyStack.slice();
-            newStack.push(artistDetailsView.rawJson);
-            artistDetailsView.historyStack = newStack;
+            var newStack = contentStack.artistDetailsView.historyStack.slice();
+            newStack.push(contentStack.artistDetailsView.rawJson);
+            contentStack.artistDetailsView.historyStack = newStack;
         }
         if (ep) {
             controller.apiClient.fetchItemDetails(ep.url, ep.token, ratingKey);
@@ -320,11 +311,11 @@ ApplicationWindow {
         if (itemServerUrl && itemServerUrl !== "" && !ep) return;
         clearPendingSseDetailsRefresh();
         if (mainWindow.currentTab !== AppTabs.AlbumDetails) {
-            albumDetailsView.historyStack = [];
+            contentStack.albumDetailsView.historyStack = [];
         } else {
-            var newStackAlbum = albumDetailsView.historyStack.slice();
-            newStackAlbum.push(albumDetailsView.rawJson);
-            albumDetailsView.historyStack = newStackAlbum;
+            var newStackAlbum = contentStack.albumDetailsView.historyStack.slice();
+            newStackAlbum.push(contentStack.albumDetailsView.rawJson);
+            contentStack.albumDetailsView.historyStack = newStackAlbum;
         }
         if (ep) {
             controller.apiClient.fetchItemDetails(ep.url, ep.token, ratingKey);
@@ -412,12 +403,7 @@ ApplicationWindow {
     }
 
     function activePosterScrollTarget() {
-        if (currentTab === AppTabs.Home) return homeView.scrollFlickable
-        if (currentTab === AppTabs.Library) return libraryView.activeScrollFlickable
-        if (currentTab === AppTabs.Collection) return collectionMoviesView.scrollGrid
-        if (currentTab === AppTabs.SeasonDetails) return seasonDetailsView.scrollGrid
-        if (currentTab === AppTabs.Search) return searchResultsView.scrollGrid
-        return null
+        return contentStack.activePosterScrollTarget(currentTab);
     }
 
     function syncPosterScrollFocus() {
@@ -474,50 +460,7 @@ ApplicationWindow {
         clearSupersededSseRefresh();
         globalRefreshTriggered();
         toastOverlay.showRefreshToast();
-        if (currentTab === AppTabs.Home) {
-            controller.refreshHomeContent();
-        } else if (currentTab === AppTabs.Library) {
-            controller.loadLibraryContent(controller.currentLibraryId, controller.currentLibraryTitle, controller.currentLibraryType, controller.currentServerUrl, controller.currentLibraryUniqueId, controller.currentServerToken, controller.currentServerName);
-        } else if (currentTab === AppTabs.Collection) {
-            openCollection(currentCollectionId, currentCollectionServerUrl, currentCollectionServerToken);
-        } else if (currentTab === AppTabs.MovieDetails) {
-            if (movieDetailsView.detailsData && movieDetailsView.detailsData.ratingKey) {
-                controller.apiClient.fetchItemDetails(controller.apiClient.currentServerUrl, controller.apiClient.currentServerToken, movieDetailsView.detailsData.ratingKey);
-            }
-        } else if (currentTab === AppTabs.SeriesDetails) {
-            if (seriesDetailsView.detailsData && seriesDetailsView.detailsData.ratingKey) {
-                controller.apiClient.fetchItemDetails(controller.apiClient.currentServerUrl, controller.apiClient.currentServerToken, seriesDetailsView.detailsData.ratingKey);
-                if (typeof seriesDetailsView.fetchSeasons === "function") seriesDetailsView.fetchSeasons();
-                if (typeof seriesDetailsView.fetchEpisodes === "function") seriesDetailsView.fetchEpisodes();
-            }
-        } else if (currentTab === AppTabs.SeasonDetails) {
-            if (seasonDetailsView.detailsData && seasonDetailsView.detailsData.ratingKey) {
-                controller.apiClient.fetchItemDetails(controller.apiClient.currentServerUrl, controller.apiClient.currentServerToken, seasonDetailsView.detailsData.ratingKey);
-                if (typeof seasonDetailsView.fetchEpisodes === "function") seasonDetailsView.fetchEpisodes();
-            }
-        } else if (currentTab === AppTabs.Search) {
-            controller.performSearch(controller.lastSearchQuery || "");
-        } else if (currentTab === AppTabs.Music) {
-            if (typeof musicBrowserView.refreshPage === "function") {
-                musicBrowserView.refreshPage();
-            }
-        } else if (currentTab === AppTabs.ArtistDetails) {
-            if (artistDetailsView.detailsData && artistDetailsView.detailsData.ratingKey) {
-                controller.apiClient.fetchItemDetails(controller.apiClient.currentServerUrl, controller.apiClient.currentServerToken, artistDetailsView.detailsData.ratingKey);
-                if (typeof artistDetailsView.fetchAlbums === "function") artistDetailsView.fetchAlbums();
-                if (typeof artistDetailsView.fetchSimilarArtists === "function") artistDetailsView.fetchSimilarArtists();
-            }
-        } else if (currentTab === AppTabs.AlbumDetails) {
-            if (albumDetailsView.detailsData && albumDetailsView.detailsData.ratingKey) {
-                controller.apiClient.fetchItemDetails(controller.apiClient.currentServerUrl, controller.apiClient.currentServerToken, albumDetailsView.detailsData.ratingKey);
-                if (typeof albumDetailsView.fetchTracks === "function") albumDetailsView.fetchTracks();
-            }
-        } else if (currentTab === AppTabs.PlaylistDetails) {
-            if (playlistDetailsView.detailsData && playlistDetailsView.detailsData.ratingKey) {
-                controller.apiClient.fetchItemDetails(controller.apiClient.currentServerUrl, controller.apiClient.currentServerToken, playlistDetailsView.detailsData.ratingKey);
-                if (typeof playlistDetailsView.fetchTracks === "function") playlistDetailsView.fetchTracks();
-            }
-        }
+        contentStack.refreshCurrentTab(currentTab);
     }
     Shortcut {
         sequence: appSettings.refreshHotkey
@@ -587,7 +530,7 @@ ApplicationWindow {
             onEditSmartCollectionRequested: function(ratingKey, title, contentUri, itemServerUrl) {
                 mainWindow.currentTab = AppTabs.Library; // Switch to LibraryRecommendView/LibraryBrowserView
                 
-                var recommendView = libraryView;
+                var recommendView = contentStack.libraryView;
                 
                 if (recommendView) {
                     recommendView.libraryTab = 2; // 2 is LibraryBrowserView
@@ -609,19 +552,19 @@ ApplicationWindow {
         id: posterMutationTracker
         objectName: "posterMutationTracker"
         hostWindow: mainWindow
-        movieDetailsView: movieDetailsView
+        movieDetailsView: contentStack.movieDetailsView
         appController: controller
         appSettings: mainWindow.appSettings
         currentTab: mainWindow.currentTab
-        libraryTab: libraryView.libraryTab
+        libraryTab: contentStack.libraryView.libraryTab
         onOpenMatchDialogRequested: function(serverUrl, token, ratingKey, title, year, initialThumb) {
             matchMovieDialog.openForMovie(serverUrl, token, ratingKey, title, year, initialThumb);
         }
         onPollResolved: function(sUrl, rk, responseText) {
             if (mainWindow.isCurrentDetailsItem(sUrl, rk)) {
-                movieDetailsView.mediaRefreshNonce++;
-                if (movieDetailsView.rawJson === responseText) movieDetailsView.resetUnmatchState();
-                movieDetailsView.rawJson = responseText;
+                contentStack.movieDetailsView.mediaRefreshNonce++;
+                if (contentStack.movieDetailsView.rawJson === responseText) contentStack.movieDetailsView.resetUnmatchState();
+                contentStack.movieDetailsView.rawJson = responseText;
             }
             mainWindow.refreshAllViewsAfterMutation();
         }
@@ -678,231 +621,38 @@ ApplicationWindow {
             SidebarView {
                 id: sidebar
                 objectName: "sidebarView"
-                mainWindow: mainWindow
+                collapsed: mainWindow.sidebarCollapsed
+                currentTab: mainWindow.currentTab
+                librariesModel: mainWindow.controller ? mainWindow.controller.homeLibrariesList : []
+                currentLibraryUniqueId: mainWindow.controller ? mainWindow.controller.currentLibraryUniqueId : ""
+                connectionManager: mainWindow.controller ? mainWindow.controller.connectionManager : null
+                iconForTypeFn: function(type) { return mainWindow.getLibraryIcon(type); }
+                onHomeRequested: {
+                    if (mainWindow.currentTab === AppTabs.Home) {
+                        mainWindow.refreshPage();
+                    } else {
+                        mainWindow.currentTab = AppTabs.Home;
+                    }
+                }
+                onLibrarySelected: function(id, title, type, serverUrl, uniqueId, serverToken, serverName) {
+                    mainWindow.loadLibraryContent(id, title, type, serverUrl, uniqueId, serverToken, serverName);
+                    mainWindow.currentTab = (type === "artist") ? AppTabs.Music : AppTabs.Library;
+                }
             }
 
-
-            StackLayout {
+            MainContentStack {
                 id: contentStack
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                currentIndex: currentTab
-
-
-                HomeView {
-                    id: homeView
-                    rootApp: mainWindow
-                    homeLibrariesList: controller.homeLibrariesList
-                    enabledLibraries: appSettings.enabledLibraries
-                    movieDelegate: movieDelegate
-                    onOpenSettingsRequested: controller.openSettings(1)
-                    onRailRefreshCompleted: {
-                        if (mainWindow.currentTab === AppTabs.Home) posterMutationTracker.clearAwaitingRefreshMutations();
-                    }
-                }
-
-
-                LibraryRecommendView {
-                    id: libraryView
-                    rootApp: mainWindow
-                    appSettings: mainWindow.appSettings
-                    currentLibraryId: controller.currentLibraryId
-                    currentLibraryTitle: controller.currentLibraryTitle
-                    currentLibraryType: controller.currentLibraryType
-                    continueWatchingModel: controller.libraryDeckModel
-                    recentlyAddedModel: controller.libraryRecentModel
-                    collectionsModel: controller.libraryCollectionsModel
-                    movieDelegate: movieDelegate
-                    onLibraryTabChanged: mainWindow.syncPosterScrollFocus()
-                }
-                
-
-                CollectionMoviesView {
-                    id: collectionMoviesView
-                    rootApp: mainWindow
-                    appSettings: mainWindow.appSettings
-                    collectionMoviesModel: controller.collectionMoviesModel
-                    movieDelegate: movieDelegate
-                    onBackToCollections: mainWindow.navigateBack()
-                }
-
-
-                MovieDetailsView {
-                    id: movieDetailsView
-                    rootApp: mainWindow
-                    onBackRequested: mainWindow.navigateBack()
-                    onPlayMediaRequested: function(title, mediaUrl, viewOffset, ratingKey, duration, audioId, subId, streams) {
-                        rootLayout.visible = false
-                        playerView.visible = true
-                        playerView.playMedia(mediaUrl, viewOffset, ratingKey, duration, audioId, subId, streams)
-                    }
-                    onUnmatchRequested: function(ratingKey) {
-                        posterMutationTracker.requestUnmatch(ratingKey, mainWindow.resolveDetailsServerUrl(), mainWindow.resolveDetailsServerToken());
-                    }
-                    onMatchDialogRequested: function(ratingKey, title, year) {
-                        matchMovieDialog.openForMovie(mainWindow.resolveDetailsServerUrl(), mainWindow.resolveDetailsServerToken(), ratingKey, title, year);
-                    }
-                    onSetWatchedRequested: function(ratingKey, watched) {
-                        posterMutationTracker.requestWatched(ratingKey, watched, mainWindow.resolveDetailsServerUrl(), mainWindow.resolveDetailsServerToken());
-                    }
-                }
-                
-
-                SeriesDetailsView {
-                    id: seriesDetailsView
-                    rootApp: mainWindow
-                    onBackRequested: mainWindow.navigateBack()
-                    onPlayMediaRequested: function(title, mediaUrl, viewOffset, ratingKey, duration, audioId, subId, streams) {
-                        rootLayout.visible = false
-                        playerView.visible = true
-                        playerView.playMedia(mediaUrl, viewOffset, ratingKey, duration, audioId, subId, streams)
-                    }
-                    onOpenSeasonRequested: function(ratingKey) {
-                        var ep = PlexDetailsHelper.resolveDetailsEndpoint(mainWindow);
-                        if (!ep) return;
-                        mainWindow.clearPendingSseDetailsRefresh();
-                        seasonDetailsView.seriesData = seriesDetailsView.detailsData;
-                        controller.apiClient.fetchItemDetails(ep.url, ep.token, ratingKey);
-                    }
-                }
-                
-
-                SeasonDetailsView {
-                    id: seasonDetailsView
-                    rootApp: mainWindow
-                    onBackRequested: mainWindow.navigateBack(AppTabs.SeriesDetails)
-                    onPlayMediaRequested: function(title, mediaUrl, viewOffset, ratingKey, duration, audioId, subId, streams) {
-                        rootLayout.visible = false
-                        playerView.visible = true
-                        playerView.playMedia(mediaUrl, viewOffset, ratingKey, duration, audioId, subId, streams)
-                    }
-                }
-                
-                SearchResultsView {
-                    id: searchResultsView
-                    rootApp: mainWindow
-                    movieDelegate: globalMovieDelegate
-                }
-            
-                MusicBrowserView {
-                    id: musicBrowserView
-                    rootApp: mainWindow
-                }
-
-                ArtistDetailsView {
-                    id: artistDetailsView
-                    rootApp: mainWindow
-                    onBackRequested: mainWindow.navigateBack()
-                }
-
-                AlbumDetailsView {
-                    id: albumDetailsView
-                    rootApp: mainWindow
-                    onBackRequested: mainWindow.navigateBack()
-                }
-
-                PlaylistDetailsView {
-                    id: playlistDetailsView
-                    rootApp: mainWindow
-                    onBackRequested: mainWindow.navigateBack()
-                }
-            }
-            
-
-            Connections {
-                target: controller.apiClient
-                function onItemDetailsLoaded(jsonString) {
-                    mainWindow.clearPendingSseDetailsRefresh();
-                    try {
-                        var parsed = JSON.parse(jsonString);
-                        var metaList = (parsed && parsed.MediaContainer && Array.isArray(parsed.MediaContainer.Metadata))
-                            ? parsed.MediaContainer.Metadata
-                            : null;
-                        var meta = (metaList && metaList.length > 0) ? metaList[0] : null;
-                        if (!meta) {
-                            mainWindow.showActionErrorToast("Failed to load item details");
-                            return;
-                        }
-                        var type = meta.type;
-
-                        if (meta.ratingKey) {
-                            mainWindow.clearSupersededSseRefresh();
-                            posterMutationTracker.clearAwaitingRefreshForKey(mainWindow.resolveDetailsServerUrl(), meta.ratingKey);
-                            if (posterMutationTracker.observeDetailsMetadata(mainWindow.resolveDetailsServerUrl(), meta)) {
-                                movieDetailsView.mediaRefreshNonce++;
-                            }
-                        }
-                        
-                        var targetTab = AppTabs.MovieDetails;
-                        if (type === "show") {
-                            var showUnchanged = (seriesDetailsView.rawJson === jsonString);
-                            seriesDetailsView.rawJson = jsonString;
-                            if (showUnchanged) {
-                                seriesDetailsView.fetchSeasons();
-                                seriesDetailsView.fetchEpisodes();
-                            }
-                            targetTab = AppTabs.SeriesDetails;
-                        } else if (type === "season") {
-                            var seasonUnchanged = (seasonDetailsView.rawJson === jsonString);
-                            seasonDetailsView.rawJson = jsonString;
-                            if (seasonUnchanged) {
-                                seasonDetailsView.fetchEpisodes();
-                            }
-                            targetTab = AppTabs.SeasonDetails;
-                        } else if (type === "artist") {
-                            var artistUnchanged = (artistDetailsView.rawJson === jsonString);
-                            artistDetailsView.rawJson = jsonString;
-                            if (artistUnchanged) {
-                                artistDetailsView.fetchAlbums();
-                                artistDetailsView.fetchSimilarArtists();
-                            }
-                            targetTab = AppTabs.ArtistDetails;
-                        } else if (type === "album") {
-                            var albumUnchanged = (albumDetailsView.rawJson === jsonString);
-                            albumDetailsView.rawJson = jsonString;
-                            if (albumUnchanged) {
-                                albumDetailsView.fetchTracks();
-                            }
-                            targetTab = AppTabs.AlbumDetails;
-                        } else if (type === "playlist") {
-                            var playlistUnchanged = (playlistDetailsView.rawJson === jsonString);
-                            playlistDetailsView.rawJson = jsonString;
-                            if (playlistUnchanged) {
-                                playlistDetailsView.fetchTracks();
-                            }
-                            targetTab = AppTabs.PlaylistDetails;
-                        } else {
-                            if (movieDetailsView.rawJson === jsonString) movieDetailsView.resetUnmatchState();
-                            movieDetailsView.rawJson = jsonString;
-                        }
-                        if (mainWindow.currentTab !== targetTab) {
-                            mainWindow.pushTabHistory(mainWindow.currentTab);
-                        }
-                        mainWindow.currentTab = targetTab;
-                    } catch(e) {
-                        console.warn("Main: failed to parse item details:", e);
-                        mainWindow.showActionErrorToast("Failed to load item details");
-                    }
-                }
-
-                function onItemUnmatched(serverUrl, token, ratingKey, success, errorMessage) {
-                    mainWindow.handleMetadataMutation(serverUrl, token, ratingKey, success, errorMessage, "unmatch", "");
-                }
-
-                function onItemMatched(serverUrl, token, ratingKey, success, errorMessage) {
-                    var preThumb = posterMutationTracker.consumeMatchPreThumb(serverUrl, ratingKey);
-                    mainWindow.handleMetadataMutation(serverUrl, token, ratingKey, success, errorMessage, "match", preThumb);
-                }
-
-                function onItemWatchedStateChanged(serverUrl, token, ratingKey, watched, success, errorMessage) {
-                    mainWindow.handleWatchedMutation(serverUrl, token, ratingKey, watched, success, errorMessage);
-                }
-
-                function onRequestFailed(op, status, err) {
-                    if (op === "fetchItemDetails") {
-                        mainWindow.clearPendingSseDetailsRefresh();
-                    }
-                }
+                currentIndex: mainWindow.currentTab
+                mainWindow: mainWindow
+                controller: controller
+                appSettings: appSettings
+                playerView: playerView
+                rootLayout: rootLayout
+                posterMutationTracker: posterMutationTracker
+                matchMovieDialog: matchMovieDialog
+                movieDelegate: movieDelegate
             }
         }
     }
@@ -955,14 +705,14 @@ ApplicationWindow {
             var sTok = matchMovieDialog.serverToken;
             var rk = matchMovieDialog.ratingKey;
             var isCurrent = mainWindow.isCurrentDetailsItem(sUrl, rk);
-            var preThumb = (isCurrent && movieDetailsView.detailsData && movieDetailsView.detailsData.thumb && movieDetailsView.detailsData.thumb !== "")
-                ? movieDetailsView.detailsData.thumb.toString()
+            var preThumb = (isCurrent && contentStack.movieDetailsView.detailsData && contentStack.movieDetailsView.detailsData.thumb && contentStack.movieDetailsView.detailsData.thumb !== "")
+                ? contentStack.movieDetailsView.detailsData.thumb.toString()
                 : (matchMovieDialog.initialThumb || "");
             posterMutationTracker.recordMatchPreThumb(sUrl, rk, preThumb);
             posterMutationTracker.setMutationPending(sUrl, rk, "match");
             if (isCurrent) {
-                movieDetailsView.isMatching = true;
-                movieDetailsView.unmatchError = "";
+                contentStack.movieDetailsView.isMatching = true;
+                contentStack.movieDetailsView.unmatchError = "";
             }
             controller.apiClient.matchItem(sUrl, sTok, rk, guid, name, year);
         }

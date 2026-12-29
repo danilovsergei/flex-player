@@ -48,36 +48,15 @@ Popup {
             font.bold: true
         }
 
-        Rectangle {
+        DialogTextInput {
+            id: playlistNameInput
             Layout.fillWidth: true
-            height: 40
-            color: Theme.bgElevated
-            radius: 4
-            border.color: Theme.border
-
-            TextInput {
-                id: playlistNameInput
-                objectName: "playlistNameInput"
-                anchors.fill: parent
-                anchors.margins: 10
-                color: "white"
-                verticalAlignment: TextInput.AlignVCenter
-                font.pixelSize: 14
-                clip: true
-
-                onTextChanged: {
-                    if (text !== root.selectedPlaylistTitle) {
-                        root.selectedPlaylistId = "";
-                        root.selectedPlaylistTitle = "";
-                    }
-                }
-
-                Text {
-                    text: "Search or enter playlist name..."
-                    color: Theme.textMuted
-                    font.pixelSize: 14
-                    visible: parent.text === ""
-                    anchors.verticalCenter: parent.verticalCenter
+            inputObjectName: "playlistNameInput"
+            placeholderText: "Search or enter playlist name..."
+            onTextChanged: {
+                if (text !== root.selectedPlaylistTitle) {
+                    root.selectedPlaylistId = "";
+                    root.selectedPlaylistTitle = "";
                 }
             }
         }
@@ -90,18 +69,12 @@ Popup {
             clip: true
             model: root.playlistsModel
 
-            ScrollBar.vertical: ScrollBar {
-                active: hovered || existingPlaylistsView.moving
-                policy: ScrollBar.AsNeeded
-                background: Rectangle { color: "transparent" }
-                contentItem: Rectangle {
-                    implicitWidth: 6
-                    radius: 3
-                    color: parent.active ? Theme.overlayMedium : Theme.overlaySubtle
-                }
+            ScrollBar.vertical: FlexScrollBar {
+                targetActive: existingPlaylistsView.moving
             }
 
             delegate: ItemDelegate {
+                id: plOptDelegate
                 objectName: "plOpt_" + model.ratingKey
                 property string searchText: playlistNameInput.text
                 property string myTitle: model.title !== undefined ? model.title : ""
@@ -112,7 +85,7 @@ Popup {
                 text: myTitle !== "" ? myTitle : "Unnamed Playlist"
 
                 contentItem: Text {
-                    text: parent.text
+                    text: plOptDelegate.text
                     color: "white"
                     font.pixelSize: 14
                     verticalAlignment: Text.AlignVCenter
@@ -122,7 +95,7 @@ Popup {
                 }
 
                 background: Rectangle {
-                    color: root.selectedPlaylistId === model.ratingKey ? Theme.bgSelected : (parent.hovered ? Theme.bgHover : "transparent")
+                    color: root.selectedPlaylistId === model.ratingKey ? Theme.bgSelected : (plOptDelegate.hovered ? Theme.bgHover : "transparent")
                     radius: 4
                 }
 

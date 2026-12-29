@@ -52,81 +52,17 @@ Item {
         anchors.fill: parent
         spacing: 0
 
-        // Top Bar
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 60
-            color: Theme.bgSurface
-            
-            Row {
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.left: parent.left
-                anchors.leftMargin: 20
-                spacing: 30
-                
-                Text {
-                    id: libraryTitleText
-                    objectName: "libraryTitleText"
-                    text: root.currentLibraryTitle
-                    color: "white"
-                    font.pixelSize: 24
-                    font.bold: true
-                    renderType: Text.NativeRendering
-                    anchors.baseline: collectionsTab.baseline
-                }
-
-                Text {
-                    id: recommendedTab
-                    objectName: "recommendedTab"
-                    text: "Recommended"
-                    color: root.libraryTab === 0 ? root.plexOrange : "gray"
-                    font.pixelSize: 18
-                    font.bold: root.libraryTab === 0
-                    renderType: Text.NativeRendering
-                    anchors.baseline: collectionsTab.baseline
-                    
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: root.libraryTab = 0
-                        cursorShape: Qt.PointingHandCursor
-                    }
-                }
-
-                Text {
-                    id: collectionsTab
-                    objectName: "collectionsTab"
-                    visible: root.currentLibraryType === "movie"
-                    text: "Collections"
-                    color: root.libraryTab === 1 ? root.plexOrange : "gray"
-                    font.pixelSize: 18
-                    font.bold: root.libraryTab === 1
-                    renderType: Text.NativeRendering
-                    anchors.baseline: recommendedTab.baseline
-                    
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: root.libraryTab = 1
-                        cursorShape: Qt.PointingHandCursor
-                    }
-                }
-
-                Text {
-                    id: libraryTab
-                    objectName: "libraryTab"
-                    text: "Library"
-                    color: root.libraryTab === 2 ? root.plexOrange : "gray"
-                    font.pixelSize: 18
-                    font.bold: root.libraryTab === 2
-                    renderType: Text.NativeRendering
-                    anchors.baseline: recommendedTab.baseline
-                    
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: root.libraryTab = 2
-                        cursorShape: Qt.PointingHandCursor
-                    }
-                }
-            }
+        LibrarySectionHeader {
+            title: root.currentLibraryTitle
+            titleObjectName: "libraryTitleText"
+            currentTab: root.libraryTab
+            accentColor: root.plexOrange
+            tabs: [
+                { label: "Recommended", objectName: "recommendedTab", visible: true },
+                { label: "Collections", objectName: "collectionsTab", visible: root.currentLibraryType === "movie" },
+                { label: "Library", objectName: "libraryTab", visible: true }
+            ]
+            onTabSelected: function(idx) { root.libraryTab = idx; }
         }
 
         StackLayout {
@@ -283,17 +219,8 @@ Item {
                 clip: true
                 keyNavigationEnabled: false
                 
-                ScrollBar.vertical: ScrollBar {
-                    active: hovered || collectionsGrid.moving
-                    policy: ScrollBar.AsNeeded
-                    background: Rectangle {
-                        color: "transparent"
-                    }
-                    contentItem: Rectangle {
-                        implicitWidth: 6
-                        radius: 3
-                        color: parent.active ? Theme.overlayMedium : Theme.overlaySubtle
-                    }
+                ScrollBar.vertical: FlexScrollBar {
+                    targetActive: collectionsGrid.moving
                 }
             }
             

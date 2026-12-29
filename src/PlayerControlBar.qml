@@ -121,13 +121,14 @@ Rectangle {
                         return a;
                     }
                     FlexMenuItem {
-                        text: (barRoot.hostPlayer && barRoot.hostPlayer.currentAudioId === (index + 1).toString() ? "✓ " : "") + (modelData.extendedDisplayTitle || modelData.displayTitle || modelData.title || modelData.language)
-                        textColor: (barRoot.hostPlayer && barRoot.hostPlayer.currentAudioId === (index + 1).toString()) ? Theme.success : Theme.textPrimary
-                        font.bold: !!(barRoot.hostPlayer && barRoot.hostPlayer.currentAudioId === (index + 1).toString())
+                        readonly property string trackIdStr: String(index + 1)
+                        text: (barRoot.hostPlayer && barRoot.hostPlayer.currentAudioId === trackIdStr ? "✓ " : "") + (modelData.extendedDisplayTitle || modelData.displayTitle || modelData.title || modelData.language)
+                        textColor: (barRoot.hostPlayer && barRoot.hostPlayer.currentAudioId === trackIdStr) ? Theme.success : Theme.textPrimary
+                        font.bold: !!(barRoot.hostPlayer && barRoot.hostPlayer.currentAudioId === trackIdStr)
                         highlightColor: Theme.bgSelected
                         onClicked: {
                             if (!barRoot.hostPlayer || !barRoot.mpvObject) return;
-                            barRoot.hostPlayer.currentAudioId = (index + 1).toString()
+                            barRoot.hostPlayer.currentAudioId = trackIdStr
                             barRoot.mpvObject.setProperty("aid", barRoot.hostPlayer.currentAudioId)
                         }
                     }
@@ -204,19 +205,20 @@ Rectangle {
                         return s;
                     }
                     FlexMenuItem {
+                        readonly property string subIdStr: String(index + 1)
                         text: {
                             var t = modelData.extendedDisplayTitle || modelData.displayTitle || modelData.title || modelData.language;
                             if (modelData.forced && t.indexOf("Forced") === -1 && t.indexOf("forced") === -1) {
                                 t += " Forced";
                             }
-                            return (barRoot.hostPlayer && barRoot.hostPlayer.currentSubId === (index + 1).toString() ? "✓ " : "") + t;
+                            return (barRoot.hostPlayer && barRoot.hostPlayer.currentSubId === subIdStr ? "✓ " : "") + t;
                         }
-                        textColor: (barRoot.hostPlayer && barRoot.hostPlayer.currentSubId === (index + 1).toString()) ? Theme.success : Theme.textPrimary
-                        font.bold: !!(barRoot.hostPlayer && barRoot.hostPlayer.currentSubId === (index + 1).toString())
+                        textColor: (barRoot.hostPlayer && barRoot.hostPlayer.currentSubId === subIdStr) ? Theme.success : Theme.textPrimary
+                        font.bold: !!(barRoot.hostPlayer && barRoot.hostPlayer.currentSubId === subIdStr)
                         highlightColor: Theme.bgSelected
                         onClicked: {
                             if (!barRoot.hostPlayer || !barRoot.mpvObject) return;
-                            barRoot.hostPlayer.currentSubId = (index + 1).toString()
+                            barRoot.hostPlayer.currentSubId = subIdStr
                             barRoot.mpvObject.setProperty("sid", barRoot.hostPlayer.currentSubId)
                         }
                     }
@@ -232,45 +234,13 @@ Rectangle {
             Layout.alignment: Qt.AlignVCenter
         }
 
-        Slider {
+        MediaProgressSlider {
             id: progressBar
             objectName: "progressBar"
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignVCenter
-            from: 0
-            to: (barRoot.mpvObject && barRoot.mpvObject.duration > 0) ? barRoot.mpvObject.duration : 1
-            value: barRoot.mpvObject ? barRoot.mpvObject.position : 0
-
-            onMoved: {
-                if (barRoot.mpvObject) barRoot.mpvObject.position = value
-            }
-
-            background: Rectangle {
-                x: progressBar.leftPadding
-                y: progressBar.topPadding + progressBar.availableHeight / 2 - height / 2
-                implicitWidth: 200
-                implicitHeight: 6
-                width: progressBar.availableWidth
-                height: implicitHeight
-                radius: 3
-                color: Theme.bgSelected
-
-                Rectangle {
-                    width: progressBar.visualPosition * parent.width
-                    height: parent.height
-                    color: barRoot.rootApp ? barRoot.rootApp.plexOrange : Theme.accent
-                    radius: 3
-                }
-            }
-
-            handle: Rectangle {
-                x: progressBar.leftPadding + progressBar.visualPosition * (progressBar.availableWidth - width)
-                y: progressBar.topPadding + progressBar.availableHeight / 2 - height / 2
-                implicitWidth: 16
-                implicitHeight: 16
-                radius: 8
-                color: progressBar.pressed ? "white" : (barRoot.rootApp ? barRoot.rootApp.plexOrange : Theme.accent)
-            }
+            mpvObject: barRoot.mpvObject
+            accentColor: barRoot.rootApp ? barRoot.rootApp.plexOrange : Theme.accent
         }
 
         Text {

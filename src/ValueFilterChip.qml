@@ -155,12 +155,12 @@ Rectangle {
                 model: filterOptionsModel
                 boundsBehavior: Flickable.StopAtBounds
                 cacheBuffer: 320
-                ScrollBar.vertical: ScrollBar {
-                    active: parent.hovered || parent.moving
-                    policy: ScrollBar.AsNeeded
+                ScrollBar.vertical: FlexScrollBar {
+                    targetActive: filterListView.moving
                 }
                 
                 delegate: ItemDelegate {
+                    id: filterOptDel
                     objectName: "filterOption_" + index
                     width: ListView.view ? ListView.view.width : implicitWidth
                     height: 40
@@ -178,7 +178,7 @@ Rectangle {
                     }
                     text: model.title !== undefined ? model.title : "" 
                     contentItem: Text {
-                        text: parent.text
+                        text: filterOptDel.text
                         color: "white"
                         verticalAlignment: Text.AlignVCenter
                         rightPadding: 10
@@ -187,7 +187,7 @@ Rectangle {
                     background: Rectangle {
                         width: ListView.view ? ListView.view.width : 0
                         height: 40
-                        color: parent.hovered ? Theme.bgSelected : "transparent"
+                        color: filterOptDel.hovered ? Theme.bgSelected : "transparent"
                     }
                     onClicked: {
                         var val = model.ratingKey !== undefined ? model.ratingKey : ""

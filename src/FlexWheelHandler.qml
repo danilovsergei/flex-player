@@ -7,8 +7,10 @@ WheelHandler {
     // Qt 6 Flickable reparents WheelHandler into contentItem, whose parent is the Flickable.
     property var targetFlickable: {
         var p = root.parent;
+        // qmllint disable missing-property
         if (p && p.contentY !== undefined) return p;
         if (p && p.parent && p.parent.contentY !== undefined) return p.parent;
+        // qmllint enable missing-property
         return null;
     }
     property var appSettings: null

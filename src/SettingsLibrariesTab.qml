@@ -304,7 +304,7 @@ ColumnLayout {
                     }
                 }
             }
-            Rectangle { Layout.fillWidth: true; height: 1; color: Theme.borderSubtle; Layout.topMargin: 10 }
+            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.borderSubtle; Layout.topMargin: 10 }
         }
     }
 

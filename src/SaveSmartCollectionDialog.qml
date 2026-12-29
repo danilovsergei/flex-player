@@ -35,31 +35,11 @@ Popup {
             font.bold: true
         }
 
-        Rectangle {
+        DialogTextInput {
+            id: smartCollectionNameInput
             Layout.fillWidth: true
-            height: 40
-            color: Theme.bgElevated
-            radius: 4
-            border.color: Theme.border
-
-            TextInput {
-                id: smartCollectionNameInput
-                objectName: "smartCollectionNameInput"
-                anchors.fill: parent
-                anchors.margins: 10
-                color: "white"
-                verticalAlignment: TextInput.AlignVCenter
-                font.pixelSize: 14
-                clip: true
-
-                Text {
-                    text: "Smart Collection Name..."
-                    color: Theme.textMuted
-                    font.pixelSize: 14
-                    visible: parent.text === ""
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-            }
+            inputObjectName: "smartCollectionNameInput"
+            placeholderText: "Smart Collection Name..."
         }
 
         FlexButton {

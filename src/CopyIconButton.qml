@@ -80,9 +80,11 @@ Button {
         if (control.copyText === "") return;
         var win = control.Window ? control.Window.window : null;
         var copiedOk = false;
+        // qmllint disable missing-property
         if (win && typeof win.copyToClipboard === "function") {
             copiedOk = win.copyToClipboard(control.copyText, false);
         }
+        // qmllint enable missing-property
         if (!copiedOk) return;
         copiedTimer.restart();
         control.textCopied(control.copyText);

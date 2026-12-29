@@ -79,6 +79,7 @@ ColumnLayout {
             Layout.fillWidth: true
             Text { text: "Servers"; color: "white"; font.pixelSize: 22; font.bold: true; Layout.fillWidth: true }
             Button {
+                id: refreshServersBtn
                 text: "🔄 Refresh"
                 visible: tokenField.text !== ""
                 hoverEnabled: true
@@ -86,8 +87,8 @@ ColumnLayout {
                 onClicked: root.refreshServersRequested(tokenField.text, root.appSettings && tokenField.text !== root.appSettings.token)
                 background: Rectangle { color: "transparent" }
                 contentItem: Text {
-                    text: parent.text
-                    color: parent.hovered ? Theme.accentHover : Theme.accent
+                    text: refreshServersBtn.text
+                    color: refreshServersBtn.hovered ? Theme.accentHover : Theme.accent
                     font.pixelSize: 14
                     font.bold: true
                 }
@@ -192,8 +193,8 @@ ColumnLayout {
         spacing: 10
         visible: root.connectionState !== 0
         Rectangle {
-            width: 12
-            height: 12
+            Layout.preferredWidth: 12
+            Layout.preferredHeight: 12
             radius: 6
             color: root.connectionState === 1 ? Theme.accent : (root.connectionState === 2 ? Theme.success : Theme.danger)
         }

@@ -207,60 +207,20 @@ Popup {
             Layout.fillWidth: true
             spacing: 10
 
-            Rectangle {
+            DialogTextInput {
+                id: titleInput
                 Layout.fillWidth: true
-                height: 40
-                color: Theme.bgElevated
-                radius: 4
-                border.color: titleInput.activeFocus ? Theme.accent : Theme.border
-
-                TextInput {
-                    id: titleInput
-                    objectName: "matchTitleInput"
-                    anchors.fill: parent
-                    anchors.margins: 10
-                    color: "white"
-                    verticalAlignment: TextInput.AlignVCenter
-                    font.pixelSize: 14
-                    clip: true
-                    onAccepted: matchDialog.searchMatches(true)
-
-                    Text {
-                        text: "Title"
-                        color: Theme.textSecondary
-                        font.pixelSize: 14
-                        visible: parent.text === ""
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-                }
+                inputObjectName: "matchTitleInput"
+                placeholderText: "Title"
+                onAccepted: matchDialog.searchMatches(true)
             }
 
-            Rectangle {
+            DialogTextInput {
+                id: yearInput
                 Layout.preferredWidth: 100
-                height: 40
-                color: Theme.bgElevated
-                radius: 4
-                border.color: yearInput.activeFocus ? Theme.accent : Theme.border
-
-                TextInput {
-                    id: yearInput
-                    objectName: "matchYearInput"
-                    anchors.fill: parent
-                    anchors.margins: 10
-                    color: "white"
-                    verticalAlignment: TextInput.AlignVCenter
-                    font.pixelSize: 14
-                    clip: true
-                    onAccepted: matchDialog.searchMatches(true)
-
-                    Text {
-                        text: "Year"
-                        color: Theme.textSecondary
-                        font.pixelSize: 14
-                        visible: parent.text === ""
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-                }
+                inputObjectName: "matchYearInput"
+                placeholderText: "Year"
+                onAccepted: matchDialog.searchMatches(true)
             }
 
             FlexButton {
@@ -296,14 +256,15 @@ Popup {
             model: matchDialog.results
 
             delegate: ItemDelegate {
+                id: matchCandidateDel
                 objectName: "matchCandidate_" + index
                 width: ListView.view ? ListView.view.width : 0
                 height: 92
                 padding: 8
 
                 background: Rectangle {
-                    color: parent.hovered ? Theme.bgHover : Theme.bgSurface
-                    border.color: parent.hovered ? Theme.accent : Theme.borderSubtle
+                    color: matchCandidateDel.hovered ? Theme.bgHover : Theme.bgSurface
+                    border.color: matchCandidateDel.hovered ? Theme.accent : Theme.borderSubtle
                     radius: 6
                 }
 

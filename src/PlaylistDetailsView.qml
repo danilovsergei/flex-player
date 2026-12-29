@@ -83,38 +83,19 @@ Item {
         color: Theme.bgBase
     }
 
-    Rectangle {
+    DetailsTopBar {
         id: topBar
-        height: 60
-        color: Theme.bgSurface
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        z: 10
-
-        Button {
-            id: backButton
-            objectName: "backButton"
-            text: "← Back"
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.margins: 20
-            background: Rectangle { color: "transparent" }
-            contentItem: Text {
-                text: parent.text
-                color: parent.hovered ? Theme.accent : "white"
-                font.pixelSize: 18
-                font.bold: true
-            }
-            onClicked: {
-                if (historyStack.length > 0) {
-                    var newStack = historyStack.slice();
-                    var prevJson = newStack.pop();
-                    historyStack = newStack;
-                    rawJson = prevJson;
-                } else {
-                    root.backRequested();
-                }
+        onBackRequested: {
+            if (historyStack.length > 0) {
+                var newStack = historyStack.slice();
+                var prevJson = newStack.pop();
+                historyStack = newStack;
+                rawJson = prevJson;
+            } else {
+                root.backRequested();
             }
         }
     }

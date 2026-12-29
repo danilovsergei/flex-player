@@ -31,15 +31,15 @@ ScrollView {
             Layout.fillWidth: true
             Layout.maximumWidth: 800
             spacing: 20
-            Text { text: "Action Name"; color: "gray"; font.pixelSize: 16; font.bold: true; Layout.preferredWidth: 200 }
-            Text { text: "Description"; color: "gray"; font.pixelSize: 16; font.bold: true; Layout.fillWidth: true }
-            Text { text: "Assigned Hotkey"; color: "gray"; font.pixelSize: 16; font.bold: true; Layout.preferredWidth: 150 }
-            Text { text: "Assign"; color: "gray"; font.pixelSize: 16; font.bold: true; Layout.preferredWidth: 100 }
+            Text { text: "Action Name"; color: Theme.textSecondary; font.pixelSize: 16; font.bold: true; Layout.preferredWidth: 200 }
+            Text { text: "Description"; color: Theme.textSecondary; font.pixelSize: 16; font.bold: true; Layout.fillWidth: true }
+            Text { text: "Assigned Hotkey"; color: Theme.textSecondary; font.pixelSize: 16; font.bold: true; Layout.preferredWidth: 150 }
+            Text { text: "Assign"; color: Theme.textSecondary; font.pixelSize: 16; font.bold: true; Layout.preferredWidth: 100 }
         }
         Rectangle {
             Layout.fillWidth: true
             Layout.maximumWidth: 800
-            height: 1
+            Layout.preferredHeight: 1
             color: Theme.border
         }
     }
@@ -56,7 +56,7 @@ ScrollView {
         Layout.maximumWidth: 800
         spacing: 20
 
-        Text { text: actionTitle; color: "white"; font.pixelSize: 16; Layout.preferredWidth: 200 }
+        Text { text: actionTitle; color: Theme.textPrimary; font.pixelSize: 16; Layout.preferredWidth: 200 }
         Text { text: description; color: Theme.textSecondary; font.pixelSize: 14; Layout.fillWidth: true }
         Text {
             objectName: valueObjectName

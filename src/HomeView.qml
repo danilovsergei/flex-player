@@ -41,24 +41,28 @@ ScrollView {
         target: rootApp && rootApp.controller ? rootApp.controller : null
         function onHomeContentRefreshRequested() {
             var pending = [];
+            // qmllint disable missing-property
             for (var i = 0; i < continueWatchingRepeater.count; i++) {
                 var cw = continueWatchingRepeater.itemAt(i);
-                if (cw && cw.refresh && cw.refresh()) pending.push(cw);
+                if (cw && typeof cw.refresh === "function" && cw.refresh()) pending.push(cw);
             }
             for (var j = 0; j < libraryRepeater.count; j++) {
                 var lib = libraryRepeater.itemAt(j);
-                if (lib && lib.refresh && lib.refresh()) pending.push(lib);
+                if (lib && typeof lib.refresh === "function" && lib.refresh()) pending.push(lib);
             }
+            // qmllint enable missing-property
             root._pendingRails = pending;
             if (pending.length === 0) {
                 root.railRefreshCompleted();
             }
         }
         function onContinueWatchingRefreshRequested() {
+            // qmllint disable missing-property
             for (var i = 0; i < continueWatchingRepeater.count; i++) {
                 var cw = continueWatchingRepeater.itemAt(i);
-                if (cw && cw.refresh) cw.refresh();
+                if (cw && typeof cw.refresh === "function") cw.refresh();
             }
+            // qmllint enable missing-property
         }
     }
 

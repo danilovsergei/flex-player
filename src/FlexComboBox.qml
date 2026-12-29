@@ -48,12 +48,13 @@ ComboBox {
     }
     
     indicator: Canvas {
+        id: comboArrowCanvas
         x: control.width - width - 10
         y: control.topPadding + (control.availableHeight - height) / 2
         width: 12; height: 8; contextType: "2d"
         Connections {
             target: control
-            function onPressedChanged() { control.indicator.requestPaint() }
+            function onPressedChanged() { comboArrowCanvas.requestPaint() }
         }
         onPaint: {
             var context = getContext("2d");

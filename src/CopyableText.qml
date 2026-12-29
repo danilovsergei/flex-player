@@ -103,9 +103,13 @@ TextEdit {
         var copied = hasOverride ? overrideText : (hadSelection ? root.selectedText : fallbackText);
         var win = root.Window ? root.Window.window : null;
         var copiedOk = false;
-        if (win && typeof win.copyToClipboard === "function") {
+        // qmllint disable missing-property
+        var hasCopyFn = win && typeof win.copyToClipboard === "function";
+        if (hasCopyFn) {
             copiedOk = win.copyToClipboard(copied, true);
-        } else if (copied === root.text || hadSelection) {
+        }
+        // qmllint enable missing-property
+        if (!hasCopyFn && (copied === root.text || hadSelection)) {
             if (hadSelection) {
                 root.copy();
             } else {

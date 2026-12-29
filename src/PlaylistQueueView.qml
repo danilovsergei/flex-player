@@ -127,26 +127,20 @@ Item {
         if (_isUpdatingWidth) return;
         _isUpdatingWidth = true;
         
-        var totalText = maxT + maxA + maxAr;
-        if (totalText > 0 && !playlistContainer.userHasResizedColumns) {
-            var remaining = 1.0 - playlistContainer.colTimeWidth - 0.05; // 0.85 for main text columns
-            var nT = Math.max(0.15, (maxT / totalText) * remaining);
-            var nA = Math.max(0.15, (maxA / totalText) * remaining);
-            var nAr = Math.max(0.15, (maxAr / totalText) * remaining);
-            
-            var normTotal = nT + nA + nAr;
-            playlistContainer.colTitleWidth = (nT / normTotal) * remaining;
-            playlistContainer.colAlbumWidth = (nA / normTotal) * remaining;
-            playlistContainer.colArtistWidth = (nAr / normTotal) * remaining;
+        var layout = PlaylistQueueHelper.computeColumnLayout(
+            maxT, maxA, maxAr,
+            playlistContainer.colTimeWidth,
+            playlistContainer.colTitleWidth,
+            playlistContainer.colAlbumWidth,
+            playlistContainer.colArtistWidth,
+            playlistContainer.userHasResizedColumns
+        );
+        if (!playlistContainer.userHasResizedColumns) {
+            playlistContainer.colTitleWidth = layout.colTitleWidth;
+            playlistContainer.colAlbumWidth = layout.colAlbumWidth;
+            playlistContainer.colArtistWidth = layout.colArtistWidth;
         }
-
-        var reqW = 0;
-        if (playlistContainer.colTitleWidth > 0) reqW = Math.max(reqW, maxT / playlistContainer.colTitleWidth);
-        if (playlistContainer.colAlbumWidth > 0) reqW = Math.max(reqW, maxA / playlistContainer.colAlbumWidth);
-        if (playlistContainer.colArtistWidth > 0) reqW = Math.max(reqW, maxAr / playlistContainer.colArtistWidth);
-        
-        reqW += 40; // Only add scrollbar margins, columns manage their own ratios
-        requiredPlaylistWidth = Math.max(400, reqW);
+        requiredPlaylistWidth = layout.requiredWidth;
         _isUpdatingWidth = false;
     }
     
@@ -495,54 +489,16 @@ Item {
                 }
             }
             
-            Shortcut {
-                sequence: (root.appCtrl && root.appSettings) ? root.appSettings.musicDeleteHotkey : "Delete"
-                enabled: root.shortcutsActive && !root.isAlbumMode
-                onActivated: if (root.canHandleShortcut()) root.triggerShortcut("Delete")
-            }
-            Shortcut {
-                sequence: (root.appCtrl && root.appSettings) ? root.appSettings.musicPlayPauseHotkey : "Space"
-                enabled: root.shortcutsActive
-                onActivated: if (root.canHandleShortcut()) root.triggerShortcut("PlayPause")
-            }
-            Shortcut {
-                sequence: (root.appCtrl && root.appSettings) ? root.appSettings.seekForwardHotkey : "Right"
-                enabled: root.shortcutsActive
-                onActivated: {
-                    if (root.canHandleShortcut() && root.appCtrl) root.appCtrl.throttleSeek(1);
+            PlaylistQueueShortcuts {
+                shortcutsActive: root.shortcutsActive
+                deleteEnabled: !root.isAlbumMode
+                appSettings: root.appSettings
+                onActionTriggered: function(action) {
+                    if (root.canHandleShortcut()) root.triggerShortcut(action);
                 }
-            }
-            Shortcut {
-                sequence: (root.appCtrl && root.appSettings) ? root.appSettings.seekBackwardHotkey : "Left"
-                enabled: root.shortcutsActive
-                onActivated: {
-                    if (root.canHandleShortcut() && root.appCtrl) root.appCtrl.throttleSeek(-1);
+                onSeekRequested: function(direction) {
+                    if (root.canHandleShortcut() && root.appCtrl) root.appCtrl.throttleSeek(direction);
                 }
-            }
-            Shortcut {
-                sequence: (root.appCtrl && root.appSettings) ? root.appSettings.musicSelectAllHotkey : "Ctrl+A"
-                enabled: root.shortcutsActive
-                onActivated: if (root.canHandleShortcut()) root.triggerShortcut("Ctrl+A")
-            }
-            Shortcut {
-                sequence: (root.appCtrl && root.appSettings) ? root.appSettings.musicShiftUpHotkey : "Shift+Up"
-                enabled: root.shortcutsActive
-                onActivated: if (root.canHandleShortcut()) root.triggerShortcut("Shift+Up")
-            }
-            Shortcut {
-                sequence: (root.appCtrl && root.appSettings) ? root.appSettings.musicShiftDownHotkey : "Shift+Down"
-                enabled: root.shortcutsActive
-                onActivated: if (root.canHandleShortcut()) root.triggerShortcut("Shift+Down")
-            }
-            Shortcut {
-                sequence: (root.appCtrl && root.appSettings) ? root.appSettings.musicUpHotkey : "Up"
-                enabled: root.shortcutsActive
-                onActivated: if (root.canHandleShortcut()) root.triggerShortcut("Up")
-            }
-            Shortcut {
-                sequence: (root.appCtrl && root.appSettings) ? root.appSettings.musicDownHotkey : "Down"
-                enabled: root.shortcutsActive
-                onActivated: if (root.canHandleShortcut()) root.triggerShortcut("Down")
             }
             
             PlaylistColumnHeader {
@@ -555,7 +511,7 @@ Item {
             
             Rectangle {
                 Layout.fillWidth: true
-                height: 1
+                Layout.preferredHeight: 1
                 color: Theme.border
                 Layout.leftMargin: 10
                 Layout.rightMargin: 10
@@ -570,15 +526,8 @@ Item {
                 clip: true
                 keyNavigationEnabled: false
                 
-                ScrollBar.vertical: ScrollBar {
-                    active: hovered || playlistView.moving
-                    policy: ScrollBar.AsNeeded
-                    background: Rectangle { color: "transparent" }
-                    contentItem: Rectangle {
-                        implicitWidth: 6
-                        radius: 3
-                        color: parent.active ? Theme.overlayMedium : Theme.overlaySubtle
-                    }
+                ScrollBar.vertical: FlexScrollBar {
+                    targetActive: playlistView.moving
                 }
                 
                 onCurrentIndexChanged: {
@@ -627,8 +576,11 @@ Item {
             }
             onDropped: function(drop) {
                 playlistView.hoveredDropIndex = -1;
-                                    if (drop.source && drop.source.dragData) {
-                    var data = drop.source.dragData;
+                var dragSrc = drop.source ? drop.source : null;
+                // qmllint disable missing-property
+                var data = (dragSrc && dragSrc.dragData) ? dragSrc.dragData : null;
+                // qmllint enable missing-property
+                if (data) {
                     var pt = playlistDropArea.mapToItem(playlistView.contentItem, drop.x, drop.y);
                     var insertIndex = playlistView.indexAt(pt.x, pt.y);
                     if (insertIndex === -1) {

@@ -37,3 +37,32 @@ function parseTrackMetadata(item, fallbackAlbum, fallbackArtist) {
     }
     return { "title": title, "album": album, "artist": artist };
 }
+
+function computeColumnLayout(maxT, maxA, maxAr, colTimeWidth, colTitleWidth, colAlbumWidth, colArtistWidth, userHasResized) {
+    var nextTitle = colTitleWidth;
+    var nextAlbum = colAlbumWidth;
+    var nextArtist = colArtistWidth;
+    var totalText = maxT + maxA + maxAr;
+    if (totalText > 0 && !userHasResized) {
+        var remaining = 1.0 - colTimeWidth - 0.05;
+        var nT = Math.max(0.15, (maxT / totalText) * remaining);
+        var nA = Math.max(0.15, (maxA / totalText) * remaining);
+        var nAr = Math.max(0.15, (maxAr / totalText) * remaining);
+        var normTotal = nT + nA + nAr;
+        nextTitle = (nT / normTotal) * remaining;
+        nextAlbum = (nA / normTotal) * remaining;
+        nextArtist = (nAr / normTotal) * remaining;
+    }
+
+    var reqW = 0;
+    if (nextTitle > 0) reqW = Math.max(reqW, maxT / nextTitle);
+    if (nextAlbum > 0) reqW = Math.max(reqW, maxA / nextAlbum);
+    if (nextArtist > 0) reqW = Math.max(reqW, maxAr / nextArtist);
+
+    return {
+        "colTitleWidth": nextTitle,
+        "colAlbumWidth": nextAlbum,
+        "colArtistWidth": nextArtist,
+        "requiredWidth": Math.max(400, reqW + 40)
+    };
+}

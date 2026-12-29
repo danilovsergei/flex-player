@@ -97,19 +97,9 @@ Item {
             spacing: 20
             z: 10
 
-            Button {
+            DetailsBackButton {
                 id: backBtn
                 objectName: "seriesDetailsBackButton"
-                text: "←"
-                font.pixelSize: 24
-                contentItem: Text {
-                    text: backBtn.text
-                    font: backBtn.font
-                    color: backBtn.hovered ? Theme.accent : "white"
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-                background: Rectangle { color: "transparent" }
                 onClicked: root.backRequested()
             }
 

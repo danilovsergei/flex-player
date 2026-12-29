@@ -24,6 +24,10 @@ Item {
     property string currentServerToken: ""
     
     property var rootApp: null
+    readonly property var _appSettings: rootApp ? rootApp.appSettings : null
+    readonly property var _ctrl: rootApp ? rootApp.controller : null
+    readonly property var _connMgr: _ctrl ? _ctrl.connectionManager : null
+    readonly property bool _authExpired: !!(rootApp && rootApp.authTokenExpired)
     property var mediaStreams: []
     property string currentAudioId: "auto"
     property string currentSubId: "no"
@@ -34,7 +38,7 @@ Item {
     property bool hasPlaybackError: false
     property bool _playbackActive: false
     property bool _isAudioPlayback: false
-    readonly property string playbackErrorMessage: (playerView.rootApp && playerView.rootApp.authTokenExpired)
+    readonly property string playbackErrorMessage: playerView._authExpired
         ? "Cannot play video: Plex login failed (your session token is expired or invalid).\nPlease sign in again in Settings → Login Configuration."
         : "Cannot play video.\nThe Plex server could not stream this item. Check your Plex login or server connection."
 
@@ -44,8 +48,8 @@ Item {
     signal openLoginSettingsRequested()
 
     function exitPlayer() {
-        if (playerView.hdrWasEnabledByApp && playerView.rootApp) {
-            playerView.rootApp.runHdrCommand(playerView.rootApp.appSettings.hdrDisableCommand)
+        if (playerView.hdrWasEnabledByApp && playerView.rootApp && playerView._appSettings) {
+            playerView.rootApp.runHdrCommand(playerView._appSettings.hdrDisableCommand)
             playerView.hdrWasEnabledByApp = false
         }
         videoBlackout.visible = true
@@ -102,8 +106,8 @@ Item {
     property string currentMediaUrl: ""
 
     function playMedia(url, offset, ratingKey, duration, audioId, subId, streams) {
-        var resolvedUrl = (playerView.rootApp && playerView.rootApp.controller && typeof playerView.rootApp.controller.resolveFreshMediaUrl === "function")
-            ? playerView.rootApp.controller.resolveFreshMediaUrl(url)
+        var resolvedUrl = (playerView._ctrl && typeof playerView._ctrl.resolveFreshMediaUrl === "function")
+            ? playerView._ctrl.resolveFreshMediaUrl(url)
             : url;
         currentMediaUrl = resolvedUrl;
         currentRatingKey = ratingKey !== undefined ? ratingKey : ""
@@ -121,9 +125,9 @@ Item {
 
         if (playerView.mediaStreams.length === 0 && currentRatingKey !== "") {
             var requestedKey = currentRatingKey;
-            if (ep && playerView.rootApp && playerView.rootApp.controller && playerView.rootApp.controller.connectionManager) {
+            if (ep && playerView._connMgr) {
                 var metadataUrl = ep.url + "/library/metadata/" + encodeURIComponent(requestedKey);
-                playerView.rootApp.controller.connectionManager.requestJson("GET", metadataUrl, ep.token, function(responseText, statusCode, errorString) {
+                playerView._connMgr.requestJson("GET", metadataUrl, ep.token, function(responseText, statusCode, errorString) {
                     if (playerView.currentRatingKey !== requestedKey) return;
                     if (statusCode === 200 && errorString === "" && responseText !== "") {
                         try {
@@ -163,7 +167,7 @@ Item {
 
 
     Shortcut {
-        sequence: (rootApp && rootApp.appSettings) ? rootApp.appSettings.playPauseHotkey : ""
+        sequence: playerView._appSettings ? playerView._appSettings.playPauseHotkey : ""
         enabled: playerView.visible && !playerView.hasPlaybackError
         onActivated: {
             mpvObject.paused = !mpvObject.paused;
@@ -171,7 +175,7 @@ Item {
     }
     
     Shortcut {
-        sequence: (rootApp && rootApp.appSettings) ? rootApp.appSettings.volumeUpHotkey : ""
+        sequence: playerView._appSettings ? playerView._appSettings.volumeUpHotkey : ""
         enabled: playerView.visible && !playerView.hasPlaybackError
         onActivated: {
             mpvObject.volume = Math.min(100, mpvObject.volume + 5);
@@ -179,7 +183,7 @@ Item {
     }
     
     Shortcut {
-        sequence: (rootApp && rootApp.appSettings) ? rootApp.appSettings.volumeDownHotkey : ""
+        sequence: playerView._appSettings ? playerView._appSettings.volumeDownHotkey : ""
         enabled: playerView.visible && !playerView.hasPlaybackError
         onActivated: {
             mpvObject.volume = Math.max(0, mpvObject.volume - 5);
@@ -187,18 +191,18 @@ Item {
     }
 
     Shortcut {
-        sequence: (rootApp && rootApp.appSettings) ? rootApp.appSettings.seekForwardHotkey : ""
+        sequence: playerView._appSettings ? playerView._appSettings.seekForwardHotkey : ""
         enabled: playerView.visible && !playerView.hasPlaybackError
         onActivated: {
-            if (rootApp && rootApp.controller) rootApp.controller.throttleSeek(1);
+            if (playerView._ctrl) playerView._ctrl.throttleSeek(1);
         }
     }
     
     Shortcut {
-        sequence: (rootApp && rootApp.appSettings) ? rootApp.appSettings.seekBackwardHotkey : ""
+        sequence: playerView._appSettings ? playerView._appSettings.seekBackwardHotkey : ""
         enabled: playerView.visible && !playerView.hasPlaybackError
         onActivated: {
-            if (rootApp && rootApp.controller) rootApp.controller.throttleSeek(-1);
+            if (playerView._ctrl) playerView._ctrl.throttleSeek(-1);
         }
     }
 
@@ -244,8 +248,8 @@ Item {
     Connections {
         target: mpvObject
         function onVideoIsHdrChanged() {
-            if (mpvObject.videoIsHdr && playerView.rootApp && playerView.rootApp.appSettings.autoToggleHdr && !playerView.hdrWasEnabledByApp) {
-                playerView.rootApp.runHdrCommand(playerView.rootApp.appSettings.hdrEnableCommand)
+            if (mpvObject.videoIsHdr && playerView._appSettings && playerView._appSettings.autoToggleHdr && !playerView.hdrWasEnabledByApp) {
+                if (playerView.rootApp) playerView.rootApp.runHdrCommand(playerView._appSettings.hdrEnableCommand)
                 playerView.hdrWasEnabledByApp = true
             }
         }
@@ -284,10 +288,10 @@ Item {
                 revealTimer.stop();
                 videoBlackout.visible = true;
                 playerView.hasPlaybackError = true;
-                if (playerView.rootApp && !playerView.rootApp.authTokenExpired && typeof playerView.rootApp.recheckAuthToken === "function") {
+                if (playerView.rootApp && !playerView._authExpired && typeof playerView.rootApp.recheckAuthToken === "function") {
                     playerView.rootApp.recheckAuthToken();
                 }
-                if (playerView._isAudioPlayback && !playerView.visible && playerView.rootApp && !playerView.rootApp.authTokenExpired && typeof playerView.rootApp.showActionErrorToast === "function") {
+                if (playerView._isAudioPlayback && !playerView.visible && playerView.rootApp && !playerView._authExpired && typeof playerView.rootApp.showActionErrorToast === "function") {
                     playerView.rootApp.showActionErrorToast("Cannot play audio track. Check your Plex login or server connection.");
                 }
             } else if (reason === "eof") {
@@ -342,7 +346,7 @@ Item {
                 onPaint: {
                     var ctx = getContext("2d");
                     ctx.reset();
-                    ctx.strokeStyle = playerView.rootApp ? playerView.rootApp.plexOrange : Theme.accent;
+                    ctx.strokeStyle = Theme.accent;
                     ctx.lineWidth = 6;
                     ctx.beginPath();
                     ctx.arc(40, 40, 30, 0, Math.PI * 1.5);
@@ -416,7 +420,7 @@ Item {
                 FlexButton {
                     id: playerErrorBackButton
                     objectName: "playerErrorBackButton"
-                    visible: !!(playerView.rootApp && playerView.rootApp.authTokenExpired)
+                    visible: playerView._authExpired
                     variant: "secondary"
                     text: "Back"
                     minWidth: 110
@@ -426,7 +430,7 @@ Item {
                 FlexButton {
                     id: playerErrorLoginButton
                     objectName: "playerErrorLoginButton"
-                    variant: (playerView.rootApp && playerView.rootApp.authTokenExpired) ? "primary" : "secondary"
+                    variant: playerView._authExpired ? "primary" : "secondary"
                     text: "Open Login Settings"
                     minWidth: 180
                     onClicked: {
@@ -438,7 +442,7 @@ Item {
                 FlexButton {
                     id: playerErrorPrimaryBackButton
                     objectName: "playerErrorPrimaryBackButton"
-                    visible: !(playerView.rootApp && playerView.rootApp.authTokenExpired)
+                    visible: !playerView._authExpired
                     variant: "primary"
                     text: "Back"
                     minWidth: 110
@@ -525,7 +529,7 @@ Item {
             contentItem: Text {
                 text: backButton.text
                 font: backButton.font
-                color: backButton.down ? (playerView.rootApp ? playerView.rootApp.plexOrange : "orange") : "white"
+                color: backButton.down ? Theme.accent : "white"
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
             }
@@ -565,8 +569,8 @@ Item {
     }
 
     function resetSession() {
-        if (playerView.hdrWasEnabledByApp && playerView.rootApp) {
-            playerView.rootApp.runHdrCommand(playerView.rootApp.appSettings.hdrDisableCommand)
+        if (playerView.hdrWasEnabledByApp && playerView.rootApp && playerView._appSettings) {
+            playerView.rootApp.runHdrCommand(playerView._appSettings.hdrDisableCommand)
             playerView.hdrWasEnabledByApp = false
         }
         singleClickTimer.stop()

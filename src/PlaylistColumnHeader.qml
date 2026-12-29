@@ -2,8 +2,9 @@ import QtQuick
 import QtQuick.Layouts
 import "Theme.js" as Theme
 
-RowLayout {
+Item {
     id: headerRoot
+    implicitHeight: 30
 
     property var container: null
 
@@ -53,31 +54,35 @@ RowLayout {
         }
     }
 
-    Item {
-        Layout.fillWidth: true
-        Layout.preferredWidth: headerRoot.container ? headerRoot.container.width * headerRoot.container.colTitleWidth : 100
-        Layout.preferredHeight: 30
-        Text { text: "TITLE"; color: Theme.textMuted; font.pixelSize: 12; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
-        ColumnSplitter { leftKey: "colTitleWidth"; rightKey: "colAlbumWidth"; minLeft: 0.1; minRight: 0.1 }
-    }
+    RowLayout {
+        anchors.fill: parent
 
-    Item {
-        Layout.preferredWidth: headerRoot.container ? headerRoot.container.width * headerRoot.container.colAlbumWidth : 100
-        Layout.preferredHeight: 30
-        Text { text: "ALBUM"; color: Theme.textMuted; font.pixelSize: 12; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
-        ColumnSplitter { leftKey: "colAlbumWidth"; rightKey: "colArtistWidth"; minLeft: 0.1; minRight: 0.1 }
-    }
+        Item {
+            Layout.fillWidth: true
+            Layout.preferredWidth: headerRoot.container ? headerRoot.container.width * headerRoot.container.colTitleWidth : 100
+            Layout.preferredHeight: 30
+            Text { text: "TITLE"; color: Theme.textMuted; font.pixelSize: 12; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
+            ColumnSplitter { leftKey: "colTitleWidth"; rightKey: "colAlbumWidth"; minLeft: 0.1; minRight: 0.1 }
+        }
 
-    Item {
-        Layout.preferredWidth: headerRoot.container ? headerRoot.container.width * headerRoot.container.colArtistWidth : 100
-        Layout.preferredHeight: 30
-        Text { text: "ARTIST"; color: Theme.textMuted; font.pixelSize: 12; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
-        ColumnSplitter { leftKey: "colArtistWidth"; rightKey: "colTimeWidth"; minLeft: 0.1; minRight: 0.08 }
-    }
+        Item {
+            Layout.preferredWidth: headerRoot.container ? headerRoot.container.width * headerRoot.container.colAlbumWidth : 100
+            Layout.preferredHeight: 30
+            Text { text: "ALBUM"; color: Theme.textMuted; font.pixelSize: 12; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
+            ColumnSplitter { leftKey: "colAlbumWidth"; rightKey: "colArtistWidth"; minLeft: 0.1; minRight: 0.1 }
+        }
 
-    Item {
-        Layout.preferredWidth: headerRoot.container ? headerRoot.container.width * headerRoot.container.colTimeWidth : 60
-        Layout.preferredHeight: 30
-        Text { text: "TIME"; color: Theme.textMuted; font.pixelSize: 12; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
+        Item {
+            Layout.preferredWidth: headerRoot.container ? headerRoot.container.width * headerRoot.container.colArtistWidth : 100
+            Layout.preferredHeight: 30
+            Text { text: "ARTIST"; color: Theme.textMuted; font.pixelSize: 12; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
+            ColumnSplitter { leftKey: "colArtistWidth"; rightKey: "colTimeWidth"; minLeft: 0.1; minRight: 0.08 }
+        }
+
+        Item {
+            Layout.preferredWidth: headerRoot.container ? headerRoot.container.width * headerRoot.container.colTimeWidth : 60
+            Layout.preferredHeight: 30
+            Text { text: "TIME"; color: Theme.textMuted; font.pixelSize: 12; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
+        }
     }
 }

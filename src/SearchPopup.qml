@@ -60,8 +60,8 @@ Popup {
                     spacing: 15
                     
                     Rectangle {
-                        width: 48
-                        height: 70
+                        Layout.preferredWidth: 48
+                        Layout.preferredHeight: 70
                         color: Theme.bgSurface
                         radius: 4
                         clip: true
@@ -91,20 +91,20 @@ Popup {
                             spacing: 10
                             Text {
                                 text: model.year > 0 ? model.year : ""
-                                color: "gray"
+                                color: Theme.textSecondary
                                 font.pixelSize: 14
                             }
-                            Rectangle { width: 4; height: 4; radius: 2; color: "gray"; visible: model.year > 0 }
+                            Rectangle { Layout.preferredWidth: 4; Layout.preferredHeight: 4; radius: 2; color: Theme.textMuted; visible: model.year > 0 }
                             Text {
                                 text: {
                                     if (model.type === "movie") return "Movie"
                                     if (model.type === "show") return "Show"
                                     return model.type
                                 }
-                                color: "gray"
+                                color: Theme.textSecondary
                                 font.pixelSize: 14
                             }
-                            Rectangle { width: 4; height: 4; radius: 2; color: "gray" }
+                            Rectangle { Layout.preferredWidth: 4; Layout.preferredHeight: 4; radius: 2; color: Theme.textMuted }
                             Text {
                                 text: model.serverName
                                 color: Theme.accent

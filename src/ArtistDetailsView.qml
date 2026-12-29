@@ -93,38 +93,19 @@ Item {
         color: Theme.bgBase
     }
 
-    Rectangle {
+    DetailsTopBar {
         id: topBar
-        height: 60
-        color: Theme.bgSurface
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        z: 10
-
-        Button {
-            id: backButton
-            objectName: "backButton"
-            text: "← Back"
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.margins: 20
-            background: Rectangle { color: "transparent" }
-            contentItem: Text {
-                text: parent.text
-                color: parent.hovered ? Theme.accent : "white"
-                font.pixelSize: 18
-                font.bold: true
-            }
-            onClicked: {
-                if (historyStack.length > 0) {
-                    var newStack = historyStack.slice();
-                    var prevJson = newStack.pop();
-                    historyStack = newStack;
-                    rawJson = prevJson;
-                } else {
-                    root.backRequested();
-                }
+        onBackRequested: {
+            if (historyStack.length > 0) {
+                var newStack = historyStack.slice();
+                var prevJson = newStack.pop();
+                historyStack = newStack;
+                rawJson = prevJson;
+            } else {
+                root.backRequested();
             }
         }
     }
@@ -225,68 +206,11 @@ Item {
                             }
                         }
 
-                        // Rating
-                        RowLayout {
+                        StarRatingControl {
                             id: ratingRow
-                            spacing: 10
                             visible: detailsData !== null
-                            property real ratingVal: detailsData ? (detailsData.userRating !== undefined ? detailsData.userRating : (detailsData.rating !== undefined ? detailsData.rating : 0)) : 0
-                            
-                            Text {
-                                text: "Rating:"
-                                color: Theme.textMuted
-                                font.pixelSize: 16
-                                font.bold: true
-                            }
-                            
-                            Item {
-                                Layout.preferredWidth: emptyStars.implicitWidth
-                                Layout.preferredHeight: emptyStars.implicitHeight
-                                width: Layout.preferredWidth
-                                height: Layout.preferredHeight
-                                
-                                Text {
-                                    id: emptyStars
-                                    text: "★★★★★"
-                                    color: Theme.border
-                                    font.pixelSize: 18
-                                }
-                                Item {
-                                    width: parent.width * (ratingRow.ratingVal / 10.0)
-                                    height: parent.height
-                                    clip: true
-                                    Text {
-                                        text: "★★★★★"
-                                        color: Theme.accent
-                                        font.pixelSize: 18
-                                    }
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    preventStealing: true
-                                    
-                                    function updateRating(mouseX) {
-                                        var newRating = (mouseX / width) * 10.0;
-                                        newRating = Math.round(newRating * 2) / 2.0;
-                                        newRating = Math.max(0.0, Math.min(10.0, newRating));
-                                        ratingRow.ratingVal = newRating;
-                                    }
-                                    
-                                    onPressed: function(mouse) {
-                                        updateRating(mouse.x);
-                                    }
-                                    onPositionChanged: function(mouse) {
-                                        if (pressed) {
-                                            updateRating(mouse.x);
-                                        }
-                                    }
-                                    onReleased: function(mouse) {
-                                        root.saveRating(ratingRow.ratingVal);
-                                    }
-                                }
-                            }
+                            ratingVal: detailsData ? (detailsData.userRating !== undefined ? detailsData.userRating : (detailsData.rating !== undefined ? detailsData.rating : 0)) : 0
+                            onRatingCommitted: function(value) { root.saveRating(value); }
                         }
                     }
 

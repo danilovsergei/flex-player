@@ -68,43 +68,12 @@ RowLayout {
         font.bold: true
     }
 
-    Slider {
+    MediaProgressSlider {
         id: progressBar
         objectName: "musicProgressBar"
         Layout.fillWidth: true
-        from: 0
-        to: (barRoot.mpvObject && barRoot.mpvObject.duration > 0) ? barRoot.mpvObject.duration : 1
-        value: barRoot.mpvObject ? barRoot.mpvObject.position : 0
-        onMoved: {
-            if (barRoot.mpvObject) {
-                barRoot.mpvObject.position = value;
-            }
-        }
-
-        background: Rectangle {
-            x: progressBar.leftPadding
-            y: progressBar.topPadding + progressBar.availableHeight / 2 - height / 2
-            implicitWidth: 200
-            implicitHeight: 6
-            width: progressBar.availableWidth
-            height: implicitHeight
-            radius: 3
-            color: Theme.bgSelected
-            Rectangle {
-                width: progressBar.visualPosition * parent.width
-                height: parent.height
-                color: barRoot.accentColor
-                radius: 3
-            }
-        }
-        handle: Rectangle {
-            x: progressBar.leftPadding + progressBar.visualPosition * (progressBar.availableWidth - width)
-            y: progressBar.topPadding + progressBar.availableHeight / 2 - height / 2
-            implicitWidth: 16
-            implicitHeight: 16
-            radius: 8
-            color: progressBar.pressed ? "white" : barRoot.accentColor
-        }
+        mpvObject: barRoot.mpvObject
+        accentColor: barRoot.accentColor
     }
 
     Text {

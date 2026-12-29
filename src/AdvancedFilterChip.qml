@@ -289,6 +289,7 @@ Rectangle {
                     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                     
                     delegate: ItemDelegate {
+                        id: advFieldOptDel
                         objectName: "advOption_" + modelData.value
                         width: implicitWidth
                         height: 35
@@ -303,7 +304,7 @@ Rectangle {
                         background: Rectangle {
                             width: ListView.view ? ListView.view.width : 0
                             height: 35
-                            color: parent.hovered ? Theme.bgHover : "black"
+                            color: advFieldOptDel.hovered ? Theme.bgHover : "black"
                         }
                         onClicked: {
                             chipRoot.currentField = modelData.value
@@ -387,6 +388,7 @@ Rectangle {
                     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                     
                     delegate: ItemDelegate {
+                        id: advOpOptDel
                         objectName: "advOption_" + modelData.value
                         width: implicitWidth
                         height: 35
@@ -401,7 +403,7 @@ Rectangle {
                         background: Rectangle {
                             width: ListView.view ? ListView.view.width : 0
                             height: 35
-                            color: parent.hovered ? Theme.bgHover : "black"
+                            color: advOpOptDel.hovered ? Theme.bgHover : "black"
                         }
                         onClicked: {
                             chipRoot.currentOp = modelData.value
@@ -544,6 +546,7 @@ Rectangle {
                         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                         
                         delegate: ItemDelegate {
+                            id: advValOptDel
                             objectName: "advValueOption_" + index
                             width: ListView.view ? ListView.view.width : implicitWidth
                             height: 35
@@ -571,7 +574,7 @@ Rectangle {
                             background: Rectangle {
                                 width: ListView.view ? ListView.view.width : 0
                                 height: 35
-                                color: parent.hovered ? Theme.bgHover : "black"
+                                color: advValOptDel.hovered ? Theme.bgHover : "black"
                             }
                             onClicked: {
                                 var val = model.ratingKey !== undefined ? model.ratingKey : ""

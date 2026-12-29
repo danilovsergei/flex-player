@@ -46,6 +46,7 @@ Rectangle {
             Layout.margins: 10
 
             Button {
+                id: foldersTabBtn
                 objectName: "foldersTabButton"
                 Accessible.name: "Folders"
                 Layout.fillWidth: true
@@ -53,7 +54,7 @@ Rectangle {
                 hoverEnabled: true
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                 background: Rectangle {
-                    color: sidebarRoot.leftViewMode === 0 ? Theme.bgSelected : (parent.hovered ? Theme.bgHover : "transparent")
+                    color: sidebarRoot.leftViewMode === 0 ? Theme.bgSelected : (foldersTabBtn.hovered ? Theme.bgHover : "transparent")
                     radius: 4
                 }
                 contentItem: Item {
@@ -77,6 +78,7 @@ Rectangle {
             }
 
             Button {
+                id: playlistsTabBtn
                 objectName: "playlistsTabButton"
                 Accessible.name: "Playlists"
                 Layout.fillWidth: true
@@ -84,7 +86,7 @@ Rectangle {
                 hoverEnabled: true
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                 background: Rectangle {
-                    color: sidebarRoot.leftViewMode === 1 ? Theme.bgSelected : (parent.hovered ? Theme.bgHover : "transparent")
+                    color: sidebarRoot.leftViewMode === 1 ? Theme.bgSelected : (playlistsTabBtn.hovered ? Theme.bgHover : "transparent")
                     radius: 4
                 }
                 contentItem: Item {
@@ -122,15 +124,8 @@ Rectangle {
                 clip: true
                 Layout.margins: 10
 
-                ScrollBar.vertical: ScrollBar {
-                    active: hovered || treeListView.moving
-                    policy: ScrollBar.AsNeeded
-                    background: Rectangle { color: "transparent" }
-                    contentItem: Rectangle {
-                        implicitWidth: 6
-                        radius: 3
-                        color: parent.active ? Theme.overlayMedium : Theme.overlaySubtle
-                    }
+                ScrollBar.vertical: FlexScrollBar {
+                    targetActive: treeListView.moving
                 }
 
                 delegate: Item {
@@ -257,15 +252,8 @@ Rectangle {
                 clip: true
                 Layout.margins: 10
 
-                ScrollBar.vertical: ScrollBar {
-                    active: hovered || plexPlaylistsListView.moving
-                    policy: ScrollBar.AsNeeded
-                    background: Rectangle { color: "transparent" }
-                    contentItem: Rectangle {
-                        implicitWidth: 6
-                        radius: 3
-                        color: parent.active ? Theme.overlayMedium : Theme.overlaySubtle
-                    }
+                ScrollBar.vertical: FlexScrollBar {
+                    targetActive: plexPlaylistsListView.moving
                 }
 
                 delegate: Item {
@@ -284,7 +272,7 @@ Rectangle {
 
                             Image {
                                 source: Qt.resolvedUrl("../assets/list-ul.svg")
-                                width: 16; height: 16; sourceSize.width: 16; sourceSize.height: 16
+                                Layout.preferredWidth: 16; Layout.preferredHeight: 16; sourceSize.width: 16; sourceSize.height: 16
                             }
 
                             Text {

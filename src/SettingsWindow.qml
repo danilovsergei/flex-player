@@ -57,7 +57,16 @@ Rectangle {
     property var appSettings: null
     property var connectionManager: null
     readonly property var _hostAppSettings: settingsWindow.appSettings ? settingsWindow.appSettings : ((settingsWindow.rootApp && settingsWindow.rootApp.appSettings) ? settingsWindow.rootApp.appSettings : null)
-    readonly property var _hostConnectionManager: settingsWindow.connectionManager ? settingsWindow.connectionManager : ((settingsWindow.rootApp && settingsWindow.rootApp.controller && settingsWindow.rootApp.controller.connectionManager) ? settingsWindow.rootApp.controller.connectionManager : null)
+    readonly property var _hostController: (settingsWindow.rootApp && settingsWindow.rootApp.controller) ? settingsWindow.rootApp.controller : null
+    readonly property var _hostConnectionManager: settingsWindow.connectionManager ? settingsWindow.connectionManager : ((_hostController && _hostController.connectionManager) ? _hostController.connectionManager : null)
+
+    function _runHostStartup() {
+        if (settingsWindow.rootApp && typeof settingsWindow.rootApp.startupLogic === "function") {
+            settingsWindow.rootApp.startupLogic();
+            return true;
+        }
+        return false;
+    }
 
     function _readPersistedServerList() {
         try {
@@ -147,8 +156,8 @@ Rectangle {
                 settingsWindow._hostAppSettings.serverList = "[]"
                 settingsWindow._hostAppSettings.serverUrl = ""
             }
-            if (settingsWindow.rootApp && settingsWindow.rootApp.controller && typeof settingsWindow.rootApp.controller.clearActiveSession === "function") {
-                settingsWindow.rootApp.controller.clearActiveSession(true)
+            if (settingsWindow._hostController && typeof settingsWindow._hostController.clearActiveSession === "function") {
+                settingsWindow._hostController.clearActiveSession(true)
             }
         } else if (settingsWindow._localServersArePreview) {
             settingsWindow.localServersList = settingsWindow._savedServersSnapshot
@@ -367,8 +376,7 @@ Rectangle {
                 console.warn("[Settings] Failed to refresh defaultPlaylist tokens:", e)
             }
             var shouldRunStartup = wasExpired || serverTokensChanged || libsChanged || forceStartup
-            if (shouldRunStartup && settingsWindow.rootApp && typeof settingsWindow.rootApp.startupLogic === "function") {
-                settingsWindow.rootApp.startupLogic()
+            if (shouldRunStartup && settingsWindow._runHostStartup()) {
                 if (settingsWindow.visible && enabledServers.length > 0 && settingsWindow._hostConnectionManager) {
                     var activeNode = settingsWindow._hostConnectionManager.getServer(enabledServers[0].name)
                     if (activeNode) {
@@ -463,17 +471,20 @@ Rectangle {
                 Repeater {
                     model: ["Login Configuration", "Manage Libraries", "Hotkeys", "Playback", "Appearance"]
                     delegate: Button {
+                        id: settingsTabBtn
+                        required property string modelData
+                        required property int index
                         text: modelData
                         objectName: "settingsTab" + index
                         Layout.fillWidth: true
                         contentItem: Text {
-                            text: parent.text
-                            color: settingsSidebarColumn.settingsTab === index ? Theme.accent : "white"
+                            text: settingsTabBtn.text
+                            color: settingsSidebarColumn.settingsTab === settingsTabBtn.index ? Theme.accent : "white"
                             font.pixelSize: 18
-                            font.bold: settingsSidebarColumn.settingsTab === index
+                            font.bold: settingsSidebarColumn.settingsTab === settingsTabBtn.index
                         }
                         background: Rectangle { color: "transparent" }
-                        onClicked: settingsSidebarColumn.settingsTab = index
+                        onClicked: settingsSidebarColumn.settingsTab = settingsTabBtn.index
                     }
                 }
 
@@ -530,10 +541,10 @@ Rectangle {
                             if (tokenChanged) {
                                 settingsWindow.requestServers("", false, false)
                             }
-                            if (trimmedToken !== "" && settingsWindow.rootApp && typeof settingsWindow.rootApp.startupLogic === "function") {
-                                settingsWindow.rootApp.startupLogic()
-                            } else if (trimmedToken === "" && settingsWindow.rootApp && settingsWindow.rootApp.controller && typeof settingsWindow.rootApp.controller.openSettings === "function") {
-                                settingsWindow.rootApp.controller.openSettings()
+                            if (trimmedToken !== "") {
+                                settingsWindow._runHostStartup()
+                            } else if (settingsWindow._hostController && typeof settingsWindow._hostController.openSettings === "function") {
+                                settingsWindow._hostController.openSettings()
                             }
                         }
                     }
@@ -550,9 +561,7 @@ Rectangle {
                     onCloseRequested: closeSettings()
                     onApplyLibrariesRequested: {
                         closeSettings()
-                        if (settingsWindow.rootApp && typeof settingsWindow.rootApp.startupLogic === "function") {
-                            settingsWindow.rootApp.startupLogic()
-                        }
+                        settingsWindow._runHostStartup()
                     }
                 }
 

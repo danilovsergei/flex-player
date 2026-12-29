@@ -6,6 +6,7 @@ import "Theme.js" as Theme
 import "AppTabs.js" as AppTabs
 import "PlexDetailsHelper.js" as PlexDetailsHelper
 import "PlexUrlHelper.js" as PlexUrlHelper
+import "MusicFolderTreeHelper.js" as MusicFolderTreeHelper
 
 Item {
     id: root
@@ -25,144 +26,18 @@ Item {
         serverName: root.appCtrl ? root.appCtrl.currentServerName : ""
     }
 
-    FlexMenu {
-        id: trackContextMenu
-        objectName: "trackContextMenu"
-        menuMinWidth: 220
-        property string trackId: ""
-        property string trackTitle: ""
-        property string trackAlbum: ""
-        property string trackArtist: ""
-        property string trackMediaUrl: ""
-        property int trackDuration: 0
-        onAboutToShow: {
-            if (playlistQueue.plexPlaylistsModel.count === 0) {
-                root.loadPlexPlaylists();
-            }
-            playlistQueue.fetchLatestPlaylist();
+    MusicBrowserMenus {
+        id: browserMenus
+        playlistQueue: playlistQueue
+        rootApp: root.rootApp
+        appCtrl: root.appCtrl
+        appSettings: root.appSettings
+        onLoadPlexPlaylistsRequested: root.loadPlexPlaylists()
+        onRecursivelyAddFolderRequested: function(folderId, insertIndex) {
+            root.recursivelyAddFolder(folderId, insertIndex);
         }
-        FlexMenuItem {
-            text: "Add to Queue"
-            onTriggered: {
-                playlistQueue.playlistModel.append({"title": trackContextMenu.trackTitle, "album": trackContextMenu.trackAlbum, "artist": trackContextMenu.trackArtist, "mediaUrl": trackContextMenu.trackMediaUrl, "duration": trackContextMenu.trackDuration, "isSelected": false, "ratingKey": trackContextMenu.trackId});
-            }
-        }
-        FlexMenuItem {
-            objectName: "trackAppendLatestContextMenuBtn"
-            visible: playlistQueue.latestPlaylistId !== ""
-            text: "Add to \"" + playlistQueue.latestPlaylistTitle + "\" Playlist"
-            onTriggered: {
-                playlistQueue.appendQueueToPlaylist(playlistQueue.latestPlaylistId, trackContextMenu.trackId);
-            }
-        }
-        FlexMenuItem {
-            objectName: "trackAppendContextMenuBtn"
-            text: "Add to Playlist"
-            onTriggered: {
-                playlistQueue.openSaveQueueDialogForItems(trackContextMenu.trackId);
-            }
-        }
-        FlexMenuItem {
-            objectName: "trackDetailsContextMenuBtn"
-            text: "Details"
-            onTriggered: {
-                playlistQueue.openTrackDetails(trackContextMenu.trackId, trackContextMenu.x, trackContextMenu.y);
-            }
-        }
-        FlexMenuItem {
-            objectName: "trackCopyTitleMenuItem"
-            text: "Copy Title"
-            onTriggered: {
-                if (root.rootApp && root.rootApp.copyToClipboard) {
-                    root.rootApp.copyToClipboard(trackContextMenu.trackTitle);
-                }
-            }
-        }
-    }
-
-    FlexMenu {
-        id: contextMenu
-        objectName: "contextMenu"
-        menuMinWidth: 220
-        property string folderId: ""
-        property string folderTitle: ""
-        onAboutToShow: {
-            if (playlistQueue.plexPlaylistsModel.count === 0) {
-                root.loadPlexPlaylists();
-            }
-            playlistQueue.fetchLatestPlaylist();
-        }
-        FlexMenuItem {
-            text: "Add to Queue"
-            onTriggered: {
-                root.recursivelyAddFolder(contextMenu.folderId, playlistQueue.playlistModel.count);
-            }
-        }
-        FlexMenuItem {
-            objectName: "folderAppendLatestContextMenuBtn"
-            visible: playlistQueue.latestPlaylistId !== ""
-            text: "Add to \"" + playlistQueue.latestPlaylistTitle + "\" Playlist"
-            onTriggered: {
-                playlistQueue.appendFolderToPlaylist(playlistQueue.latestPlaylistId, contextMenu.folderId);
-            }
-        }
-        FlexMenuItem {
-            objectName: "folderAppendContextMenuBtn"
-            text: "Add to Playlist"
-            onTriggered: {
-                playlistQueue.openSaveQueueDialogForFolder(contextMenu.folderId);
-            }
-        }
-        FlexMenuItem {
-            objectName: "folderCopyTitleMenuItem"
-            text: "Copy Title"
-            onTriggered: {
-                if (root.rootApp && root.rootApp.copyToClipboard) {
-                    root.rootApp.copyToClipboard(contextMenu.folderTitle);
-                }
-            }
-        }
-    }
-
-    FlexMenu {
-        id: plContextMenu
-        objectName: "plContextMenu"
-        menuMinWidth: 220
-        property string playlistId: ""
-        property string playlistTitle: ""
-        FlexMenuItem {
-            objectName: "plContextMenuAdd"
-            text: "Add to Queue"
-            onTriggered: {
-                root.addPlexPlaylist(plContextMenu.playlistId, playlistQueue.playlistModel.count);
-            }
-        }
-        FlexMenuItem {
-            objectName: "plContextMenuDetails"
-            text: "Details"
-            onTriggered: {
-                var ep = PlexDetailsHelper.resolveLibraryEndpoint(root.appCtrl, root.appSettings);
-                if (ep && root.rootApp) {
-                    root.rootApp.openPlaylist(plContextMenu.playlistId, ep.url, ep.token);
-                }
-            }
-        }
-        FlexMenuItem {
-            objectName: "plContextMenuCopyTitle"
-            text: "Copy Title"
-            onTriggered: {
-                if (root.rootApp && root.rootApp.copyToClipboard) {
-                    root.rootApp.copyToClipboard(plContextMenu.playlistTitle);
-                }
-            }
-        }
-        FlexMenuItem {
-            objectName: "plContextMenuDelete"
-            text: "Delete Playlist"
-            danger: true
-            onTriggered: {
-                playlistQueue.deletePlexPlaylist(plContextMenu.playlistId);
-            }
+        onAddPlexPlaylistRequested: function(playlistId, insertIndex) {
+            root.addPlexPlaylist(playlistId, insertIndex);
         }
     }
 
@@ -260,22 +135,17 @@ Item {
                 }
                 return;
             }
-            var metaItems = meta && meta.MediaContainer ? (meta.MediaContainer.Metadata || meta.MediaContainer.MetadataItem) : null;
+            var metaItems = MusicFolderTreeHelper.extractMetadataItems(meta);
             if (!metaItems || metaItems.length === 0) {
                 console.warn("Could not find track metadata");
                 return;
             }
-            
-            var trackObj = metaItems[0];
-            var firstMedia = (trackObj.Media && trackObj.Media.length > 0) ? trackObj.Media[0] : null;
-            var firstPart = (firstMedia && firstMedia.Part && firstMedia.Part.length > 0) ? firstMedia.Part[0] : null;
-            var filePath = firstPart ? firstPart.file : "";
+            var filePath = MusicFolderTreeHelper.extractTrackFilePath(metaItems[0]);
             if (!filePath) return;
-            
             var parts = filePath.split("/").filter(function(p) { return p !== ""; });
             var libId = appCtrl ? appCtrl.currentLibraryId : "";
             if (!libId) return;
-            
+
             fetchAsync("/library/sections/" + libId + "/folder", function(rootFoldersRaw, rootErr) {
                 if (treeGen !== root._treeLoadGen || locateGen !== root._locateGen) return;
                 if (rootErr && rootErr !== "") {
@@ -284,28 +154,16 @@ Item {
                     }
                     return;
                 }
-                var fList = rootFoldersRaw && rootFoldersRaw.MediaContainer ? (rootFoldersRaw.MediaContainer.Metadata || rootFoldersRaw.MediaContainer.MetadataItem) : null;
+                var fList = MusicFolderTreeHelper.extractMetadataItems(rootFoldersRaw);
                 if (!fList) return;
-                
-                var startIdx = -1;
-                for (var i = 0; i < parts.length; i++) {
-                    for (var j = 0; j < fList.length; j++) {
-                        if (fList[j].title === parts[i]) {
-                            startIdx = i;
-                            break;
-                        }
-                    }
-                    if (startIdx !== -1) break;
-                }
-                
+                var startIdx = MusicFolderTreeHelper.findMatchingRootIndex(parts, fList);
                 if (startIdx === -1) {
                     console.warn("Could not match any path parts to root folders!");
                     return;
                 }
-                
+
                 var pathNodes = [];
                 var currentParent = "";
-                
                 function fetchNextLevel(k) {
                     if (treeGen !== root._treeLoadGen || locateGen !== root._locateGen) return;
                     if (k >= parts.length) {
@@ -317,11 +175,10 @@ Item {
                         }
                         return;
                     }
-                    
                     var part = parts[k];
                     var endpoint = "/library/sections/" + libId + "/folder";
                     if (currentParent !== "") endpoint += "?parent=" + encodeURIComponent(currentParent);
-                    
+
                     fetchAsync(endpoint, function(levelData, levelErr) {
                         if (treeGen !== root._treeLoadGen || locateGen !== root._locateGen) return;
                         if (levelErr && levelErr !== "") {
@@ -330,56 +187,27 @@ Item {
                             }
                             return;
                         }
-                        var items = levelData && levelData.MediaContainer ? (levelData.MediaContainer.Metadata || levelData.MediaContainer.MetadataItem) : null;
-                        if (!items) {
-                            fetchNextLevel(parts.length); // break
+                        var items = MusicFolderTreeHelper.extractMetadataItems(levelData);
+                        if (!items) { fetchNextLevel(parts.length); return; }
+
+                        var matchedTrackKey = MusicFolderTreeHelper.matchTrackInLevel(items, ratingKey, filePath, part);
+                        if (matchedTrackKey !== "") {
+                            pathNodes.push({ ratingKey: matchedTrackKey });
+                            fetchNextLevel(parts.length);
                             return;
                         }
-                        
-                        var foundTrack = false;
-                        for (var m = 0; m < items.length; m++) {
-                            var item = items[m];
-                            if (item.type === "track") {
-                                var mfile = (item.Media && item.Media.length > 0 && item.Media[0].Part && item.Media[0].Part.length > 0) ? item.Media[0].Part[0].file : "";
-                                if (item.ratingKey === ratingKey || item.id == ratingKey || mfile === filePath || item.title === part || item.title + ".flac" === part || item.title + ".mp3" === part) {
-                                    var tKey = item.ratingKey ? String(item.ratingKey) : (item.id ? String(item.id) : (item.key ? String(item.key) : ""));
-                                    pathNodes.push({ratingKey: tKey});
-                                    foundTrack = true;
-                                    break;
-                                }
-                            }
-                        }
-                        
-                        if (foundTrack) {
-                            fetchNextLevel(parts.length); // break
-                            return;
-                        }
-                        
-                        var foundFolder = false;
-                        for (var n = 0; n < items.length; n++) {
-                            if (items[n].title === part) {
-                                var pId = items[n].ratingKey ? String(items[n].ratingKey) : (items[n].id ? String(items[n].id) : "");
-                                if (!pId) {
-                                    var fKey = items[n].key || "";
-                                    var pMatch = fKey.match(/parent=(\d+)/);
-                                    pId = pMatch ? pMatch[1] : fKey;
-                                }
-                                pathNodes.push({ratingKey: pId});
-                                currentParent = pId;
-                                foundFolder = true;
-                                break;
-                            }
-                        }
-                        
-                        if (foundFolder) {
+
+                        var matchedFolderId = MusicFolderTreeHelper.matchFolderInLevel(items, part);
+                        if (matchedFolderId !== "") {
+                            pathNodes.push({ ratingKey: matchedFolderId });
+                            currentParent = matchedFolderId;
                             fetchNextLevel(k + 1);
                         } else {
                             console.warn("Could not find part " + part + " in current directory");
-                            fetchNextLevel(parts.length); // break
+                            fetchNextLevel(parts.length);
                         }
                     });
                 }
-                
                 fetchNextLevel(startIdx);
             });
         });
@@ -543,62 +371,12 @@ Item {
                 if (parentIdx === -1 || !treeModel.get(parentIdx).expanded) return;
                 effectiveInsertIndex = parentIdx + 1;
             }
-            var items = [];
-            if (json.MediaContainer && json.MediaContainer.Metadata) {
-                items = json.MediaContainer.Metadata;
-            } else if (json.MediaContainer && json.MediaContainer.Directory) {
-                items = json.MediaContainer.Directory;
-            }
-            
+            var items = MusicFolderTreeHelper.extractFolderItems(json);
             var offset = 0;
             for (var i = 0; i < items.length; i++) {
-                var item = items[i];
-                var isDir = (item.type === undefined || item.type === "folder" || item.type === "artist" || item.type === "album");
-                
-                var itemKey = item.ratingKey ? String(item.ratingKey) : (item.id ? String(item.id) : (item.key ? String(item.key) : ""));
-                var pId = "";
-                if (isDir && itemKey) {
-                    var pMatch = itemKey.match(/parent=(\d+)/);
-                    if (pMatch) pId = pMatch[1];
-                    else pId = itemKey;
-                }
-                
-                var trackUrl = "";
-                if (item.type === "track" && item.Media && item.Media.length > 0 && item.Media[0].Part && item.Media[0].Part.length > 0) {
-                    var partKey = item.Media[0].Part[0].key || item.Media[0].Part[0].file;
-                    trackUrl = PlexUrlHelper.appendPlexToken(url + partKey, token);
-                }
-                
-                var parsedAlbum = "";
-                var parsedArtist = "";
-                var parsedTitle = "";
-                if (item.type === "track") {
-                    var trackMeta = playlistQueue.parseTrackMetadata(item);
-                    parsedTitle = trackMeta.title;
-                    parsedAlbum = trackMeta.album;
-                    parsedArtist = trackMeta.artist;
-                } else {
-                    parsedAlbum = item.parentTitle || "";
-                    parsedArtist = item.grandparentTitle || item.originalTitle || "";
-                    parsedTitle = item.title || "";
-                }
-
-                var node = {
-                    "nodeId": (isDir && pId) ? pId : itemKey,
-                    "title": parsedTitle,
-                    "album": parsedAlbum,
-                    "artist": parsedArtist,
-                    "type": item.type || "folder",
-                    "isFolder": isDir,
-                    "parentId": pId,
-                    "depth": depth,
-                    "expanded": false,
-                    "mediaUrl": trackUrl,
-                    "duration": item.duration || 0,
-                    "parentTreeId": parentModelId || "",
-                    "ratingKey": (isDir && pId) ? pId : (itemKey || "")
-                };
-                
+                var node = MusicFolderTreeHelper.parseFolderChildItem(items[i], depth, parentModelId, url, token, function(it) {
+                    return playlistQueue.parseTrackMetadata(it);
+                });
                 if (effectiveInsertIndex === -1) {
                     treeModel.append(node);
                 } else {
@@ -630,60 +408,15 @@ Item {
         anchors.fill: parent
         spacing: 0
 
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 60
-            color: Theme.bgSurface
-            
-            Row {
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.left: parent.left
-                anchors.leftMargin: 20
-                spacing: 30
-                
-                Text {
-                    id: libraryTitleText
-                    text: root.appCtrl ? root.appCtrl.currentLibraryTitle : "Music"
-                    color: "white"
-                    font.pixelSize: 24
-                    font.bold: true
-                    renderType: Text.NativeRendering
-                    anchors.baseline: playerTab.baseline
-                }
-
-                Text {
-                    id: playerTab
-                    text: "Player"
-                    color: root.libraryTab === 0 ? root.plexOrange : "gray"
-                    font.pixelSize: 18
-                    font.bold: root.libraryTab === 0
-                    renderType: Text.NativeRendering
-                    anchors.baseline: recommendedTab.baseline
-                    
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: root.libraryTab = 0
-                        cursorShape: Qt.PointingHandCursor
-                    }
-                }
-
-                Text {
-                    id: recommendedTab
-                    objectName: "recommendedTab"
-                    text: "Recommended"
-                    color: root.libraryTab === 1 ? root.plexOrange : "gray"
-                    font.pixelSize: 18
-                    font.bold: root.libraryTab === 1
-                    renderType: Text.NativeRendering
-                    anchors.baseline: playerTab.baseline
-                    
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: root.libraryTab = 1
-                        cursorShape: Qt.PointingHandCursor
-                    }
-                }
-            }
+        LibrarySectionHeader {
+            title: root.appCtrl ? root.appCtrl.currentLibraryTitle : "Music"
+            currentTab: root.libraryTab
+            accentColor: root.plexOrange
+            tabs: [
+                { label: "Player", objectName: "playerTab", visible: true },
+                { label: "Recommended", objectName: "recommendedTab", visible: true }
+            ]
+            onTabSelected: function(idx) { root.libraryTab = idx; }
         }
 
         StackLayout {
@@ -729,23 +462,13 @@ Item {
                 root.enqueueAndPlayTreeTrack(trackNode);
             }
             onFolderContextMenuRequested: function(folderId, folderTitle) {
-                contextMenu.folderId = folderId;
-                contextMenu.folderTitle = folderTitle;
-                contextMenu.popup();
+                browserMenus.openFolderMenu(folderId, folderTitle);
             }
             onTrackContextMenuRequested: function(trackNode) {
-                trackContextMenu.trackId = trackNode.nodeId;
-                trackContextMenu.trackTitle = trackNode.title;
-                trackContextMenu.trackAlbum = trackNode.album;
-                trackContextMenu.trackArtist = trackNode.artist;
-                trackContextMenu.trackMediaUrl = trackNode.mediaUrl;
-                trackContextMenu.trackDuration = trackNode.duration;
-                trackContextMenu.popup();
+                browserMenus.openTrackMenu(trackNode);
             }
             onPlaylistContextMenuRequested: function(playlistId, playlistTitle) {
-                plContextMenu.playlistId = playlistId;
-                plContextMenu.playlistTitle = playlistTitle;
-                plContextMenu.popup();
+                browserMenus.openPlaylistMenu(playlistId, playlistTitle);
             }
         }
         

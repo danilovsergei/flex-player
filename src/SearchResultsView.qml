@@ -12,6 +12,8 @@ Item {
     property var rootApp
     property Component movieDelegate
     property alias scrollGrid: searchResultsGrid
+    readonly property var _ctrl: rootApp ? rootApp.controller : null
+    signal backRequested()
 
     FlexWheelHandler {
         objectName: "searchResultsWheelHandler"
@@ -26,7 +28,7 @@ Item {
 
     function updateFilteredModel() {
         filteredModel.clear();
-        var sourceModel = rootApp && rootApp.controller ? rootApp.controller.searchResultsModel : null;
+        var sourceModel = root._ctrl ? root._ctrl.searchResultsModel : null;
         if (!sourceModel) return;
         
         var filterType = "";
@@ -61,9 +63,9 @@ Item {
     }
 
     Connections {
-        target: rootApp && rootApp.controller ? rootApp.controller : null
+        target: root._ctrl
         function onIsSearchingChanged() {
-            if (target && !target.isSearching) {
+            if (root._ctrl && !root._ctrl.isSearching) {
                 updateFilteredModel();
             }
         }
@@ -87,19 +89,17 @@ Item {
                 spacing: 20
 
                 Button {
+                    id: searchBackBtn
                     text: "❮ Back"
                     font.pixelSize: 18
                     background: Rectangle { color: "transparent" }
                     contentItem: Text {
-                        text: parent.text
-                        color: parent.hovered ? rootApp.plexOrange : "white"
-                        font: parent.font
+                        text: searchBackBtn.text
+                        color: searchBackBtn.hovered ? Theme.accent : "white"
+                        font: searchBackBtn.font
                         verticalAlignment: Text.AlignVCenter
                     }
-                    onClicked: {
-                        if (typeof rootApp.navigateBack === "function") rootApp.navigateBack();
-                        else rootApp.currentTab = rootApp.previousTab;
-                    }
+                    onClicked: root.backRequested()
                 }
 
                 Text {
@@ -127,27 +127,29 @@ Item {
                 Repeater {
                     model: ["Top results", "Movies", "Shows", "Episodes", "Artists", "Albums", "Tracks", "People", "Photos"]
                     delegate: Button {
+                        id: filterChipBtn
+                        required property string modelData
                         text: modelData
                         objectName: "filterBtn_" + modelData.replace(" ", "")
                         background: Rectangle {
-                            color: root.currentFilter === modelData ? rootApp.plexOrange : (parent.hovered ? Theme.bgSelected : Theme.bgElevated)
+                            color: root.currentFilter === filterChipBtn.modelData ? Theme.accent : (filterChipBtn.hovered ? Theme.bgSelected : Theme.bgElevated)
                             radius: 15
                         }
                         contentItem: Text {
-                            text: parent.text
-                            color: root.currentFilter === modelData ? "black" : "white"
-                            font.bold: root.currentFilter === modelData
+                            text: filterChipBtn.text
+                            color: root.currentFilter === filterChipBtn.modelData ? Theme.textOnAccent : "white"
+                            font.bold: root.currentFilter === filterChipBtn.modelData
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
                         }
-                        onClicked: root.currentFilter = modelData
+                        onClicked: root.currentFilter = filterChipBtn.modelData
                     }
                 }
             }
         }
 
         Text {
-            text: rootApp && rootApp.controller && rootApp.controller.isSearching ? "Searching..." : ""
+            text: (root._ctrl && root._ctrl.isSearching) ? "Searching..." : ""
             color: "gray"
             font.pixelSize: 18
             visible: text !== ""
@@ -170,18 +172,8 @@ Item {
             clip: true
             keyNavigationEnabled: false
             
-            ScrollBar.vertical: ScrollBar {
-                active: hovered || searchResultsGrid.moving
-                policy: ScrollBar.AsNeeded
-                background: Rectangle {
-                    implicitWidth: 6
-                    color: "transparent"
-                }
-                contentItem: Rectangle {
-                    implicitWidth: 6
-                    radius: 3
-                    color: parent.active ? Theme.overlayMedium : Theme.overlaySubtle
-                }
+            ScrollBar.vertical: FlexScrollBar {
+                targetActive: searchResultsGrid.moving
             }
         }
         
@@ -190,7 +182,7 @@ Item {
             color: "gray"
             font.pixelSize: 24
             Layout.alignment: Qt.AlignCenter
-            visible: filteredModel.count === 0 && rootApp && rootApp.controller && !rootApp.controller.isSearching
+            visible: filteredModel.count === 0 && root._ctrl && !root._ctrl.isSearching
         }
     }
 }

@@ -74,31 +74,11 @@ Popup {
             font.bold: true
         }
 
-        Rectangle {
+        DialogTextInput {
+            id: collectionSearchInput
             Layout.fillWidth: true
-            height: 40
-            color: Theme.bgElevated
-            radius: 4
-            border.color: Theme.border
-
-            TextInput {
-                id: collectionSearchInput
-                objectName: "collectionSearchInput"
-                anchors.fill: parent
-                anchors.margins: 10
-                color: "white"
-                verticalAlignment: TextInput.AlignVCenter
-                font.pixelSize: 14
-                clip: true
-
-                Text {
-                    text: "Search or create new..."
-                    color: Theme.textMuted
-                    font.pixelSize: 14
-                    visible: parent.text === ""
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-            }
+            inputObjectName: "collectionSearchInput"
+            placeholderText: "Search or create new..."
         }
 
         Text {
@@ -120,6 +100,7 @@ Popup {
             model: collectionsBaseModel
 
             delegate: ItemDelegate {
+                id: colOptionDelegate
                 objectName: "colOption_" + model.ratingKey
                 property bool match: !model.smart && (collectionSearchInput.text === "" || (model.title !== undefined && model.title.toLowerCase().indexOf(collectionSearchInput.text.toLowerCase()) !== -1))
                 width: ListView.view.width
@@ -128,14 +109,14 @@ Popup {
                 text: model.title !== undefined ? model.title : ""
 
                 contentItem: Text {
-                    text: parent.text
+                    text: colOptionDelegate.text
                     color: "white"
                     font.pixelSize: 14
                     verticalAlignment: Text.AlignVCenter
                     leftPadding: 10
                 }
                 background: Rectangle {
-                    color: parent.hovered ? Theme.bgHover : "transparent"
+                    color: colOptionDelegate.hovered ? Theme.bgHover : "transparent"
                     radius: 4
                 }
                 onClicked: {
