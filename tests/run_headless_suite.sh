@@ -172,7 +172,7 @@ for FUNC in $FUNCS; do
     
     if [[ "$FNAME" == *"RealConnectionTest"* ]]; then
         echo "  [ SKIP ] $FNAME (Physical test requires host network)"
-        echo "PASS" > "$OUT_DIR/$FNAME.res"
+        echo "SKIP" > "$OUT_DIR/$FNAME.res"
         continue
     fi
     
@@ -211,6 +211,7 @@ wait || true
 
 # 5. Reporting
 PASS_COUNT=0
+SKIP_COUNT=0
 FAIL_COUNT=0
 FAILED_LIST=""
 
@@ -222,8 +223,14 @@ echo "--------------------------------------------------------"
 for FUNC in $(echo "$FUNCS" | sort); do
     FNAME="$(echo "$FUNC" | cut -d'(' -f1)"
     RES_FILE="$OUT_DIR/$FNAME.res"
-    if [[ -f "$RES_FILE" ]] && [[ "$(cat "$RES_FILE")" == "PASS" ]]; then
+    RES_VAL=""
+    if [[ -f "$RES_FILE" ]]; then
+        RES_VAL="$(cat "$RES_FILE")"
+    fi
+    if [[ "$RES_VAL" == "PASS" ]]; then
         PASS_COUNT=$((PASS_COUNT + 1))
+    elif [[ "$RES_VAL" == "SKIP" ]]; then
+        SKIP_COUNT=$((SKIP_COUNT + 1))
     else
         FAIL_COUNT=$((FAIL_COUNT + 1))
         FAILED_LIST="$FAILED_LIST\n - $FNAME"
@@ -241,14 +248,17 @@ for FUNC in $(echo "$FUNCS" | sort); do
 done
 
 echo "--------------------------------------------------------"
-echo "Total: $PASS_COUNT passed, $FAIL_COUNT failed"
+echo "Total: $PASS_COUNT passed, $SKIP_COUNT skipped, $FAIL_COUNT failed"
 
 if [ $FAIL_COUNT -gt 0 ]; then
     echo -e "Failed tests: $FAILED_LIST"
     echo "See tests/docker_failed_details.log for details."
     exit 1
+elif [ $PASS_COUNT -eq 0 ]; then
+    echo "Error: 0 tests executed (all skipped)."
+    exit 1
 else
-    echo "All $PASS_COUNT tests passed successfully!"
+    echo "All $PASS_COUNT executed tests passed ($SKIP_COUNT skipped)!"
     exit 0
 fi
 

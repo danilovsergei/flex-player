@@ -362,13 +362,29 @@ FlexMainTestCase {
         }, 5000, "Collection should be loaded in view")
         colOpt.clicked()
 
-        var mockCheckModel = Qt.createQmlObject('import flex.plex 1.0; PlexModel { connectionManager: mainWindow.controller.connectionManager }', mainWindow, "mockCheck")
-        try {
-            mockCheckModel.fetchEndpoint("https://127.0.0.1:32400", "test_token", "/library/collections/300/children")
-            tryVerify(function() { return mockCheckModel.rowCount() > 1; }, 5000, "Collection should now have added items")
-        } finally {
-            mockCheckModel.destroy()
-        }
+        var added = false
+        var inFlight = false
+        tryVerify(function() {
+            if (added) return true
+            if (!inFlight) {
+                inFlight = true
+                mainWindow.controller.connectionManager.fetchJson(
+                    "https://127.0.0.1:32400/library/collections/300/children",
+                    "test_token",
+                    function(body, status) {
+                        inFlight = false
+                        if (status !== 200 || !body) return
+                        try {
+                            var items = JSON.parse(body).MediaContainer.Metadata || []
+                            if (items.length > 1 && items.some(function(it) { return String(it.ratingKey) === "905" })) {
+                                added = true
+                            }
+                        } catch (e) {}
+                    }
+                )
+            }
+            return added
+        }, 5000, "Collection 300 should contain existing item plus added movie 905")
     }
 
     function test_84_save_as_collection_search() {
@@ -383,6 +399,13 @@ FlexMainTestCase {
             return valInput !== null
         }, 5000)
         valInput.text = "Matrix"
+        tryVerify(function() {
+            var allModel = mainWindow.controller.libraryAllModel
+            for (var j = 0; j < allModel.rowCount(); j++) {
+                if (String(allModel.get(j).ratingKey) === "905") return true
+            }
+            return false
+        }, 5000, "Filtered Matrix movie (905) should load before adding to collection")
 
         var saveAsBtn = findChild(recommendView, "saveAsBtn")
         verify(saveAsBtn !== null, "saveAsBtn should exist")
@@ -422,13 +445,29 @@ FlexMainTestCase {
         colOpt.clicked()
         tryCompare(addToCollectionDialog, "opened", false, 5000, "Add to Collection dialog should close after selection")
 
-        var mockCheckModel = Qt.createQmlObject('import flex.plex 1.0; PlexModel { connectionManager: mainWindow.controller.connectionManager }', mainWindow, "mockCheck84")
-        try {
-            mockCheckModel.fetchEndpoint("https://127.0.0.1:32400", "test_token", "/library/collections/" + targetCol.ratingKey + "/children")
-            tryVerify(function() { return mockCheckModel.rowCount() > 1; }, 5000, "Selected collection should receive added items")
-        } finally {
-            mockCheckModel.destroy()
-        }
+        var added84 = false
+        var inFlight84 = false
+        tryVerify(function() {
+            if (added84) return true
+            if (!inFlight84) {
+                inFlight84 = true
+                mainWindow.controller.connectionManager.fetchJson(
+                    "https://127.0.0.1:32400/library/collections/" + targetCol.ratingKey + "/children",
+                    "test_token",
+                    function(body, status) {
+                        inFlight84 = false
+                        if (status !== 200 || !body) return
+                        try {
+                            var items = JSON.parse(body).MediaContainer.Metadata || []
+                            if (items.length > 1 && items.some(function(it) { return String(it.ratingKey) === "905" })) {
+                                added84 = true
+                            }
+                        } catch (e) {}
+                    }
+                )
+            }
+            return added84
+        }, 5000, "Selected collection should contain existing item plus added movie 905")
     }
 
     function test_85_save_as_collection_create_new() {
@@ -443,6 +482,13 @@ FlexMainTestCase {
             return valInput !== null
         }, 5000)
         valInput.text = "Matrix"
+        tryVerify(function() {
+            var allModel = mainWindow.controller.libraryAllModel
+            for (var j = 0; j < allModel.rowCount(); j++) {
+                if (String(allModel.get(j).ratingKey) === "905") return true
+            }
+            return false
+        }, 5000, "Filtered Matrix movie (905) should load before saving as a new collection")
 
         var saveAsBtn = findChild(recommendView, "saveAsBtn")
         verify(saveAsBtn !== null, "saveAsBtn should exist")
@@ -475,10 +521,36 @@ FlexMainTestCase {
         mouseClick(createBtn)
 
         var mockCheckModel = Qt.createQmlObject('import flex.plex 1.0; PlexModel { connectionManager: mainWindow.controller.connectionManager }', mainWindow, "mockCheck")
+        var mockChildrenModel = Qt.createQmlObject('import flex.plex 1.0; PlexModel { connectionManager: mainWindow.controller.connectionManager }', mainWindow, "mockChildren")
         try {
-            mockCheckModel.fetchEndpoint("https://127.0.0.1:32400", "test_token", "/library/collections/301/children")
-            tryVerify(function() { return mockCheckModel.rowCount() > 0; }, 5000, "Newly created collection should have items")
+            mockCheckModel.fetchEndpoint("https://127.0.0.1:32400", "test_token", "/library/sections/1/collections")
+            var createdId = ""
+            var sawSmart301 = false
+            tryVerify(function() {
+                createdId = ""
+                sawSmart301 = false
+                for (var i = 0; i < mockCheckModel.rowCount(); i++) {
+                    var row = mockCheckModel.get(i)
+                    if (row.ratingKey === "301" && row.title === "Smart Mock Collection") {
+                        sawSmart301 = true
+                    }
+                    if (row.title === "Brand New Collection") {
+                        createdId = row.ratingKey
+                    }
+                }
+                return createdId !== "" && sawSmart301
+            }, 5000, "New collection should be listed without colliding with smart collection 301")
+            verify(createdId !== "301", "New collection ID must not overwrite existing smart collection 301")
+
+            mockChildrenModel.fetchEndpoint("https://127.0.0.1:32400", "test_token", "/library/collections/" + createdId + "/children")
+            tryVerify(function() {
+                for (var k = 0; k < mockChildrenModel.rowCount(); k++) {
+                    if (String(mockChildrenModel.get(k).ratingKey) === "905") return true
+                }
+                return false
+            }, 5000, "Newly created collection should contain filtered movie 905")
         } finally {
+            mockChildrenModel.destroy()
             mockCheckModel.destroy()
         }
     }

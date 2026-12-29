@@ -9,6 +9,19 @@ permissions:
   contents: read
 
 jobs:
+  mock-and-shell-checks:
+    name: Mock Server & Shell Checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Syntax-check Python and shell scripts and run mock unit tests
+        run: |
+          python3 -m py_compile tests/mock_server.py tests/mock_server_get.py tests/mock_server_state.py tests/mock_server_test.py
+          python3 -m unittest discover -s tests -p '*_test.py' -v
+          bash -n verify_all.sh tests/calc_build_jobs.sh tests/capture_ux_screenshots.sh tests/docker_entrypoint.sh tests/run_headless_suite.sh tests/run_phys_suite.sh tests/run_virt_wayland.sh tests/docker_plex_server/start.sh tests/docker_plex_server/start_gentoo_plex_server.sh tests/docker_plex_server/start_shared_lib_plex_server.sh tests/docker_plex_server/stop.sh
+
   headless-ui-tests:
     name: Headless Weston UI Tests
     runs-on: ubuntu-latest

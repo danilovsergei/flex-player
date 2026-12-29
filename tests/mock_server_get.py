@@ -257,6 +257,10 @@ def handle_special_get(handler, path, query):
         })
         return True
 
+    if path == "/:/timeline":
+        state.send_json(handler, 200, b"{}")
+        return True
+
     if path in ("/:/scrobble", "/:/unscrobble"):
         identifier = query.get("identifier", [""])[0]
         if identifier != "com.plexapp.plugins.library":
@@ -275,7 +279,7 @@ def handle_special_get(handler, path, query):
 
 
 def build_filter_response(path):
-    matched_filter = next((f for f in FILTER_TYPES if f in path and not path.endswith("/collections")), None)
+    matched_filter = next((f for f in FILTER_TYPES if path.endswith(f)), None)
     if not matched_filter:
         return None
     ftype = matched_filter.strip("/")
@@ -484,10 +488,12 @@ def build_library_response(path, raw_path, query):
             ]
             return {"MediaContainer": {"size": len(items), "Metadata": items}}
         return {"MediaContainer": {"size": 0, "Metadata": []}}
+    if path.startswith("/library/sections/") and path.endswith("/all"):
+        return {"MediaContainer": {"size": 0, "Metadata": []}}
     return None
 
 
-def build_metadata_response(path):
+def build_metadata_response(path, query):
     if path.startswith("/library/metadata/") and path.endswith("/tree"):
         rk = path.split("/")[3]
         if rk == "603":
@@ -648,8 +654,7 @@ def build_metadata_response(path):
         return {"MediaContainer": {"Metadata": [meta_item]}}
 
     if "/hubs/search" in path:
-        parsed = urlparse(path)
-        q_str = parse_qs(parsed.query).get("query", [""])[0]
+        q_str = query.get("query", [""])[0]
         return {
             "MediaContainer": {
                 "Hub": [
@@ -668,7 +673,7 @@ def build_metadata_response(path):
     if path == "/" or path == "/identity":
         return {"MediaContainer": {"machineIdentifier": "mock_machine"}}
 
-    return {"MediaContainer": {"size": 0, "Metadata": []}}
+    return None
 
 
 def handle_get(handler):
@@ -712,7 +717,10 @@ def handle_get(handler):
     if response_data is None:
         response_data = build_library_response(path, handler.path, query)
     if response_data is None:
-        response_data = build_metadata_response(path)
+        response_data = build_metadata_response(path, query)
+    if response_data is None:
+        state.send_json(handler, 404, {"error": f"Unknown GET endpoint: {path}"})
+        return
 
     state.apply_unmatch_match_overrides(response_data, path)
     state.apply_refresh_vstr(response_data)

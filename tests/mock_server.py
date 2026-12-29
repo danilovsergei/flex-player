@@ -22,8 +22,11 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
         path = parsed_path.path
         query = parse_qs(parsed_path.query)
 
-        if path == "/:/rate" and query.get("key", [""])[0] == "fail_500":
-            state.send_json(self, 500, {"error": "Rating failed"})
+        if path == "/:/rate":
+            if query.get("key", [""])[0] == "fail_500":
+                state.send_json(self, 500, {"error": "Rating failed"})
+                return
+            state.send_json(self, 200, b"{}")
             return
 
         if path.startswith("/library/metadata/") and path.endswith("/unmatch"):
@@ -85,13 +88,25 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
             state.send_json(self, 200, b"{}")
             return
 
-        if "/library/collections/" in path and not path.endswith("/children"):
-            cid = path.split("/")[-1]
-            uri = query.get("uri", [""])[0]
-            if cid in state.COLLECTIONS and uri:
-                state.COLLECTIONS[cid]["content"] = uri
-            state.send_json(self, 200, b"{}")
-            return
+        if path.startswith("/library/collections/"):
+            parts = path.split("/")
+            if len(parts) == 5 and parts[1] == "library" and parts[2] == "collections" and parts[3] and parts[4] == "items":
+                cid = parts[3]
+                uri = query.get("uri", [""])[0]
+                if cid in state.COLLECTIONS and uri and "/library/metadata/" in uri:
+                    ids_str = uri.rsplit("/library/metadata/", 1)[-1]
+                    for item_id in ids_str.split(","):
+                        if item_id and item_id not in state.COLLECTIONS[cid]["items"]:
+                            state.COLLECTIONS[cid]["items"].append(item_id)
+                state.send_json(self, 200, b"{}")
+                return
+            if len(parts) == 4 and parts[1] == "library" and parts[2] == "collections" and parts[3]:
+                cid = parts[3]
+                uri = query.get("uri", [""])[0]
+                if cid in state.COLLECTIONS and uri:
+                    state.COLLECTIONS[cid]["content"] = uri
+                state.send_json(self, 200, b"{}")
+                return
 
         if path.startswith("/library/sections/") and path.endswith("/all"):
             col_add = query.get("collection", [""])[0]
@@ -116,8 +131,10 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
                 for item in ids:
                     if item not in state.COLLECTIONS[col_add]["items"]:
                         state.COLLECTIONS[col_add]["items"].append(item)
+            state.send_json(self, 200, b"{}")
+            return
 
-        state.send_json(self, 200, b"{}")
+        state.send_json(self, 404, {"error": f"Unknown PUT endpoint: {path}"})
 
     def do_POST(self):
         state.log_request("POST " + self.path)
@@ -251,14 +268,20 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
             state.send_json(self, 200, {"delivered": delivered, "scenario": scenario})
             return
 
-        if path.startswith("/library/collections"):
+        if path == "/library/collections":
             col_title = query.get("title", [""])[0]
             if col_title:
                 found_id = str(state.NEXT_COLLECTION_ID)
                 state.COLLECTIONS[found_id] = {"title": col_title, "items": []}
                 state.NEXT_COLLECTION_ID += 1
+            state.send_json(self, 200, b"{}")
+            return
 
-        state.send_json(self, 200, b"{}")
+        if path == "/playlists":
+            state.send_json(self, 200, b"{}")
+            return
+
+        state.send_json(self, 404, {"error": f"Unknown POST endpoint: {path}"})
 
     def do_DELETE(self):
         state.log_request("DELETE " + self.path)
@@ -266,15 +289,26 @@ class MockPlexHandler(http.server.SimpleHTTPRequestHandler):
         path = parsed_path.path
 
         if path.startswith("/library/collections/"):
-            col_id = path.split("/")[3]
-            if col_id in state.COLLECTIONS:
-                del state.COLLECTIONS[col_id]
-        elif path.startswith("/playlists/"):
             parts = path.split("/")
-            if len(parts) == 3:
-                state.DELETED_PLAYLISTS.append(parts[2])
+            if len(parts) == 4 and parts[3]:
+                col_id = parts[3]
+                if col_id in state.COLLECTIONS:
+                    del state.COLLECTIONS[col_id]
+                state.send_json(self, 200, b"{}")
+                return
 
-        state.send_json(self, 200, b"{}")
+        if path.startswith("/playlists/"):
+            parts = path.split("/")
+            if len(parts) == 4 and parts[2] and parts[3] == "items":
+                state.PLAYLIST_ITEMS[parts[2]] = []
+                state.send_json(self, 200, b"{}")
+                return
+            if len(parts) == 3 and parts[2]:
+                state.DELETED_PLAYLISTS.append(parts[2])
+                state.send_json(self, 200, b"{}")
+                return
+
+        state.send_json(self, 404, {"error": f"Unknown DELETE endpoint: {path}"})
 
     def do_GET(self):
         mock_server_get.handle_get(self)

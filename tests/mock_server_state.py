@@ -1,11 +1,11 @@
+import copy
 import json
 import queue
 import threading
 
 LOG_PATH = "/app/tests/mock_server_requests.log"
 
-REFRESH_MODE_ENABLED = False
-COLLECTIONS = {
+_INITIAL_COLLECTIONS = {
     "300": {"title": "Mock Collection", "items": ["102"], "smart": False, "content": ""},
     "301": {
         "title": "Smart Mock Collection",
@@ -15,7 +15,10 @@ COLLECTIONS = {
     },
     "400": {"title": "Refresh Test Collection", "items": ["999"], "smart": False, "content": ""},
 }
-NEXT_COLLECTION_ID = 301
+
+REFRESH_MODE_ENABLED = False
+COLLECTIONS = copy.deepcopy(_INITIAL_COLLECTIONS)
+NEXT_COLLECTION_ID = 401
 UNMATCHED_ITEMS = set()
 UNMATCHED_POLL_COUNTS = {}
 MATCHED_OVERRIDES = {}
@@ -41,7 +44,7 @@ EXTERNAL_ONDECK_MOVIE = {
     "Media": [{"Part": [{"key": "/library/parts/777/file.mkv", "file": "/app/tests/dummy1.mkv"}]}],
 }
 
-PLAYLIST_ITEMS = {
+_INITIAL_PLAYLIST_ITEMS = {
     "p1": [
         {
             "ratingKey": "t1",
@@ -99,6 +102,35 @@ PLAYLIST_ITEMS = {
         },
     ],
 }
+
+PLAYLIST_ITEMS = copy.deepcopy(_INITIAL_PLAYLIST_ITEMS)
+
+
+def reset_state():
+    global REFRESH_MODE_ENABLED, COLLECTIONS, NEXT_COLLECTION_ID
+    global UNMATCHED_ITEMS, UNMATCHED_POLL_COUNTS, MATCHED_OVERRIDES, MATCH_POLL_COUNTS
+    global WATCHED_OVERRIDES, ONDECK_OVERRIDE, COLLECTION_FETCH_COUNT, GLOBAL_FETCH_COUNT
+    global IDENTITY_PROBE_COUNT, IDENTITY_DELAY_MS, LAST_IDENTITY_TOKEN_HEADER
+    global DELETED_PLAYLISTS, PLAYLIST_ITEMS
+
+    REFRESH_MODE_ENABLED = False
+    COLLECTIONS = copy.deepcopy(_INITIAL_COLLECTIONS)
+    NEXT_COLLECTION_ID = 401
+    UNMATCHED_ITEMS = set()
+    UNMATCHED_POLL_COUNTS = {}
+    MATCHED_OVERRIDES = {}
+    MATCH_POLL_COUNTS = {}
+    WATCHED_OVERRIDES = {}
+    ONDECK_OVERRIDE = None
+    COLLECTION_FETCH_COUNT = 0
+    GLOBAL_FETCH_COUNT = 0
+    IDENTITY_PROBE_COUNT = 0
+    IDENTITY_DELAY_MS = 0
+    LAST_IDENTITY_TOKEN_HEADER = None
+    DELETED_PLAYLISTS = []
+    PLAYLIST_ITEMS = copy.deepcopy(_INITIAL_PLAYLIST_ITEMS)
+    with SSE_LOCK:
+        SSE_CLIENTS.clear()
 
 
 def log_request(line):
