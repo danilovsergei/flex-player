@@ -79,14 +79,14 @@ PLAYLIST_ITEMS = {
             "title": "",
             "type": "track",
             "duration": 3600000,
-            "Media": [{"Part": [{"key": "/library/parts/ut1/file.mp3", "file": "/export/Storage/Music/Electro/TranceNova mixes/TranceNova Mix 01.mp3"}]}],
+            "Media": [{"Part": [{"key": "/library/parts/ut1/file.mp3", "file": "/media/Music/Electro/TranceNova mixes/TranceNova Mix 01.mp3"}]}],
         },
         {
             "ratingKey": "ut2",
             "title": "   ",
             "type": "track",
             "duration": 2400000,
-            "Media": [{"Part": [{"key": "/library/parts/ut2/file.flac", "file": "/export/Storage/Music/Electro/TranceNova mixes/TranceNova.Vol.2.flac"}]}],
+            "Media": [{"Part": [{"key": "/library/parts/ut2/file.flac", "file": "/media/Music/Electro/TranceNova mixes/TranceNova.Vol.2.flac"}]}],
         },
         {
             "ratingKey": "ut3",
@@ -95,7 +95,7 @@ PLAYLIST_ITEMS = {
             "grandparentTitle": "Tagged Artist",
             "type": "track",
             "duration": 180000,
-            "Media": [{"Part": [{"key": "/library/parts/ut3/file.mp3", "file": "/export/Storage/Music/Electro/TranceNova mixes/03 - ignored.mp3"}]}],
+            "Media": [{"Part": [{"key": "/library/parts/ut3/file.mp3", "file": "/media/Music/Electro/TranceNova mixes/03 - ignored.mp3"}]}],
         },
     ],
 }

@@ -520,7 +520,7 @@ Item {
                         text: detailsData && detailsData.viewOffset > 0 ? "Resume" : "Play"
                         onClicked: {
                             try {
-                                if (detailsData && detailsData.Media && detailsData.Media.length > 0) {
+                                if (detailsData && detailsData.Media && detailsData.Media.length > 0 && detailsData.Media[0].Part && detailsData.Media[0].Part.length > 0) {
                                     var part = detailsData.Media[0].Part[0];
                                     var url = PlexDetailsHelper.buildDetailsResourceUrl(rootApp, part.key);
                                     
@@ -534,7 +534,7 @@ Item {
                                         subId = subtitleComboControl.currentIndex.toString();
                                     }
                                     
-                                    root.playMediaRequested(detailsData.title, url, detailsData.viewOffset || 0, detailsData.ratingKey, detailsData.duration || 0, audioId, subId, detailsData.Media[0].Part[0].Stream || []);
+                                    root.playMediaRequested(detailsData.title, url, detailsData.viewOffset || 0, detailsData.ratingKey, detailsData.duration || 0, audioId, subId, part.Stream || []);
                                 }
                             } catch(e) { console.log("ERROR IN PLAYBTN:", e); }
                         }

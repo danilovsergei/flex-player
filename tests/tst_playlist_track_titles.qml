@@ -58,7 +58,7 @@ TestCase {
 
         var r1 = queue.parseTrackMetadata({
             title: "",
-            Media: [{ Part: [{ file: "/export/Storage/Music/Electro/TranceNova mixes/TranceNova Mix 01.mp3" }] }]
+            Media: [{ Part: [{ file: "/media/Music/Electro/TranceNova mixes/TranceNova Mix 01.mp3" }] }]
         })
         compare(r1.title, "TranceNova Mix 01")
         compare(r1.album, "TranceNova mixes")
@@ -66,7 +66,7 @@ TestCase {
 
         var r2 = queue.parseTrackMetadata({
             title: "   ",
-            Media: [{ Part: [{ file: "/export/Storage/Music/Electro/TranceNova mixes/TranceNova.Vol.2.flac" }] }]
+            Media: [{ Part: [{ file: "/media/Music/Electro/TranceNova mixes/TranceNova.Vol.2.flac" }] }]
         })
         compare(r2.title, "TranceNova.Vol.2")
 
@@ -103,7 +103,7 @@ TestCase {
             title: "Tagged Title",
             parentTitle: "Tagged Album",
             grandparentTitle: "Tagged Artist",
-            Media: [{ Part: [{ file: "/export/Storage/Music/Wrong/Folder/Wrong File.mp3" }] }]
+            Media: [{ Part: [{ file: "/media/Music/Wrong/Folder/Wrong File.mp3" }] }]
         })
         compare(r7.title, "Tagged Title")
         compare(r7.album, "Tagged Album")
@@ -111,7 +111,7 @@ TestCase {
 
         var r8 = queue.parseTrackMetadata({
             title: "",
-            Media: [{ Part: [{ file: "/export/Storage/Music/Wrong/Folder/Mix Cut.mp3" }] }]
+            Media: [{ Part: [{ file: "/media/Music/Wrong/Folder/Mix Cut.mp3" }] }]
         }, "Fallback Album", "Fallback Artist")
         compare(r8.title, "Mix Cut")
         compare(r8.album, "Fallback Album")

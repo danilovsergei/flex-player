@@ -238,7 +238,7 @@ void PlexNotificationListener::openStream() {
 
 void PlexNotificationListener::processBuffer() {
     while (true) {
-        const int newlineIdx = m_buffer.indexOf('\n');
+        const qsizetype newlineIdx = m_buffer.indexOf('\n');
         if (newlineIdx == -1) {
             break;
         }
@@ -280,7 +280,7 @@ void PlexNotificationListener::processBuffer() {
             continue;
         }
 
-        const int colonIdx = rawLine.indexOf(':');
+        const qsizetype colonIdx = rawLine.indexOf(':');
         const QByteArray field = colonIdx == -1 ? rawLine : rawLine.left(colonIdx);
         QByteArray value = colonIdx == -1 ? QByteArray() : rawLine.mid(colonIdx + 1);
         if (value.startsWith(' ')) {
@@ -352,7 +352,7 @@ void PlexNotificationListener::handlePlayingNotification(const QJsonObject &root
     }
 
     const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
-    for (const QJsonValue &val : entries) {
+    for (const auto &val : entries) {
         if (!val.isObject()) {
             continue;
         }
@@ -400,7 +400,7 @@ void PlexNotificationListener::handleTimelineNotification(const QJsonObject &roo
         return;
     }
 
-    for (const QJsonValue &val : entries) {
+    for (const auto &val : entries) {
         if (!val.isObject()) {
             continue;
         }

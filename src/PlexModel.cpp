@@ -19,6 +19,27 @@ PlexModel::PlexModel(QObject *parent)
     : QAbstractListModel(parent), m_networkManager(new QNetworkAccessManager(this)) {
 }
 
+PlexModel::~PlexModel() {
+    abortActiveReplies();
+}
+
+void PlexModel::abortActiveReplies() {
+    ++m_fetchSeq;
+    ++m_detailsSeq;
+    ++m_sessionGen;
+    const auto replies = std::move(m_activeReplies);
+    m_activeReplies.clear();
+    for (const QPointer<QNetworkReply> &reply : replies) {
+        if (reply) {
+            reply->disconnect(this);
+            if (reply->isRunning()) {
+                reply->abort();
+            }
+            reply->deleteLater();
+        }
+    }
+}
+
 bool PlexModel::isFlatpak() const {
     return qEnvironmentVariableIsSet("FLATPAK_ID");
 }
@@ -64,7 +85,7 @@ void PlexModel::checkPermissions() {
 
 int PlexModel::rowCount(const QModelIndex &parent) const {
     if (parent.isValid()) return 0;
-    return m_movies.count();
+    return static_cast<int>(m_movies.count());
 }
 
 QVariant PlexModel::data(const QModelIndex &index, int role) const {
@@ -136,7 +157,15 @@ QNetworkRequest PlexModel::buildPlexRequest(const QUrl &url, const QString &toke
     return request;
 }
 
-void PlexModel::attachSslIgnore(QNetworkReply *reply) const {
+void PlexModel::attachReplyHandlers(QNetworkReply *reply) {
+    QPointer<QNetworkReply> guarded(reply);
+    m_activeReplies.append(guarded);
+    connect(reply, &QNetworkReply::finished, this, [this, guarded]() {
+        m_activeReplies.removeAll(guarded);
+    });
+    connect(reply, &QObject::destroyed, this, [this]() {
+        m_activeReplies.removeIf([](const QPointer<QNetworkReply> &p) { return p.isNull(); });
+    });
     connect(reply, &QNetworkReply::sslErrors, reply, [reply](const QList<QSslError> &errors) {
         PlexConnectionManager::handleSslErrors(reply, errors);
     });
@@ -185,7 +214,7 @@ void PlexModel::withMachineIdentifier(const QString &effectiveUrl, const QString
     const int sessionGen = m_sessionGen;
     QUrl rootUrl(normalizeServerUrl(effectiveUrl) + "/");
     QNetworkReply *rootReply = m_networkManager->get(buildPlexRequest(rootUrl, effectiveToken));
-    attachSslIgnore(rootReply);
+    attachReplyHandlers(rootReply);
     connect(rootReply, &QNetworkReply::finished, this, [this, sessionGen, rootReply, actionName, onReady = std::move(onReady), onError = std::move(onError)]() {
         if (sessionGen != m_sessionGen) {
             rootReply->deleteLater();
@@ -267,7 +296,7 @@ void PlexModel::fetchEndpoint(const QString &serverUrl, const QString &token, co
     reply->setProperty("fetchSeq", fetchSeq);
     reply->setProperty("serverUrl", effectiveUrl);
     reply->setProperty("token", effectiveToken);
-    attachSslIgnore(reply);
+    attachReplyHandlers(reply);
     connect(reply, &QNetworkReply::finished, this, [this, reply]() { onReplyFinished(reply); });
 }
 
@@ -284,7 +313,7 @@ void PlexModel::putEndpoint(const QString &serverUrl, const QString &token, cons
     const int sessionGen = m_sessionGen;
     QUrl url(effectiveUrl + endpoint);
     QNetworkReply *reply = m_networkManager->put(buildPlexRequest(url, effectiveToken), QByteArray());
-    attachSslIgnore(reply);
+    attachReplyHandlers(reply);
     connect(reply, &QNetworkReply::finished, this, [this, sessionGen, reply]() {
         if (sessionGen != m_sessionGen) {
             reply->deleteLater();
@@ -315,7 +344,7 @@ void PlexModel::postEndpoint(const QString &serverUrl, const QString &token, con
     const int sessionGen = m_sessionGen;
     QUrl url(effectiveUrl + endpoint);
     QNetworkReply *reply = m_networkManager->post(buildPlexRequest(url, effectiveToken, true), QByteArray());
-    attachSslIgnore(reply);
+    attachReplyHandlers(reply);
     connect(reply, &QNetworkReply::finished, this, [this, sessionGen, reply]() {
         if (sessionGen != m_sessionGen) {
             reply->deleteLater();
@@ -346,7 +375,7 @@ void PlexModel::deleteEndpoint(const QString &serverUrl, const QString &token, c
     const int sessionGen = m_sessionGen;
     QUrl url(effectiveUrl + endpoint);
     QNetworkReply *reply = m_networkManager->deleteResource(buildPlexRequest(url, effectiveToken));
-    attachSslIgnore(reply);
+    attachReplyHandlers(reply);
     connect(reply, &QNetworkReply::finished, this, [this, sessionGen, reply]() {
         if (sessionGen != m_sessionGen) {
             reply->deleteLater();
@@ -382,7 +411,7 @@ void PlexModel::addToCollection(const QString &serverUrl, const QString &token, 
             QString encodedCollectionId = QString::fromUtf8(QUrl::toPercentEncoding(collectionId));
             QUrl putUrl(effectiveUrl + "/library/collections/" + encodedCollectionId + "/items?uri=" + encodedUri);
             QNetworkReply *putReply = m_networkManager->put(buildPlexRequest(putUrl, effectiveToken), QByteArray());
-            attachSslIgnore(putReply);
+            attachReplyHandlers(putReply);
             connect(putReply, &QNetworkReply::finished, this, [this, sessionGen, putReply]() {
                 if (sessionGen != m_sessionGen) {
                     putReply->deleteLater();
@@ -425,7 +454,7 @@ void PlexModel::createSmartCollection(const QString &serverUrl, const QString &t
             QString encodedTitle = QUrl::toPercentEncoding(title, "");
             QUrl postUrl(effectiveUrl + "/library/collections?type=" + encodedType + "&title=" + encodedTitle + "&smart=1&sectionId=" + encodedSectionId + "&uri=" + encodedUri);
             QNetworkReply *postReply = m_networkManager->post(buildPlexRequest(postUrl, effectiveToken, true), QByteArray());
-            attachSslIgnore(postReply);
+            attachReplyHandlers(postReply);
             connect(postReply, &QNetworkReply::finished, this, [this, sessionGen, postReply]() {
                 if (sessionGen != m_sessionGen) {
                     postReply->deleteLater();
@@ -487,9 +516,7 @@ void PlexModel::clear() {
 }
 
 void PlexModel::resetSession() {
-    ++m_fetchSeq;
-    ++m_detailsSeq;
-    ++m_sessionGen;
+    abortActiveReplies();
     const bool hadServer = (!m_serverUrl.isEmpty() || !m_effectiveServerUrl.isEmpty() || !m_token.isEmpty());
     m_serverUrl.clear();
     m_effectiveServerUrl.clear();
@@ -515,7 +542,7 @@ QString appendPlexTokenIfSameOrigin(const QString &rawUrl, const QString &reqSer
     if (rawUrl.isEmpty()) return QString();
     const bool isAbsoluteHttp = rawUrl.startsWith(QLatin1String("http://"), Qt::CaseInsensitive)
         || rawUrl.startsWith(QLatin1String("https://"), Qt::CaseInsensitive);
-    const QString resolved = isAbsoluteHttp ? rawUrl : (reqServerUrl + rawUrl);
+    QString resolved = isAbsoluteHttp ? rawUrl : (reqServerUrl + rawUrl);
     if (reqToken.isEmpty() || resolved.contains(QLatin1String("X-Plex-Token="), Qt::CaseInsensitive)) {
         return resolved;
     }
@@ -551,7 +578,7 @@ void PlexModel::onReplyFinished(QNetworkReply *reply) {
                                    err == QNetworkReply::RemoteHostClosedError);
                                    
         if (isConnectivityError && m_connectionManager) {
-            qDebug() << "[PlexModel] Connectivity error detected:" << err << "for URL:" << reply->request().url().toString() << "Current Server URL:" << reqServerUrl;
+            qDebug() << "[PlexModel] Connectivity error detected:" << err << "for URL:" << reply->request().url().path() << "Current Server URL:" << reqServerUrl;
             m_connectionManager->reportFailure(reqServerUrl);
         } else {
             qDebug() << "[PlexModel] Request failed (likely 404/401/SSL):" << err << "String:" << reply->errorString();
@@ -596,7 +623,7 @@ void PlexModel::onReplyFinished(QNetworkReply *reply) {
 
     beginResetModel();
     m_movies.clear();
-    for (const QJsonValue &value : directory) {
+    for (const auto &value : directory) {
         QJsonObject obj = value.toObject();
         Movie m;
         m.title = obj["title"].toString();
@@ -711,7 +738,7 @@ void PlexModel::updateSmartCollection(const QString &serverUrl, const QString &t
             QString encodedCollectionId = QString::fromUtf8(QUrl::toPercentEncoding(collectionId));
             QUrl putUrl(effectiveUrl + "/library/collections/" + encodedCollectionId + "?uri=" + encodedUri);
             QNetworkReply *putReply = m_networkManager->put(buildPlexRequest(putUrl, effectiveToken), QByteArray());
-            attachSslIgnore(putReply);
+            attachReplyHandlers(putReply);
             connect(putReply, &QNetworkReply::finished, this, [this, sessionGen, putReply]() {
                 if (sessionGen != m_sessionGen) {
                     putReply->deleteLater();
@@ -751,7 +778,7 @@ quint64 PlexModel::createAudioPlaylist(const QString &serverUrl, const QString &
             const QString encodedUri = QString::fromUtf8(QUrl::toPercentEncoding(uri, ""));
             QUrl postUrl(effectiveUrl + QStringLiteral("/playlists?type=audio&smart=0&title=") + encodedTitle + QStringLiteral("&uri=") + encodedUri);
             QNetworkReply *postReply = m_networkManager->post(buildPlexRequest(postUrl, effectiveToken, true), QByteArray());
-            attachSslIgnore(postReply);
+            attachReplyHandlers(postReply);
             connect(postReply, &QNetworkReply::finished, this, [this, sessionGen, requestId, postReply]() {
                 if (sessionGen != m_sessionGen) {
                     postReply->deleteLater();
@@ -780,7 +807,7 @@ quint64 PlexModel::replacePlaylistItems(const QString &serverUrl, const QString 
             const QString encodedPid = QString::fromUtf8(QUrl::toPercentEncoding(playlistId));
             QUrl delUrl(effectiveUrl + QStringLiteral("/playlists/") + encodedPid + QStringLiteral("/items"));
             QNetworkReply *delReply = m_networkManager->deleteResource(buildPlexRequest(delUrl, effectiveToken));
-            attachSslIgnore(delReply);
+            attachReplyHandlers(delReply);
             connect(delReply, &QNetworkReply::finished, this, [this, sessionGen, requestId, delReply, effectiveUrl, effectiveToken, encodedPid, machineId, keysStr]() {
                 if (sessionGen != m_sessionGen) {
                     delReply->deleteLater();
@@ -797,7 +824,7 @@ quint64 PlexModel::replacePlaylistItems(const QString &serverUrl, const QString 
                 const QString encodedUri = QString::fromUtf8(QUrl::toPercentEncoding(uri, ""));
                 QUrl putUrl(effectiveUrl + QStringLiteral("/playlists/") + encodedPid + QStringLiteral("/items?uri=") + encodedUri);
                 QNetworkReply *putReply = m_networkManager->put(buildPlexRequest(putUrl, effectiveToken), QByteArray());
-                attachSslIgnore(putReply);
+                attachReplyHandlers(putReply);
                 connect(putReply, &QNetworkReply::finished, this, [this, sessionGen, requestId, putReply]() {
                     if (sessionGen != m_sessionGen) {
                         putReply->deleteLater();
@@ -829,7 +856,7 @@ quint64 PlexModel::appendPlaylistItems(const QString &serverUrl, const QString &
             const QString encodedUri = QString::fromUtf8(QUrl::toPercentEncoding(uri, ""));
             QUrl putUrl(effectiveUrl + QStringLiteral("/playlists/") + encodedPid + QStringLiteral("/items?uri=") + encodedUri);
             QNetworkReply *putReply = m_networkManager->put(buildPlexRequest(putUrl, effectiveToken), QByteArray());
-            attachSslIgnore(putReply);
+            attachReplyHandlers(putReply);
             connect(putReply, &QNetworkReply::finished, this, [this, sessionGen, requestId, putReply]() {
                 if (sessionGen != m_sessionGen) {
                     putReply->deleteLater();
@@ -856,7 +883,7 @@ quint64 PlexModel::deletePlaylist(const QString &serverUrl, const QString &token
     const QString encodedPid = QString::fromUtf8(QUrl::toPercentEncoding(playlistId));
     QUrl delUrl(effectiveUrl + QStringLiteral("/playlists/") + encodedPid);
     QNetworkReply *delReply = m_networkManager->deleteResource(buildPlexRequest(delUrl, effectiveToken));
-    attachSslIgnore(delReply);
+    attachReplyHandlers(delReply);
     connect(delReply, &QNetworkReply::finished, this, [this, sessionGen, requestId, delReply]() {
         if (sessionGen != m_sessionGen) {
             delReply->deleteLater();
@@ -880,7 +907,7 @@ void PlexModel::updateTimeline(const QString &serverUrl, const QString &token, c
     query.addQueryItem("X-Plex-Client-Identifier", "flex-player-desktop");
     url.setQuery(query);
     QNetworkReply *reply = m_networkManager->get(buildPlexRequest(url, token));
-    attachSslIgnore(reply);
+    attachReplyHandlers(reply);
     connect(reply, &QNetworkReply::finished, reply, &QNetworkReply::deleteLater);
 }
 
@@ -891,7 +918,7 @@ void PlexModel::fetchItemDetails(const QString &serverUrl, const QString &token,
     const QString encodedKey = QString::fromUtf8(QUrl::toPercentEncoding(ratingKey));
     const QUrl url(effectiveUrl + QStringLiteral("/library/metadata/") + encodedKey);
     QNetworkReply *reply = m_networkManager->get(buildPlexRequest(url, token));
-    attachSslIgnore(reply);
+    attachReplyHandlers(reply);
     connect(reply, &QNetworkReply::finished, this, [this, reply, url, seq, serverUrl, token, effectiveUrl]() {
         if (seq != m_detailsSeq) {
             reply->deleteLater();
@@ -921,7 +948,7 @@ void PlexModel::fetchItemDetails(const QString &serverUrl, const QString &token,
 void PlexModel::sendMetadataPut(const QUrl &url, const QString &effectiveUrl, const QString &effectiveToken, const QString &ratingKey, const char *actionName, bool isMatch) {
     const int sessionGen = m_sessionGen;
     QNetworkReply *reply = m_networkManager->put(buildPlexRequest(url, effectiveToken), QByteArray());
-    attachSslIgnore(reply);
+    attachReplyHandlers(reply);
     connect(reply, &QNetworkReply::finished, this, [this, sessionGen, reply, effectiveUrl, effectiveToken, ratingKey, url, actionName, isMatch]() {
         if (sessionGen != m_sessionGen) {
             reply->deleteLater();
@@ -997,7 +1024,7 @@ void PlexModel::setWatchedState(const QString &serverUrl, const QString &token, 
 
     const int sessionGen = m_sessionGen;
     QNetworkReply *reply = m_networkManager->get(buildPlexRequest(url, effectiveToken));
-    attachSslIgnore(reply);
+    attachReplyHandlers(reply);
     connect(reply, &QNetworkReply::finished, this, [this, sessionGen, reply, effectiveUrl, effectiveToken, ratingKey, watched, url]() {
         if (sessionGen != m_sessionGen) {
             reply->deleteLater();

@@ -1,4 +1,5 @@
 build/
+build-asan/
 .vscode/
 .idea/
 CMakeUserPresets.json

@@ -420,7 +420,7 @@ def build_library_response(path, raw_path, query):
                 "Metadata": [
                     {"ratingKey": "500", "title": "media", "type": "folder"},
                     {"ratingKey": "600", "title": "Track 1", "parentTitle": "Mock Album", "grandparentTitle": "Mock Artist", "type": "track", "duration": 180000, "Media": [{"Part": [{"file": "/media/track1.mp3"}]}]},
-                    {"ratingKey": "604", "title": "", "type": "track", "duration": 180000, "Media": [{"Part": [{"file": "/export/Storage/Music/punk/Fallback Artist/2010 - Fallback Album!/01 - Track Fallback.mp3"}]}]},
+                    {"ratingKey": "604", "title": "", "type": "track", "duration": 180000, "Media": [{"Part": [{"file": "/media/Music/punk/Fallback Artist/2010 - Fallback Album!/01 - Track Fallback.mp3"}]}]},
                 ],
             }
         }
@@ -518,14 +518,14 @@ def build_metadata_response(path):
                         "title": "",
                         "type": "track",
                         "duration": 240000,
-                        "Media": [{"Part": [{"key": "/library/parts/at1/file.mp3", "file": "/export/Storage/Music/Electro/TranceNova mixes/TranceNova Album Cut.mp3"}]}],
+                        "Media": [{"Part": [{"key": "/library/parts/at1/file.mp3", "file": "/media/Music/Electro/TranceNova mixes/TranceNova Album Cut.mp3"}]}],
                     },
                     {
                         "ratingKey": "at2",
                         "title": "Named Album Track",
                         "type": "track",
                         "duration": 180000,
-                        "Media": [{"Part": [{"key": "/library/parts/at2/file.mp3", "file": "/export/Storage/Music/Electro/TranceNova mixes/02 - ignored.mp3"}]}],
+                        "Media": [{"Part": [{"key": "/library/parts/at2/file.mp3", "file": "/media/Music/Electro/TranceNova mixes/02 - ignored.mp3"}]}],
                     },
                 ],
             }

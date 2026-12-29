@@ -4,9 +4,12 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QPointer>
+#include <QtQml/qqml.h>
 #include <QList>
 #include <QString>
 #include <QStringList>
+#include <cstdint>
 #include <functional>
 #include "PlexConnectionManager.h"
 
@@ -37,13 +40,14 @@ struct Movie {
 
 class PlexModel : public QAbstractListModel {
     Q_OBJECT
+    QML_ELEMENT
     Q_PROPERTY(bool isFlatpak READ isFlatpak CONSTANT)
     Q_PROPERTY(bool hasFlatpakSpawnPermission READ hasFlatpakSpawnPermission NOTIFY permissionStatusChanged)
     Q_PROPERTY(PlexConnectionManager* connectionManager READ connectionManager WRITE setConnectionManager NOTIFY connectionManagerChanged)
     Q_PROPERTY(QString currentServerUrl READ currentServerUrl NOTIFY currentServerUrlChanged)
     Q_PROPERTY(QString currentServerToken READ currentServerToken NOTIFY currentServerUrlChanged)
 public:
-    enum MovieRoles {
+    enum MovieRoles : std::uint16_t {
         TitleRole = Qt::UserRole + 1,
         ThumbRole,
         MediaUrlRole,
@@ -69,6 +73,7 @@ public:
     };
 
     explicit PlexModel(QObject *parent = nullptr);
+    ~PlexModel() override;
 
     bool isFlatpak() const;
     bool hasFlatpakSpawnPermission() const;
@@ -129,7 +134,8 @@ private:
     QString resolveUrl(const QString &requestedUrl) const;
     QString resolveToken(const QString &effectiveUrl, const QString &requestedToken) const;
     QNetworkRequest buildPlexRequest(const QUrl &url, const QString &token, bool isFormPost = false) const;
-    void attachSslIgnore(QNetworkReply *reply) const;
+    void attachReplyHandlers(QNetworkReply *reply);
+    void abortActiveReplies();
     void withMachineIdentifier(const QString &effectiveUrl, const QString &effectiveToken, const char *actionName, std::function<void(const QString &machineId)> onReady, std::function<void(const QString &error)> onError = nullptr);
     void emitQueuedPlaylistError(quint64 requestId, const QString &message);
     void emitPlaylistMutationResult(quint64 requestId, QNetworkReply *reply, const char *actionName, const QString &errorPrefix = QString());
@@ -141,6 +147,7 @@ private:
     QString m_effectiveServerUrl;
     QString m_token;
     PlexConnectionManager *m_connectionManager = nullptr;
+    QList<QPointer<QNetworkReply>> m_activeReplies;
     int m_fetchSeq = 0;
     int m_detailsSeq = 0;
     int m_sessionGen = 0;

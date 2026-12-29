@@ -2,13 +2,12 @@
 #include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QtQml/QQmlExtensionPlugin>
 #include <QSurfaceFormat>
-#include "PlexModel.h"
-#include "PlexAuth.h"
 #include "PlexConnectionManager.h"
-#include "PlexNotificationListener.h"
-#include "ScreenSaverInhibitor.h"
-#include "MpvItem.h"
+
+Q_IMPORT_QML_PLUGIN(flex_plexPlugin)
+Q_IMPORT_QML_PLUGIN(flex_mpvPlugin)
 
 int main(int argc, char *argv[])
 {
@@ -25,15 +24,6 @@ int main(int argc, char *argv[])
     // libmpv requires LC_NUMERIC to be "C". 
     // Must be called AFTER QGuiApplication, as Qt resets it.
     std::setlocale(LC_NUMERIC, "C");
-    
-    // Register our custom MPV QML Type
-    qmlRegisterType<MpvObject>("flex.mpv", 1, 0, "MpvObject");
-    qmlRegisterUncreatableType<PlexServerNode>("flex.plex", 1, 0, "PlexServerNode", "Cannot create PlexServerNode in QML");
-    qmlRegisterType<PlexConnectionManager>("flex.plex", 1, 0, "PlexConnectionManager");
-    qmlRegisterType<PlexNotificationListener>("flex.plex", 1, 0, "PlexNotificationListener");
-    qmlRegisterType<PlexModel>("flex.plex", 1, 0, "PlexModel");
-    qmlRegisterType<PlexAuth>("flex.plex", 1, 0, "PlexAuth");
-    qmlRegisterType<ScreenSaverInhibitor>("flex.plex", 1, 0, "ScreenSaverInhibitor");
 
     QQmlApplicationEngine engine;
     engine.setNetworkAccessManagerFactory(new PlexNetworkAccessManagerFactory());

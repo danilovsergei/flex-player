@@ -12,36 +12,36 @@ TestCase {
 
     function test_102_multi_ip_resolution() {
         var mockConns = [
-            { address: "172.17.0.1", port: 32400, local: true, protocol: "https" },
-            { address: "192.168.31.2", port: 32400, local: true, protocol: "https" }
+            { address: "198.51.100.10", port: 32400, local: true, protocol: "https" },
+            { address: "192.0.2.10", port: 32400, local: true, protocol: "https" }
         ]
         
         cm.token = "test"
         cm.setIsTestMode(true)
         
         // Mock success for the real IP only
-        cm.setMockResponse("https://192.168.31.2:32400", true)
-        cm.setMockResponse("https://172.17.0.1:32400", false)
+        cm.setMockResponse("https://192.0.2.10:32400", true)
+        cm.setMockResponse("https://198.51.100.10:32400", false)
         
         cm.startExhaustiveProbe(mockConns)
-        tryCompare(cm, "activeUrl", "https://192.168.31.2:32400", 5000)
+        tryCompare(cm, "activeUrl", "https://192.0.2.10:32400", 5000)
     }
 
     function test_104_locality_priority() {
         var mockConns = [
-            { address: "99.31.213.169", port: 22469, local: false, protocol: "https" },
-            { address: "192.168.31.2", port: 32400, local: true, protocol: "https" }
+            { address: "203.0.113.10", port: 22469, local: false, protocol: "https" },
+            { address: "192.0.2.10", port: 32400, local: true, protocol: "https" }
         ]
         
         cm.token = "test"
         cm.setIsTestMode(true)
         
-        // Both succeed, but 192.168 must win
-        cm.setMockResponse("https://99.31.213.169:22469", true)
-        cm.setMockResponse("https://192.168.31.2:32400", true)
+        // Both succeed, but local IP must win
+        cm.setMockResponse("https://203.0.113.10:22469", true)
+        cm.setMockResponse("https://192.0.2.10:32400", true)
         
         cm.startExhaustiveProbe(mockConns)
-        tryCompare(cm, "activeUrl", "https://192.168.31.2:32400", 5000)
+        tryCompare(cm, "activeUrl", "https://192.0.2.10:32400", 5000)
     }
 }
 

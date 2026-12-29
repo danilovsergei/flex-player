@@ -69,7 +69,7 @@ private:
     QByteArray m_buffer;
     QString m_currentEvent;
     QStringList m_currentDataLines;
-    int m_currentDataBytes = 0;
+    qsizetype m_currentDataBytes = 0;
     bool m_droppingOversizedFrame = false;
     QString m_pendingReason;
 

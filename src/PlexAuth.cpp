@@ -222,7 +222,7 @@ void PlexAuth::onServersFetched() {
     QJsonArray array = doc.array();
     QVariantList servers;
 
-    for (const QJsonValue &value : array) {
+    for (const auto &value : array) {
         QJsonObject obj = value.toObject();
         if (obj["provides"].toString().contains("server")) {
             QVariantMap server;
@@ -237,7 +237,7 @@ void PlexAuth::onServersFetched() {
 
             QVariantList connections;
             QJsonArray connArray = obj["connections"].toArray();
-            for (const QJsonValue &connValue : connArray) {
+            for (const auto &connValue : connArray) {
                 QJsonObject connObj = connValue.toObject();
                 QVariantMap conn;
                 conn["address"] = connObj["address"].toString();

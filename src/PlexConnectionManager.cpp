@@ -654,7 +654,7 @@ void invokeJsonCallback(QJSValue &cb, const QString &body, int statusCode, const
 }
 }
 
-void PlexConnectionManager::requestJson(const QString &method, const QString &url, const QString &token, QJSValue callback) {
+void PlexConnectionManager::requestJson(const QString &method, const QString &url, const QString &token, const QJSValue &callback) {
     const QString verb = method.trimmed().toUpper();
     const bool validVerb = (verb == QLatin1String("GET")
         || verb == QLatin1String("PUT")
@@ -724,7 +724,7 @@ void PlexConnectionManager::requestJson(const QString &method, const QString &ur
     });
 }
 
-void PlexConnectionManager::fetchJson(const QString &url, const QString &token, QJSValue callback) {
+void PlexConnectionManager::fetchJson(const QString &url, const QString &token, const QJSValue &callback) {
     requestJson(QStringLiteral("GET"), url, token, callback);
 }
 

@@ -17,20 +17,6 @@ if(COMMAND qt_policy)
     qt_policy(SET QTP0004 NEW)
 endif()
 
-set(APP_SOURCES
-    src/PlexModel.cpp
-    src/PlexAuth.cpp
-    src/PlexConnectionManager.cpp
-    src/PlexConnectionManager.h
-    src/PlexNotificationListener.cpp
-    src/PlexAuth.h
-    src/PlexNotificationListener.h
-    src/ScreenSaverInhibitor.cpp
-    src/ScreenSaverInhibitor.h
-    src/PlexModel.h
-    src/MpvItem.h
-)
-
 set(APP_QML_FILES
     src/Main.qml src/TopToolbar.qml src/AppConfig.qml src/GlobalController.qml src/SettingsWindow.qml src/PlayerView.qml src/SidebarView.qml src/LibraryRail.qml src/ContinueWatchingRail.qml src/SearchPopup.qml src/SearchResultsView.qml src/MoviePosterDelegate.qml src/ArtistDetailsView.qml src/AlbumDetailsView.qml src/PlaylistDetailsView.qml src/PlaylistQueueView.qml src/PosterScrollController.qml src/FlexWheelHandler.qml src/CopyableText.qml src/CopyIconButton.qml src/CopyableHeading.qml src/ToastOverlay.qml src/PosterMutationTracker.qml
     src/MovieDetailsView.qml src/MatchMovieDialog.qml src/DetailsCastList.qml src/SeriesDetailsView.qml src/SeasonDetailsView.qml src/LibraryRecommendView.qml src/LibraryBrowserView.qml src/FixedFilterChip.qml src/ValueFilterChip.qml
@@ -41,8 +27,34 @@ set(APP_RESOURCES
     assets/imdb_logo.svg assets/flex_icon.svg assets/repeat.svg assets/repeat_on.svg assets/repeat_one.svg assets/folder.svg assets/list-ul.svg assets/play.svg assets/pause.svg assets/subtitles.svg
 )
 
+qt_add_library(flex_plex STATIC)
+qt_add_qml_module(flex_plex
+    URI flex.plex
+    VERSION 1.0
+    OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/flex/plex
+    SOURCES
+        src/PlexModel.cpp src/PlexModel.h
+        src/PlexAuth.cpp src/PlexAuth.h
+        src/PlexConnectionManager.cpp src/PlexConnectionManager.h
+        src/PlexNotificationListener.cpp src/PlexNotificationListener.h
+        src/ScreenSaverInhibitor.cpp src/ScreenSaverInhibitor.h
+)
+target_include_directories(flex_plex PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(flex_plex PUBLIC Qt6::Quick Qt6::Network Qt6::DBus)
+
+qt_add_library(flex_mpv STATIC)
+qt_add_qml_module(flex_mpv
+    URI flex.mpv
+    VERSION 1.0
+    OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/flex/mpv
+    SOURCES
+        src/MpvItem.h
+)
+target_include_directories(flex_mpv PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src ${MPV_INCLUDE_DIRS})
+target_link_libraries(flex_mpv PUBLIC Qt6::Quick Qt6::OpenGL MpvQt::MpvQt ${MPV_LIBRARIES})
+
 # Main Application
-qt_add_executable(flex_player_app src/main.cpp ${APP_SOURCES})
+qt_add_executable(flex_player_app src/main.cpp)
 
 qt_add_qml_module(flex_player_app
     URI flex_player
@@ -51,12 +63,11 @@ qt_add_qml_module(flex_player_app
     RESOURCES ${APP_RESOURCES}
 )
 
-target_include_directories(flex_player_app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${MPV_INCLUDE_DIRS})
-target_link_libraries(flex_player_app PRIVATE Qt6::Quick Qt6::Network Qt6::OpenGL Qt6::DBus MpvQt::MpvQt ${MPV_LIBRARIES})
+target_link_libraries(flex_player_app PRIVATE flex_plex flex_plexplugin flex_mpv flex_mpvplugin Qt6::Quick Qt6::Network Qt6::OpenGL Qt6::DBus MpvQt::MpvQt ${MPV_LIBRARIES})
 
 # Test Executable
 enable_testing()
-qt_add_executable(flex_player_test tests/main_test.cpp ${APP_SOURCES})
+qt_add_executable(flex_player_test tests/main_test.cpp)
 
 qt_add_qml_module(flex_player_test
     URI flex_player_test_module
@@ -65,8 +76,7 @@ qt_add_qml_module(flex_player_test
     RESOURCES ${APP_RESOURCES}
 )
 
-target_include_directories(flex_player_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${MPV_INCLUDE_DIRS})
-target_link_libraries(flex_player_test PRIVATE Qt6::Quick Qt6::Network Qt6::OpenGL Qt6::DBus Qt6::Test Qt6::QuickTest MpvQt::MpvQt ${MPV_LIBRARIES})
+target_link_libraries(flex_player_test PRIVATE flex_plex flex_plexplugin flex_mpv flex_mpvplugin Qt6::Quick Qt6::Network Qt6::OpenGL Qt6::DBus Qt6::Test Qt6::QuickTest MpvQt::MpvQt ${MPV_LIBRARIES})
 target_compile_definitions(flex_player_test PRIVATE QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
 add_test(NAME flex_player_test COMMAND flex_player_test)
 

@@ -1401,4 +1401,29 @@ TestCase {
             failedSpy.destroy()
         }
     }
+
+    function test_plex_model_reset_session_aborts_inflight_fetch() {
+        var model = app.controller.libraryAllModel
+        verify(model !== null, "libraryAllModel should exist")
+        var loadedSpy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "endpointLoaded" }', this)
+        var failedSpy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "requestFailed" }', this)
+        loadedSpy.target = model
+        failedSpy.target = model
+        try {
+            model.fetchEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/slow_json")
+            model.resetSession()
+            model.fetchEndpoint("https://127.0.0.1:32400", "mocktoken", "/library/sections/1/all")
+            tryVerify(function() {
+                return loadedSpy.count >= 1
+            }, 5000, "Subsequent fetch after resetSession should still load cleanly")
+            // Allow /tests/slow_json (350ms) time to finish if it had not been aborted.
+            wait(500)
+            compare(loadedSpy.count, 1, "Aborted slow fetch must not emit a second endpointLoaded after resetSession")
+            compare(loadedSpy.signalArguments[0][0], true, "Only the post-reset fetch should emit endpointLoaded(true)")
+            compare(failedSpy.count, 0, "Aborted slow fetch must not emit requestFailed after resetSession")
+        } finally {
+            loadedSpy.destroy()
+            failedSpy.destroy()
+        }
+    }
 }

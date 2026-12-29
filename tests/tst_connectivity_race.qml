@@ -43,27 +43,27 @@ TestCase {
             name: "omv-test",
             product: "Plex Media Server",
             connections: [
-                { address: "172.172.0.1", port: 32400, local: true, protocol: "https" },
-                { address: "99.31.213.169", port: 22469, local: false, protocol: "https" },
-                { address: "192.168.31.2", port: 32400, local: true, protocol: "https" }
+                { address: "198.51.100.10", port: 32400, local: true, protocol: "https" },
+                { address: "203.0.113.10", port: 22469, local: false, protocol: "https" },
+                { address: "192.0.2.10", port: 32400, local: true, protocol: "https" }
             ]
         };
 
         // 2. Setup mock responses in the C++ engine
         cm.setIsTestMode(true);
         // Docker fails
-        cm.setMockResponse("https://172.172.0.1:32400", false);
+        cm.setMockResponse("https://198.51.100.10:32400", false);
         // External succeeds
-        cm.setMockResponse("https://99.31.213.169:22469", true);
+        cm.setMockResponse("https://203.0.113.10:22469", true);
         // Internal succeeds (This must win because it's Local!)
-        cm.setMockResponse("https://192.168.31.2:32400", true);
+        cm.setMockResponse("https://192.0.2.10:32400", true);
 
         // 3. Trigger the probe logic (as the "Test" button does)
         console.log("Starting test probe...");
         cm.startExhaustiveProbe(mockServer.connections);
 
         // 4. Assert State transitions (Synchronous in mock mode)
-        compare(cm.activeUrl, "https://192.168.31.2:32400", "Local IP should win even if External succeeds");
+        compare(cm.activeUrl, "https://192.0.2.10:32400", "Local IP should win even if External succeeds");
         
         console.log("Test passed: Local IP successfully won the race over External IP.");
     }

@@ -506,7 +506,7 @@ TestCase {
 
         var derived = PlaylistQueueHelper.parseTrackMetadata({
             title: "",
-            Media: [{ Part: [{ file: "/export/Storage/Music/TRANCENOVA/2026 - Live Mix!/01 - Opening Set.flac" }] }]
+            Media: [{ Part: [{ file: "/media/Music/TRANCENOVA/2026 - Live Mix!/01 - Opening Set.flac" }] }]
         });
         compare(derived.title, "01 - Opening Set");
         compare(derived.album, "Live Mix");

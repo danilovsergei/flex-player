@@ -204,7 +204,7 @@ Item {
                         minWidth: 120
                         text: root.epToPlay && root.epToPlay.viewOffset > 0 ? "Resume" : "Play"
                         onClicked: {
-                            if (root.epToPlay && root.epToPlay.Media && root.epToPlay.Media.length > 0) {
+                            if (root.epToPlay && root.epToPlay.Media && root.epToPlay.Media.length > 0 && root.epToPlay.Media[0].Part && root.epToPlay.Media[0].Part.length > 0) {
                                 var part = root.epToPlay.Media[0].Part[0];
                                 var mediaUrl = PlexDetailsHelper.buildDetailsResourceUrl(rootApp, part.key);
                                 var streams = part.Stream || [];
