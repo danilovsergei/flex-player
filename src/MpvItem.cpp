@@ -211,10 +211,8 @@ void MpvObject::command(const QVariantList &params)
             gate->workerGen = gen;
             gate->workerAwaitingStart = true;
         }, Qt::QueuedConnection);
-        MpvAbstractItem::command(strParams);
-    } else {
-        MpvAbstractItem::command(strParams);
     }
+    MpvAbstractItem::command(strParams);
 }
 
 void MpvObject::updateBuffering()

@@ -86,7 +86,7 @@ ComboBox {
         
         contentItem: Text { 
             text: typeof modelData !== "undefined" ? modelData : control.textAt(index)
-            color: delegateItem.highlighted ? "black" : Theme.accent
+            color: delegateItem.highlighted ? Theme.textOnAccent : Theme.accent
             font.pixelSize: 16
             verticalAlignment: Text.AlignVCenter 
             leftPadding: 10

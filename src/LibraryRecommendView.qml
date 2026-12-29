@@ -86,7 +86,7 @@ Item {
 
                     Text {
                         text: "Continue Watching"
-                        color: "white"
+                        color: Theme.textPrimary
                         font.pixelSize: 22
                         font.bold: true
                         Layout.topMargin: 20
@@ -127,7 +127,7 @@ Item {
                             visible: continueWatchingListLib.contentX > 0
                             opacity: cwLibHover.hovered ? 1.0 : 0.0
                             Behavior on opacity { NumberAnimation { duration: 200 } }
-                            Text { anchors.centerIn: parent; text: "❮"; color: cwLibLeftHover.hovered ? root.plexOrange : "white"; font.pixelSize: 32; font.bold: true }
+                            Text { anchors.centerIn: parent; text: "❮"; color: cwLibLeftHover.hovered ? root.plexOrange : Theme.textPrimary; font.pixelSize: 32; font.bold: true }
                             HoverHandler { id: cwLibLeftHover }
                             MouseArea { anchors.fill: parent; onClicked: continueWatchingListLib.contentX = Math.max(0, continueWatchingListLib.contentX - 880) }
                         }
@@ -137,7 +137,7 @@ Item {
                             visible: continueWatchingListLib.contentWidth > continueWatchingListLib.width && continueWatchingListLib.contentX < (continueWatchingListLib.contentWidth - continueWatchingListLib.width)
                             opacity: cwLibHover.hovered ? 1.0 : 0.0
                             Behavior on opacity { NumberAnimation { duration: 200 } }
-                            Text { anchors.centerIn: parent; text: "❯"; color: cwLibRightHover.hovered ? root.plexOrange : "white"; font.pixelSize: 32; font.bold: true }
+                            Text { anchors.centerIn: parent; text: "❯"; color: cwLibRightHover.hovered ? root.plexOrange : Theme.textPrimary; font.pixelSize: 32; font.bold: true }
                             HoverHandler { id: cwLibRightHover }
                             MouseArea { anchors.fill: parent; onClicked: continueWatchingListLib.contentX = Math.min(continueWatchingListLib.contentWidth - continueWatchingListLib.width, continueWatchingListLib.contentX + 880) }
                         }
@@ -145,7 +145,7 @@ Item {
 
                     Text {
                         text: "Recently Added"
-                        color: "white"
+                        color: Theme.textPrimary
                         font.pixelSize: 22
                         font.bold: true
                         Layout.leftMargin: 20
@@ -185,7 +185,7 @@ Item {
                             visible: recentlyAddedListLib.contentX > 0
                             opacity: raLibHover.hovered ? 1.0 : 0.0
                             Behavior on opacity { NumberAnimation { duration: 200 } }
-                            Text { anchors.centerIn: parent; text: "❮"; color: raLibLeftHover.hovered ? root.plexOrange : "white"; font.pixelSize: 32; font.bold: true }
+                            Text { anchors.centerIn: parent; text: "❮"; color: raLibLeftHover.hovered ? root.plexOrange : Theme.textPrimary; font.pixelSize: 32; font.bold: true }
                             HoverHandler { id: raLibLeftHover }
                             MouseArea { anchors.fill: parent; onClicked: recentlyAddedListLib.contentX = Math.max(0, recentlyAddedListLib.contentX - 880) }
                         }
@@ -195,7 +195,7 @@ Item {
                             visible: recentlyAddedListLib.contentWidth > recentlyAddedListLib.width && recentlyAddedListLib.contentX < (recentlyAddedListLib.contentWidth - recentlyAddedListLib.width)
                             opacity: raLibHover.hovered ? 1.0 : 0.0
                             Behavior on opacity { NumberAnimation { duration: 200 } }
-                            Text { anchors.centerIn: parent; text: "❯"; color: raLibRightHover.hovered ? root.plexOrange : "white"; font.pixelSize: 32; font.bold: true }
+                            Text { anchors.centerIn: parent; text: "❯"; color: raLibRightHover.hovered ? root.plexOrange : Theme.textPrimary; font.pixelSize: 32; font.bold: true }
                             HoverHandler { id: raLibRightHover }
                             MouseArea { anchors.fill: parent; onClicked: recentlyAddedListLib.contentX = Math.min(recentlyAddedListLib.contentWidth - recentlyAddedListLib.width, recentlyAddedListLib.contentX + 880) }
                         }

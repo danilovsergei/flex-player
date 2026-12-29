@@ -20,7 +20,7 @@ CheckBox {
     readonly property color checkedHoverFillColor: Theme.accentHover
     readonly property color checkedPressedFillColor: Theme.accentPressed
     readonly property color accentBorderColor: Theme.accent
-    readonly property color checkedMarkColor: "black"
+    readonly property color checkedMarkColor: Theme.textOnAccent
     readonly property color disabledFillColor: Theme.bgSurface
     readonly property color disabledCheckedFillColor: Theme.bgHover
     readonly property color disabledBorderColor: Theme.border
@@ -112,7 +112,7 @@ CheckBox {
         visible: control.text !== ""
         text: control.text
         font: control.font
-        color: control.enabled ? "white" : control.disabledTextColor
+        color: control.enabled ? Theme.textPrimary : control.disabledTextColor
         elide: Text.ElideRight
         verticalAlignment: Text.AlignVCenter
         leftPadding: control.text !== "" ? (control.indicator.width + control.spacing) : 0

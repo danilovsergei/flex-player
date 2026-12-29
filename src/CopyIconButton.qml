@@ -41,7 +41,7 @@ Button {
         }
         border.width: control.visualFocus ? 2 : 1
         border.color: {
-            if (control.visualFocus) return "white";
+            if (control.visualFocus) return Theme.textPrimary;
             if (!control.enabled) return Theme.borderSubtle;
             if (control.copied) return Theme.success;
             return control.hovered ? Theme.accent : Theme.borderStrong;

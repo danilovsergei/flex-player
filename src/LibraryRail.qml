@@ -153,7 +153,7 @@ Item {
 
     Text {
         text: customTitle !== "" ? customTitle : "Recently Added in " + libraryTitle
-        color: "white"
+        color: Theme.textPrimary
         font.pixelSize: 22
         font.bold: true
         Layout.leftMargin: 20

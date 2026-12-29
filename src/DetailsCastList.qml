@@ -23,7 +23,7 @@ Item {
 
         Text {
             text: "Cast & Crew"
-            color: "white"
+            color: Theme.textPrimary
             font.pixelSize: 22
             font.bold: true
         }
@@ -76,7 +76,7 @@ Item {
                                 id: maskRect
                                 anchors.fill: parent
                                 radius: 40
-                                color: "black"
+                                color: Theme.bgBase
                                 layer.enabled: true
                                 visible: false
                             }
@@ -91,7 +91,7 @@ Item {
 
                         Text {
                             text: modelData.tag || ""
-                            color: "white"
+                            color: Theme.textPrimary
                             font.pixelSize: 14
                             font.bold: true
                             Layout.fillWidth: true
@@ -129,7 +129,7 @@ Item {
                 opacity: castHover.hovered ? 1.0 : 0.0
                 Behavior on opacity { NumberAnimation { duration: 200 } }
 
-                Text { anchors.centerIn: parent; text: "❮"; color: castLeftHover.hovered ? Theme.accent : "white"; font.pixelSize: 32; font.bold: true }
+                Text { anchors.centerIn: parent; text: "❮"; color: castLeftHover.hovered ? Theme.accent : Theme.textPrimary; font.pixelSize: 32; font.bold: true }
                 HoverHandler { id: castLeftHover }
                 MouseArea { anchors.fill: parent; onClicked: detailsCastList.contentX = Math.max(0, detailsCastList.contentX - 400) }
             }
@@ -144,7 +144,7 @@ Item {
                 opacity: castHover.hovered ? 1.0 : 0.0
                 Behavior on opacity { NumberAnimation { duration: 200 } }
 
-                Text { anchors.centerIn: parent; text: "❯"; color: castRightHover.hovered ? Theme.accent : "white"; font.pixelSize: 32; font.bold: true }
+                Text { anchors.centerIn: parent; text: "❯"; color: castRightHover.hovered ? Theme.accent : Theme.textPrimary; font.pixelSize: 32; font.bold: true }
                 HoverHandler { id: castRightHover }
                 MouseArea { anchors.fill: parent; onClicked: detailsCastList.contentX = Math.min(detailsCastList.contentWidth - detailsCastList.width, detailsCastList.contentX + 400) }
             }

@@ -95,7 +95,7 @@ Item {
                     background: Rectangle { color: "transparent" }
                     contentItem: Text {
                         text: searchBackBtn.text
-                        color: searchBackBtn.hovered ? Theme.accent : "white"
+                        color: searchBackBtn.hovered ? Theme.accent : Theme.textPrimary
                         font: searchBackBtn.font
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -104,7 +104,7 @@ Item {
 
                 Text {
                     text: "Search Results"
-                    color: "white"
+                    color: Theme.textPrimary
                     font.pixelSize: 28
                     font.bold: true
                     Layout.fillWidth: true
@@ -137,7 +137,7 @@ Item {
                         }
                         contentItem: Text {
                             text: filterChipBtn.text
-                            color: root.currentFilter === filterChipBtn.modelData ? Theme.textOnAccent : "white"
+                            color: root.currentFilter === filterChipBtn.modelData ? Theme.textOnAccent : Theme.textPrimary
                             font.bold: root.currentFilter === filterChipBtn.modelData
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
@@ -150,7 +150,7 @@ Item {
 
         Text {
             text: (root._ctrl && root._ctrl.isSearching) ? "Searching..." : ""
-            color: "gray"
+            color: Theme.textSecondary
             font.pixelSize: 18
             visible: text !== ""
             Layout.leftMargin: 20
@@ -179,7 +179,7 @@ Item {
         
         Text {
             text: "No results found."
-            color: "gray"
+            color: Theme.textSecondary
             font.pixelSize: 24
             Layout.alignment: Qt.AlignCenter
             visible: filteredModel.count === 0 && root._ctrl && !root._ctrl.isSearching

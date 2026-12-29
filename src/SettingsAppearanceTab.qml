@@ -9,7 +9,7 @@ ColumnLayout {
 
     property var appSettings: null
 
-    Text { text: "Appearance"; color: "white"; font.pixelSize: 32; font.bold: true; Layout.bottomMargin: 10 }
+    Text { text: "Appearance"; color: Theme.textPrimary; font.pixelSize: 32; font.bold: true; Layout.bottomMargin: 10 }
 
     Text { text: "Music Library:"; color: Theme.accent; font.pixelSize: 20; font.bold: true }
 
@@ -29,7 +29,7 @@ ColumnLayout {
         spacing: 15
         Text {
             text: "Keep album playlist always in:"
-            color: "white"
+            color: Theme.textPrimary
             font.pixelSize: 16
         }
         FlexComboBox {
@@ -56,7 +56,7 @@ ColumnLayout {
         spacing: 15
         Text {
             text: "Scroll speed:"
-            color: "white"
+            color: Theme.textPrimary
             font.pixelSize: 16
         }
         Slider {
@@ -119,10 +119,10 @@ ColumnLayout {
                 implicitWidth: 18
                 implicitHeight: 18
                 radius: 9
-                color: posterScrollSpeedSlider.pressed ? "white" : Theme.accent
+                color: posterScrollSpeedSlider.pressed ? Theme.textPrimary : Theme.accent
                 opacity: posterScrollSpeedSlider.enabled ? 1.0 : 0.45
                 border.width: posterScrollSpeedSlider.visualFocus ? 2 : (posterScrollSpeedSlider.hovered ? 1.5 : 0)
-                border.color: posterScrollSpeedSlider.visualFocus ? "white" : Theme.accentHover
+                border.color: posterScrollSpeedSlider.visualFocus ? Theme.textPrimary : Theme.accentHover
             }
         }
         Text {

@@ -174,7 +174,7 @@ Item {
                         }
                         return (root.mType === "season" && root.mParentTitle !== "") ? root.mParentTitle : root.mTitle
                     }
-                    color: "white"
+                    color: Theme.textPrimary
                     font.pixelSize: 14
                     font.bold: true
                     elide: Text.ElideRight
@@ -201,7 +201,7 @@ Item {
                         }
                         return root.mType === "season" ? root.mTitle : (root.mType === "show" ? root.mChildCount + " Season" + (root.mChildCount !== 1 ? "s" : "") : "")
                     }
-                    color: "gray"
+                    color: Theme.textSecondary
                     font.pixelSize: 12
                     visible: text !== ""
                     elide: Text.ElideRight
@@ -235,7 +235,7 @@ Item {
                 objectName: "episodeCountText"
                 anchors.centerIn: parent
                 text: root.mType === "playlist" ? root.mLeafCount.toString() : (root.mViewedLeafCount + "/" + root.mLeafCount)
-                color: "white"
+                color: Theme.textPrimary
                 font.pixelSize: 14
                 font.bold: true
             }
@@ -416,7 +416,7 @@ Item {
         
         background: Rectangle {
             anchors.fill: parent
-            color: "black"
+            color: Theme.textOnAccent
             radius: 4
             border.color: Theme.border
             border.width: 1
@@ -462,7 +462,7 @@ Item {
                     root.openDetails(mRatingKey, mServerUrl, mServerToken)
                 }
             } catch(e) {
-                console.log("Error in poster click:", e)
+                console.warn("Poster click failed:", e)
             }
         }
     }
@@ -484,7 +484,7 @@ Item {
             anchors.centerIn: parent
             anchors.verticalCenterOffset: -3
             text: "⋮"
-            color: "white"
+            color: Theme.textPrimary
             font.pixelSize: 20
             font.bold: true
         }

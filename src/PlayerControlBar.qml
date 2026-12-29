@@ -94,7 +94,7 @@ Rectangle {
             contentItem: Text {
                 text: playerAudioButton.text
                 font: playerAudioButton.font
-                color: playerAudioButton.hovered || playerAudioMenu.opened ? (barRoot.rootApp ? barRoot.rootApp.plexOrange : Theme.accent) : "white"
+                color: playerAudioButton.hovered || playerAudioMenu.opened ? (barRoot.rootApp ? barRoot.rootApp.plexOrange : Theme.accent) : Theme.textPrimary
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
                 opacity: 1.0
@@ -228,7 +228,7 @@ Rectangle {
 
         Text {
             text: (barRoot.rootApp && barRoot.mpvObject) ? barRoot.rootApp.formatTime(barRoot.mpvObject.position) : "00:00"
-            color: "white"
+            color: Theme.textPrimary
             font.pixelSize: 14
             font.bold: true
             Layout.alignment: Qt.AlignVCenter
@@ -245,7 +245,7 @@ Rectangle {
 
         Text {
             text: (barRoot.rootApp && barRoot.mpvObject) ? barRoot.rootApp.formatTime(barRoot.mpvObject.duration) : "00:00"
-            color: "white"
+            color: Theme.textPrimary
             font.pixelSize: 14
             font.bold: true
             Layout.alignment: Qt.AlignVCenter
@@ -292,7 +292,7 @@ Rectangle {
                     width: 12
                     height: 12
                     radius: 6
-                    color: volumeSlider.pressed ? Theme.accent : "white"
+                    color: volumeSlider.pressed ? Theme.accent : Theme.textPrimary
                 }
             }
 
@@ -330,7 +330,7 @@ Rectangle {
             contentItem: Text {
                 text: fullScreenButton.text
                 font: fullScreenButton.font
-                color: fullScreenButton.hovered ? (barRoot.rootApp ? barRoot.rootApp.plexOrange : Theme.accent) : "white"
+                color: fullScreenButton.hovered ? (barRoot.rootApp ? barRoot.rootApp.plexOrange : Theme.accent) : Theme.textPrimary
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
                 topPadding: 6

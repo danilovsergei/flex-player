@@ -2,6 +2,9 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QHash>
+#include <QMutex>
+#include <QMutexLocker>
 #include <QPointer>
 #include <QSettings>
 #include <QStandardPaths>
@@ -29,13 +32,24 @@ QString plexClientIdentifier() {
         || QCoreApplication::applicationName() == QStringLiteral("flex-player-test");
     const QString configDir = QStandardPaths::writableLocation(isTest ? QStandardPaths::TempLocation : QStandardPaths::ConfigLocation)
         + (isTest ? QStringLiteral("/flex-player-test") : QStringLiteral("/flex-player"));
+    const QString configPath = configDir + QStringLiteral("/config.ini");
+
+    static QMutex cacheMutex;
+    static QHash<QString, QString> cachedIds;
+    QMutexLocker locker(&cacheMutex);
+    const auto it = cachedIds.constFind(configPath);
+    if (it != cachedIds.constEnd()) {
+        return it.value();
+    }
+
     QDir().mkpath(configDir);
-    QSettings settings(configDir + QStringLiteral("/config.ini"), QSettings::IniFormat);
+    QSettings settings(configPath, QSettings::IniFormat);
     QString clientId = settings.value(QStringLiteral("Auth/clientId")).toString();
     if (clientId.isEmpty()) {
         clientId = QUuid::createUuid().toString(QUuid::WithoutBraces);
         settings.setValue(QStringLiteral("Auth/clientId"), clientId);
     }
+    cachedIds.insert(configPath, clientId);
     return clientId;
 }
 

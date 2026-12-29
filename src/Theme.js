@@ -7,6 +7,7 @@ var danger = "#FF6B6B";
 var success = "#4CAF50";
 
 var bgBase = "#111111";
+var bgVideo = "#000000";
 var bgSurface = "#1E1E1E";
 var bgElevated = "#222222";
 var bgHover = "#333333";

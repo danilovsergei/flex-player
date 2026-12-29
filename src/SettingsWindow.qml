@@ -448,7 +448,7 @@ Rectangle {
                     Layout.alignment: Qt.AlignLeft
                     contentItem: Text {
                         text: settingsBackButton.text
-                        color: settingsBackButton.hovered ? Theme.accent : "white"
+                        color: settingsBackButton.hovered ? Theme.accent : Theme.textPrimary
                         font.pixelSize: 22
                         font.bold: true
                     }
@@ -471,7 +471,7 @@ Rectangle {
                         Layout.fillWidth: true
                         contentItem: Text {
                             text: settingsTabBtn.text
-                            color: settingsSidebarColumn.settingsTab === settingsTabBtn.index ? Theme.accent : "white"
+                            color: settingsSidebarColumn.settingsTab === settingsTabBtn.index ? Theme.accent : Theme.textPrimary
                             font.pixelSize: 18
                             font.bold: settingsSidebarColumn.settingsTab === settingsTabBtn.index
                         }
@@ -600,7 +600,7 @@ Rectangle {
             spacing: 30
             Text { 
                 text: "Authenticating..."
-                color: "white"
+                color: Theme.textPrimary
                 font.pixelSize: 36
                 font.bold: true
                 horizontalAlignment: Text.AlignHCenter
@@ -608,7 +608,7 @@ Rectangle {
             }
             Text { 
                 text: "A secure browser window has opened.<br>Please sign in to Plex to continue."
-                color: "gray"
+                color: Theme.textSecondary
                 font.pixelSize: 24
                 horizontalAlignment: Text.AlignHCenter
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -683,14 +683,14 @@ Rectangle {
             spacing: 20
             Text { 
                 text: "Listening for key press..."
-                color: "white"
+                color: Theme.textPrimary
                 font.pixelSize: 32
                 font.bold: true
                 anchors.horizontalCenter: parent.horizontalCenter 
             }
             Text { 
                 text: "Press any key to assign it to this action.\nPress ESC to cancel."
-                color: "gray"
+                color: Theme.textSecondary
                 font.pixelSize: 18
                 horizontalAlignment: Text.AlignHCenter
                 anchors.horizontalCenter: parent.horizontalCenter 

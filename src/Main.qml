@@ -331,7 +331,7 @@ ApplicationWindow {
     onClosing: {
         posterScrollController.stop()
         if (playerView.hdrWasEnabledByApp) {
-            console.log("Main: App closing while HDR active. Disabling system HDR...")
+            console.info("Main: App closing while HDR active. Disabling system HDR...")
             runHdrCommand(appSettings.hdrDisableCommand)
         }
     }

@@ -52,7 +52,7 @@ Item {
         width: Math.min(implicitWidth, Math.max(0, root.width - copyTitleBtn.implicitWidth - 12))
         text: root.elided ? root.text : ""
         textFormat: Text.PlainText
-        color: root._selecting ? "transparent" : "white"
+        color: root._selecting ? "transparent" : Theme.textPrimary
         font.pixelSize: root.fontPixelSize
         font.bold: true
         wrapMode: Text.WrapAtWordBoundaryOrAnywhere
@@ -71,7 +71,7 @@ Item {
         copyText: root.copyText
         copyEnabled: root.copyEnabled
         activeFocusOnTab: false
-        color: "white"
+        color: Theme.textPrimary
         font.pixelSize: root.fontPixelSize
         font.bold: true
         wrapMode: root.elided ? TextEdit.WrapAtWordBoundaryOrAnywhere : TextEdit.Wrap

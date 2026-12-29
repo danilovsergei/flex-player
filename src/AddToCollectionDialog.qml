@@ -69,7 +69,7 @@ Popup {
 
         Text {
             text: "Add to Collection"
-            color: "white"
+            color: Theme.textPrimary
             font.pixelSize: 18
             font.bold: true
         }
@@ -110,7 +110,7 @@ Popup {
 
                 contentItem: Text {
                     text: colOptionDelegate.text
-                    color: "white"
+                    color: Theme.textPrimary
                     font.pixelSize: 14
                     verticalAlignment: Text.AlignVCenter
                     leftPadding: 10

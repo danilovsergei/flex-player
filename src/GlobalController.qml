@@ -249,7 +249,7 @@ Item {
                                 }
                             } catch(e) {
                                 lastError = "Invalid search response";
-                                console.log("Search parse error: " + e);
+                                console.warn("Search parse error:", e);
                             }
                         }
                     }
@@ -546,7 +546,7 @@ Item {
         }
         // ONE-TIME FACTORY RESET for Connectivity Refactor
         if (appSettings.connectionVersion < 4) {
-            console.log("[Migration] Connection logic version mismatch. Performing factory reset of server list.");
+            console.info("[Migration] Connection logic version mismatch. Performing factory reset of server list.");
             appSettings.serverList = "[]";
             appSettings.connectionVersion = 4;
             clearActiveSession(false);

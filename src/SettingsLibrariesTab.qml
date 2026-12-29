@@ -43,8 +43,8 @@ ColumnLayout {
         }
     }
 
-    Text { text: "Library Configuration"; color: "white"; font.pixelSize: 32; font.bold: true }
-    Text { text: "Select which libraries to display on the Home screen:"; color: "gray"; font.pixelSize: 16 }
+    Text { text: "Library Configuration"; color: Theme.textPrimary; font.pixelSize: 32; font.bold: true }
+    Text { text: "Select which libraries to display on the Home screen:"; color: Theme.textSecondary; font.pixelSize: 16 }
 
     ListView {
         id: serverLibrariesList
@@ -286,7 +286,7 @@ ColumnLayout {
                             root.localLibrariesMap = map
                         }
                     }
-                    Text { text: LibraryIcons.iconForType(model.type) + " " + model.title; color: "white"; font.pixelSize: 18 }
+                    Text { text: LibraryIcons.iconForType(model.type) + " " + model.title; color: Theme.textPrimary; font.pixelSize: 18 }
                     Text {
                         objectName: "unsupportedWarning"
                         text: " (Not supported yet)"

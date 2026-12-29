@@ -162,7 +162,6 @@ void PlexApiClient::sendSimpleMutation(const QByteArray &verb,
                                        const QString &endpoint,
                                        const QString &operationName) {
     const QString effectiveUrl = resolveUrl(serverUrl);
-    const QString &effectiveToken = token;
     if (effectiveUrl.isEmpty()) {
         emitQueuedRequestFailed(operationName, QStringLiteral("Missing server URL"));
         return;
@@ -172,11 +171,11 @@ void PlexApiClient::sendSimpleMutation(const QByteArray &verb,
     QNetworkAccessManager *nam = sharedPlexNetworkManager();
     QNetworkReply *reply = nullptr;
     if (verb == "PUT") {
-        reply = nam->put(buildPlexRequest(url, effectiveToken), QByteArray());
+        reply = nam->put(buildPlexRequest(url, token), QByteArray());
     } else if (verb == "POST") {
-        reply = nam->post(buildPlexRequest(url, effectiveToken, true), QByteArray());
+        reply = nam->post(buildPlexRequest(url, token, true), QByteArray());
     } else {
-        reply = nam->deleteResource(buildPlexRequest(url, effectiveToken));
+        reply = nam->deleteResource(buildPlexRequest(url, token));
     }
     attachReplyHandlers(reply);
     connect(reply, &QNetworkReply::finished, this, [this, sessionGen, reply, verb, operationName]() {
@@ -211,19 +210,18 @@ void PlexApiClient::deleteEndpoint(const QString &serverUrl, const QString &toke
 
 void PlexApiClient::addToCollection(const QString &serverUrl, const QString &token, const QString &collectionId, const QString &ids) {
     const QString effectiveUrl = resolveUrl(serverUrl);
-    const QString &effectiveToken = token;
     if (effectiveUrl.isEmpty() || collectionId.isEmpty() || collectionId == QLatin1String(".") || collectionId == QLatin1String("..") || ids.isEmpty()) {
         emitQueuedRequestFailed(QStringLiteral("addToCollection"), QStringLiteral("Invalid server URL, collection ID, or item IDs"));
         return;
     }
     const int sessionGen = m_sessionGen;
-    withMachineIdentifier(effectiveUrl, effectiveToken, "AddToCollection",
-        [this, sessionGen, effectiveUrl, effectiveToken, collectionId, ids](const QString &machineId) {
+    withMachineIdentifier(effectiveUrl, token, "AddToCollection",
+        [this, sessionGen, effectiveUrl, token, collectionId, ids](const QString &machineId) {
             QString uriStr = QStringLiteral("server://") + machineId + QStringLiteral("/com.plexapp.plugins.library/library/metadata/") + ids;
             QString encodedUri = QString::fromUtf8(QUrl::toPercentEncoding(uriStr, ""));
             QString encodedCollectionId = QString::fromUtf8(QUrl::toPercentEncoding(collectionId));
             QUrl putUrl(effectiveUrl + QStringLiteral("/library/collections/") + encodedCollectionId + QStringLiteral("/items?uri=") + encodedUri);
-            QNetworkReply *putReply = sharedPlexNetworkManager()->put(buildPlexRequest(putUrl, effectiveToken), QByteArray());
+            QNetworkReply *putReply = sharedPlexNetworkManager()->put(buildPlexRequest(putUrl, token), QByteArray());
             attachReplyHandlers(putReply);
             connect(putReply, &QNetworkReply::finished, this, [this, sessionGen, putReply]() {
                 if (sessionGen != m_sessionGen) {
@@ -250,21 +248,20 @@ void PlexApiClient::addToCollection(const QString &serverUrl, const QString &tok
 
 void PlexApiClient::createSmartCollection(const QString &serverUrl, const QString &token, const QString &title, const QString &typeStr, const QString &sectionId, const QString &queryString) {
     const QString effectiveUrl = resolveUrl(serverUrl);
-    const QString &effectiveToken = token;
     if (effectiveUrl.isEmpty() || sectionId.isEmpty() || sectionId == QLatin1String(".") || sectionId == QLatin1String("..")) {
         emitQueuedRequestFailed(QStringLiteral("createSmartCollection"), QStringLiteral("Invalid server URL or section ID"));
         return;
     }
     const int sessionGen = m_sessionGen;
-    withMachineIdentifier(effectiveUrl, effectiveToken, "createSmartCollection",
-        [this, sessionGen, effectiveUrl, effectiveToken, title, typeStr, sectionId, queryString](const QString &machineId) {
+    withMachineIdentifier(effectiveUrl, token, "createSmartCollection",
+        [this, sessionGen, effectiveUrl, token, title, typeStr, sectionId, queryString](const QString &machineId) {
             const QString encodedSectionId = QString::fromUtf8(QUrl::toPercentEncoding(sectionId));
             const QString encodedType = QString::fromUtf8(QUrl::toPercentEncoding(typeStr));
             QString contentUri = QStringLiteral("server://") + machineId + QStringLiteral("/com.plexapp.plugins.library/library/sections/") + encodedSectionId + QStringLiteral("/all?") + queryString;
             QString encodedUri = QString::fromUtf8(QUrl::toPercentEncoding(contentUri, ""));
             QString encodedTitle = QString::fromUtf8(QUrl::toPercentEncoding(title, ""));
             QUrl postUrl(effectiveUrl + QStringLiteral("/library/collections?type=") + encodedType + QStringLiteral("&title=") + encodedTitle + QStringLiteral("&smart=1&sectionId=") + encodedSectionId + QStringLiteral("&uri=") + encodedUri);
-            QNetworkReply *postReply = sharedPlexNetworkManager()->post(buildPlexRequest(postUrl, effectiveToken, true), QByteArray());
+            QNetworkReply *postReply = sharedPlexNetworkManager()->post(buildPlexRequest(postUrl, token, true), QByteArray());
             attachReplyHandlers(postReply);
             connect(postReply, &QNetworkReply::finished, this, [this, sessionGen, postReply]() {
                 if (sessionGen != m_sessionGen) {
@@ -292,20 +289,19 @@ void PlexApiClient::createSmartCollection(const QString &serverUrl, const QStrin
 
 void PlexApiClient::updateSmartCollection(const QString &serverUrl, const QString &token, const QString &collectionId, const QString &sectionId, const QString &queryString) {
     const QString effectiveUrl = resolveUrl(serverUrl);
-    const QString &effectiveToken = token;
     if (effectiveUrl.isEmpty() || collectionId.isEmpty() || collectionId == QLatin1String(".") || collectionId == QLatin1String("..") || sectionId.isEmpty() || sectionId == QLatin1String(".") || sectionId == QLatin1String("..")) {
         emitQueuedRequestFailed(QStringLiteral("updateSmartCollection"), QStringLiteral("Invalid server URL, collection ID, or section ID"));
         return;
     }
     const int sessionGen = m_sessionGen;
-    withMachineIdentifier(effectiveUrl, effectiveToken, "updateSmartCollection",
-        [this, sessionGen, effectiveUrl, effectiveToken, collectionId, sectionId, queryString](const QString &machineId) {
+    withMachineIdentifier(effectiveUrl, token, "updateSmartCollection",
+        [this, sessionGen, effectiveUrl, token, collectionId, sectionId, queryString](const QString &machineId) {
             const QString encodedSectionId = QString::fromUtf8(QUrl::toPercentEncoding(sectionId));
             QString contentUri = QStringLiteral("server://") + machineId + QStringLiteral("/com.plexapp.plugins.library/library/sections/") + encodedSectionId + QStringLiteral("/all?") + queryString;
             QString encodedUri = QString::fromUtf8(QUrl::toPercentEncoding(contentUri, ""));
             QString encodedCollectionId = QString::fromUtf8(QUrl::toPercentEncoding(collectionId));
             QUrl putUrl(effectiveUrl + QStringLiteral("/library/collections/") + encodedCollectionId + QStringLiteral("?uri=") + encodedUri);
-            QNetworkReply *putReply = sharedPlexNetworkManager()->put(buildPlexRequest(putUrl, effectiveToken), QByteArray());
+            QNetworkReply *putReply = sharedPlexNetworkManager()->put(buildPlexRequest(putUrl, token), QByteArray());
             attachReplyHandlers(putReply);
             connect(putReply, &QNetworkReply::finished, this, [this, sessionGen, putReply]() {
                 if (sessionGen != m_sessionGen) {
@@ -334,19 +330,18 @@ void PlexApiClient::updateSmartCollection(const QString &serverUrl, const QStrin
 quint64 PlexApiClient::createAudioPlaylist(const QString &serverUrl, const QString &token, const QString &title, const QString &keysStr) {
     const quint64 requestId = ++m_nextPlaylistMutationId;
     const QString effectiveUrl = resolveUrl(serverUrl);
-    const QString &effectiveToken = token;
-    if (effectiveUrl.isEmpty() || effectiveToken.isEmpty() || title.isEmpty() || keysStr.isEmpty()) {
+    if (effectiveUrl.isEmpty() || token.isEmpty() || title.isEmpty() || keysStr.isEmpty()) {
         emitQueuedPlaylistError(requestId, QStringLiteral("Missing server URL, token, title, or track keys"));
         return requestId;
     }
     const int sessionGen = m_sessionGen;
-    withMachineIdentifier(effectiveUrl, effectiveToken, "createAudioPlaylist",
-        [this, sessionGen, requestId, effectiveUrl, effectiveToken, title, keysStr](const QString &machineId) {
+    withMachineIdentifier(effectiveUrl, token, "createAudioPlaylist",
+        [this, sessionGen, requestId, effectiveUrl, token, title, keysStr](const QString &machineId) {
             const QString uri = QStringLiteral("server://%1/com.plexapp.plugins.library/library/metadata/%2").arg(machineId, keysStr);
             const QString encodedTitle = QString::fromUtf8(QUrl::toPercentEncoding(title, ""));
             const QString encodedUri = QString::fromUtf8(QUrl::toPercentEncoding(uri, ""));
             QUrl postUrl(effectiveUrl + QStringLiteral("/playlists?type=audio&smart=0&title=") + encodedTitle + QStringLiteral("&uri=") + encodedUri);
-            QNetworkReply *postReply = sharedPlexNetworkManager()->post(buildPlexRequest(postUrl, effectiveToken, true), QByteArray());
+            QNetworkReply *postReply = sharedPlexNetworkManager()->post(buildPlexRequest(postUrl, token, true), QByteArray());
             attachReplyHandlers(postReply);
             connect(postReply, &QNetworkReply::finished, this, [this, sessionGen, requestId, postReply]() {
                 if (sessionGen != m_sessionGen) {
@@ -365,19 +360,18 @@ quint64 PlexApiClient::createAudioPlaylist(const QString &serverUrl, const QStri
 quint64 PlexApiClient::replacePlaylistItems(const QString &serverUrl, const QString &token, const QString &playlistId, const QString &keysStr) {
     const quint64 requestId = ++m_nextPlaylistMutationId;
     const QString effectiveUrl = resolveUrl(serverUrl);
-    const QString &effectiveToken = token;
-    if (effectiveUrl.isEmpty() || effectiveToken.isEmpty() || playlistId.isEmpty() || playlistId == QLatin1String(".") || playlistId == QLatin1String("..") || keysStr.isEmpty()) {
+    if (effectiveUrl.isEmpty() || token.isEmpty() || playlistId.isEmpty() || playlistId == QLatin1String(".") || playlistId == QLatin1String("..") || keysStr.isEmpty()) {
         emitQueuedPlaylistError(requestId, QStringLiteral("Missing server URL, token, playlistId, or track keys"));
         return requestId;
     }
     const int sessionGen = m_sessionGen;
-    withMachineIdentifier(effectiveUrl, effectiveToken, "replacePlaylistItems",
-        [this, sessionGen, requestId, effectiveUrl, effectiveToken, playlistId, keysStr](const QString &machineId) {
+    withMachineIdentifier(effectiveUrl, token, "replacePlaylistItems",
+        [this, sessionGen, requestId, effectiveUrl, token, playlistId, keysStr](const QString &machineId) {
             const QString encodedPid = QString::fromUtf8(QUrl::toPercentEncoding(playlistId));
             QUrl delUrl(effectiveUrl + QStringLiteral("/playlists/") + encodedPid + QStringLiteral("/items"));
-            QNetworkReply *delReply = sharedPlexNetworkManager()->deleteResource(buildPlexRequest(delUrl, effectiveToken));
+            QNetworkReply *delReply = sharedPlexNetworkManager()->deleteResource(buildPlexRequest(delUrl, token));
             attachReplyHandlers(delReply);
-            connect(delReply, &QNetworkReply::finished, this, [this, sessionGen, requestId, delReply, effectiveUrl, effectiveToken, encodedPid, machineId, keysStr]() {
+            connect(delReply, &QNetworkReply::finished, this, [this, sessionGen, requestId, delReply, effectiveUrl, token, encodedPid, machineId, keysStr]() {
                 if (sessionGen != m_sessionGen) {
                     delReply->deleteLater();
                     return;
@@ -392,7 +386,7 @@ quint64 PlexApiClient::replacePlaylistItems(const QString &serverUrl, const QStr
                 const QString uri = QStringLiteral("server://%1/com.plexapp.plugins.library/library/metadata/%2").arg(machineId, keysStr);
                 const QString encodedUri = QString::fromUtf8(QUrl::toPercentEncoding(uri, ""));
                 QUrl putUrl(effectiveUrl + QStringLiteral("/playlists/") + encodedPid + QStringLiteral("/items?uri=") + encodedUri);
-                QNetworkReply *putReply = sharedPlexNetworkManager()->put(buildPlexRequest(putUrl, effectiveToken), QByteArray());
+                QNetworkReply *putReply = sharedPlexNetworkManager()->put(buildPlexRequest(putUrl, token), QByteArray());
                 attachReplyHandlers(putReply);
                 connect(putReply, &QNetworkReply::finished, this, [this, sessionGen, requestId, putReply]() {
                     if (sessionGen != m_sessionGen) {
@@ -412,19 +406,18 @@ quint64 PlexApiClient::replacePlaylistItems(const QString &serverUrl, const QStr
 quint64 PlexApiClient::appendPlaylistItems(const QString &serverUrl, const QString &token, const QString &playlistId, const QString &keysStr) {
     const quint64 requestId = ++m_nextPlaylistMutationId;
     const QString effectiveUrl = resolveUrl(serverUrl);
-    const QString &effectiveToken = token;
-    if (effectiveUrl.isEmpty() || effectiveToken.isEmpty() || playlistId.isEmpty() || playlistId == QLatin1String(".") || playlistId == QLatin1String("..") || keysStr.isEmpty()) {
+    if (effectiveUrl.isEmpty() || token.isEmpty() || playlistId.isEmpty() || playlistId == QLatin1String(".") || playlistId == QLatin1String("..") || keysStr.isEmpty()) {
         emitQueuedPlaylistError(requestId, QStringLiteral("Missing server URL, token, playlistId, or track keys"));
         return requestId;
     }
     const int sessionGen = m_sessionGen;
-    withMachineIdentifier(effectiveUrl, effectiveToken, "appendPlaylistItems",
-        [this, sessionGen, requestId, effectiveUrl, effectiveToken, playlistId, keysStr](const QString &machineId) {
+    withMachineIdentifier(effectiveUrl, token, "appendPlaylistItems",
+        [this, sessionGen, requestId, effectiveUrl, token, playlistId, keysStr](const QString &machineId) {
             const QString encodedPid = QString::fromUtf8(QUrl::toPercentEncoding(playlistId));
             const QString uri = QStringLiteral("server://%1/com.plexapp.plugins.library/library/metadata/%2").arg(machineId, keysStr);
             const QString encodedUri = QString::fromUtf8(QUrl::toPercentEncoding(uri, ""));
             QUrl putUrl(effectiveUrl + QStringLiteral("/playlists/") + encodedPid + QStringLiteral("/items?uri=") + encodedUri);
-            QNetworkReply *putReply = sharedPlexNetworkManager()->put(buildPlexRequest(putUrl, effectiveToken), QByteArray());
+            QNetworkReply *putReply = sharedPlexNetworkManager()->put(buildPlexRequest(putUrl, token), QByteArray());
             attachReplyHandlers(putReply);
             connect(putReply, &QNetworkReply::finished, this, [this, sessionGen, requestId, putReply]() {
                 if (sessionGen != m_sessionGen) {
@@ -443,15 +436,14 @@ quint64 PlexApiClient::appendPlaylistItems(const QString &serverUrl, const QStri
 quint64 PlexApiClient::deletePlaylist(const QString &serverUrl, const QString &token, const QString &playlistId) {
     const quint64 requestId = ++m_nextPlaylistMutationId;
     const QString effectiveUrl = resolveUrl(serverUrl);
-    const QString &effectiveToken = token;
-    if (effectiveUrl.isEmpty() || effectiveToken.isEmpty() || playlistId.isEmpty() || playlistId == QLatin1String(".") || playlistId == QLatin1String("..")) {
+    if (effectiveUrl.isEmpty() || token.isEmpty() || playlistId.isEmpty() || playlistId == QLatin1String(".") || playlistId == QLatin1String("..")) {
         emitQueuedPlaylistError(requestId, QStringLiteral("Missing server URL, token, or playlistId"));
         return requestId;
     }
     const int sessionGen = m_sessionGen;
     const QString encodedPid = QString::fromUtf8(QUrl::toPercentEncoding(playlistId));
     QUrl delUrl(effectiveUrl + QStringLiteral("/playlists/") + encodedPid);
-    QNetworkReply *delReply = sharedPlexNetworkManager()->deleteResource(buildPlexRequest(delUrl, effectiveToken));
+    QNetworkReply *delReply = sharedPlexNetworkManager()->deleteResource(buildPlexRequest(delUrl, token));
     attachReplyHandlers(delReply);
     connect(delReply, &QNetworkReply::finished, this, [this, sessionGen, requestId, delReply]() {
         if (sessionGen != m_sessionGen) {
@@ -541,22 +533,20 @@ void PlexApiClient::sendMetadataPut(const QUrl &url, const QString &effectiveUrl
 
 void PlexApiClient::unmatchItem(const QString &serverUrl, const QString &token, const QString &ratingKey) {
     QString effectiveUrl = resolveUrl(serverUrl);
-    const QString &effectiveToken = token;
-    if (effectiveUrl.isEmpty() || effectiveToken.isEmpty() || ratingKey.isEmpty()) {
-        emit itemUnmatched(effectiveUrl, effectiveToken, ratingKey, false, QStringLiteral("Missing server URL, token, or ratingKey"));
+    if (effectiveUrl.isEmpty() || token.isEmpty() || ratingKey.isEmpty()) {
+        emit itemUnmatched(effectiveUrl, token, ratingKey, false, QStringLiteral("Missing server URL, token, or ratingKey"));
         return;
     }
 
     QString encodedKey = QString::fromUtf8(QUrl::toPercentEncoding(ratingKey));
     QUrl url(effectiveUrl + QStringLiteral("/library/metadata/") + encodedKey + QStringLiteral("/unmatch"));
-    sendMetadataPut(url, effectiveUrl, effectiveToken, ratingKey, "unmatchItem", false);
+    sendMetadataPut(url, effectiveUrl, token, ratingKey, "unmatchItem", false);
 }
 
 void PlexApiClient::matchItem(const QString &serverUrl, const QString &token, const QString &ratingKey, const QString &guid, const QString &name, const QString &year) {
     QString effectiveUrl = resolveUrl(serverUrl);
-    const QString &effectiveToken = token;
-    if (effectiveUrl.isEmpty() || effectiveToken.isEmpty() || ratingKey.isEmpty() || guid.isEmpty()) {
-        emit itemMatched(effectiveUrl, effectiveToken, ratingKey, false, QStringLiteral("Missing server URL, token, ratingKey, or guid"));
+    if (effectiveUrl.isEmpty() || token.isEmpty() || ratingKey.isEmpty() || guid.isEmpty()) {
+        emit itemMatched(effectiveUrl, token, ratingKey, false, QStringLiteral("Missing server URL, token, ratingKey, or guid"));
         return;
     }
 
@@ -571,14 +561,13 @@ void PlexApiClient::matchItem(const QString &serverUrl, const QString &token, co
         query.addQueryItem(QStringLiteral("year"), year);
     }
     url.setQuery(query);
-    sendMetadataPut(url, effectiveUrl, effectiveToken, ratingKey, "matchItem", true);
+    sendMetadataPut(url, effectiveUrl, token, ratingKey, "matchItem", true);
 }
 
 void PlexApiClient::setWatchedState(const QString &serverUrl, const QString &token, const QString &ratingKey, bool watched) {
     QString effectiveUrl = resolveUrl(serverUrl);
-    const QString &effectiveToken = token;
-    if (effectiveUrl.isEmpty() || effectiveToken.isEmpty() || ratingKey.isEmpty()) {
-        emit itemWatchedStateChanged(effectiveUrl, effectiveToken, ratingKey, watched, false, QStringLiteral("Missing server URL, token, or ratingKey"));
+    if (effectiveUrl.isEmpty() || token.isEmpty() || ratingKey.isEmpty()) {
+        emit itemWatchedStateChanged(effectiveUrl, token, ratingKey, watched, false, QStringLiteral("Missing server URL, token, or ratingKey"));
         return;
     }
 
@@ -589,9 +578,9 @@ void PlexApiClient::setWatchedState(const QString &serverUrl, const QString &tok
     url.setQuery(query);
 
     const int sessionGen = m_sessionGen;
-    QNetworkReply *reply = sharedPlexNetworkManager()->get(buildPlexRequest(url, effectiveToken));
+    QNetworkReply *reply = sharedPlexNetworkManager()->get(buildPlexRequest(url, token));
     attachReplyHandlers(reply);
-    connect(reply, &QNetworkReply::finished, this, [this, sessionGen, reply, effectiveUrl, effectiveToken, ratingKey, watched, url]() {
+    connect(reply, &QNetworkReply::finished, this, [this, sessionGen, reply, effectiveUrl, token, ratingKey, watched, url]() {
         if (sessionGen != m_sessionGen) {
             reply->deleteLater();
             return;
@@ -604,7 +593,7 @@ void PlexApiClient::setWatchedState(const QString &serverUrl, const QString &tok
             errMsg = formatReplyError(reply);
             qDebug() << "[PlexApiClient] setWatchedState failed for URL:" << url << "Error:" << errMsg;
         }
-        emit itemWatchedStateChanged(effectiveUrl, effectiveToken, ratingKey, watched, ok, errMsg);
+        emit itemWatchedStateChanged(effectiveUrl, token, ratingKey, watched, ok, errMsg);
         reply->deleteLater();
     });
 }

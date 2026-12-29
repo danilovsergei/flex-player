@@ -4,7 +4,7 @@
  * GOLD STANDARDS FOR HEADLESS TESTING:
  * 
  * 1. libmpv & Docker: Headless environments lack a real display context.
- *    We use 'vo=null' in MpvItem.h when FLEX_PLAYER_TEST_MODE is set.
+ *    We use 'vo=null' in MpvItem.cpp when FLEX_PLAYER_TEST_MODE is set.
  *    This allows playback logic (position, pause) to work without a GPU.
  * 
  * 2. ListView & Lazy Loading: QML ListViews often have 0 width/height in 

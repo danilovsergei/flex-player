@@ -63,7 +63,7 @@ RowLayout {
 
     Text {
         text: (barRoot.rootApp && barRoot.mpvObject) ? barRoot.rootApp.formatTime(barRoot.mpvObject.position) : "00:00"
-        color: "white"
+        color: Theme.textPrimary
         font.pixelSize: 14
         font.bold: true
     }
@@ -78,7 +78,7 @@ RowLayout {
 
     Text {
         text: (barRoot.rootApp && barRoot.mpvObject) ? barRoot.rootApp.formatTime(barRoot.mpvObject.duration) : "00:00"
-        color: "white"
+        color: Theme.textPrimary
         font.pixelSize: 14
         font.bold: true
     }
@@ -152,7 +152,7 @@ RowLayout {
             implicitWidth: 12
             implicitHeight: 12
             radius: 6
-            color: volumeSlider.pressed ? "white" : barRoot.accentColor
+            color: volumeSlider.pressed ? Theme.textPrimary : barRoot.accentColor
         }
     }
 }

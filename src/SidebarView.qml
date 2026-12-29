@@ -61,7 +61,7 @@ Rectangle {
             HoverHandler { cursorShape: Qt.PointingHandCursor }
             contentItem: Text {
                 text: homeTabButton.text
-                color: sidebarRoot.currentTab === AppTabs.Home ? Theme.accent : "white"
+                color: sidebarRoot.currentTab === AppTabs.Home ? Theme.accent : Theme.textPrimary
                 font.pixelSize: 18
                 font.bold: sidebarRoot.currentTab === AppTabs.Home
                 horizontalAlignment: sidebarRoot.collapsed ? Text.AlignHCenter : Text.AlignLeft

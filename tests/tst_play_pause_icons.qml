@@ -260,7 +260,7 @@ TestCase {
         }, 5000, "Play All button should load assets/play.svg")
         compare(icon.width, 20)
         compare(icon.height, 20)
-        compare(effect.colorization, 1.0, "Play All icon should be tinted black")
-        compare(effect.colorizationColor, Qt.color("black"))
+        compare(effect.colorization, 1.0, "Play All icon should be tinted dark on accent")
+        compare(effect.colorizationColor, playAllBtn.resolvedTextColor)
     }
 }

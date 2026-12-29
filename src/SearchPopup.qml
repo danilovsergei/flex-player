@@ -33,7 +33,7 @@ Popup {
 
         Text {
             text: rootApp && rootApp.controller && rootApp.controller.isSearching ? "Searching..." : "Search Results"
-            color: "gray"
+            color: Theme.textSecondary
             font.pixelSize: 14
             font.bold: true
             Layout.fillWidth: true
@@ -80,7 +80,7 @@ Popup {
                         
                         Text {
                             text: model.title
-                            color: "white"
+                            color: Theme.textPrimary
                             font.pixelSize: 18
                             font.bold: true
                             elide: Text.ElideRight
@@ -128,7 +128,7 @@ Popup {
             
             Text {
                 text: "No results found."
-                color: "gray"
+                color: Theme.textSecondary
                 font.pixelSize: 16
                 anchors.centerIn: parent
                 visible: resultsList.count === 0 && rootApp && rootApp.controller && !rootApp.controller.isSearching

@@ -11,7 +11,7 @@ ColumnLayout {
     property var systemIntegration: null
     signal runHdrCommandRequested(string command)
 
-    Text { text: "Playback Configuration"; color: "white"; font.pixelSize: 32; font.bold: true; Layout.bottomMargin: 10 }
+    Text { text: "Playback Configuration"; color: Theme.textPrimary; font.pixelSize: 32; font.bold: true; Layout.bottomMargin: 10 }
 
     FlexCheckBox {
         id: hdrEnableCheckbox
@@ -73,7 +73,7 @@ ColumnLayout {
             id: hdrEnableCommand
             objectName: "hdrEnableCommand"
             text: root.appSettings ? (root.appSettings.hdrEnableCommand || "kscreen-doctor output.DP-1.hdr.enable") : "kscreen-doctor output.DP-1.hdr.enable"
-            color: "white"
+            color: Theme.textPrimary
             font.pixelSize: 16
             Layout.fillWidth: true
             leftPadding: 12
@@ -111,7 +111,7 @@ ColumnLayout {
             id: hdrDisableCommand
             objectName: "hdrDisableCommand"
             text: root.appSettings ? (root.appSettings.hdrDisableCommand || "kscreen-doctor output.DP-1.hdr.disable") : "kscreen-doctor output.DP-1.hdr.disable"
-            color: "white"
+            color: Theme.textPrimary
             font.pixelSize: 16
             Layout.fillWidth: true
             leftPadding: 12

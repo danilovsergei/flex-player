@@ -22,30 +22,17 @@ Item {
     signal openSeasonRequested(string ratingKey)
 
     onRawJsonChanged: {
-        if (rawJson !== "{}" && rawJson !== "undefined" && rawJson !== "") {
-            try {
-                var parsed = JSON.parse(rawJson)
-                if (parsed && parsed.MediaContainer && Array.isArray(parsed.MediaContainer.Metadata) && parsed.MediaContainer.Metadata.length > 0) {
-                    var nextData = parsed.MediaContainer.Metadata[0]
-                    var prevKey = (detailsData && detailsData.ratingKey) ? detailsData.ratingKey.toString() : ""
-                    var nextKey = (nextData && nextData.ratingKey) ? nextData.ratingKey.toString() : ""
-                    if (prevKey !== nextKey) {
-                        seasonsData = null
-                        epToPlay = null
-                    }
-                    detailsData = nextData
-                    fetchSeasons()
-                    fetchEpisodes()
-                } else {
-                    detailsData = null
-                    seasonsData = null
-                    epToPlay = null
-                }
-            } catch(e) {
-                detailsData = null
+        var nextData = PlexDetailsHelper.parseDetailsItem(rawJson)
+        if (nextData) {
+            var prevKey = (detailsData && detailsData.ratingKey) ? detailsData.ratingKey.toString() : ""
+            var nextKey = nextData.ratingKey ? nextData.ratingKey.toString() : ""
+            if (prevKey !== nextKey) {
                 seasonsData = null
                 epToPlay = null
             }
+            detailsData = nextData
+            fetchSeasons()
+            fetchEpisodes()
         } else {
             detailsData = null
             seasonsData = null
@@ -92,25 +79,13 @@ Item {
         spacing: 30
 
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 20
-            z: 10
-
-            DetailsBackButton {
-                id: backBtn
-                objectName: "seriesDetailsBackButton"
-                onClicked: root.backRequested()
-            }
-
-            CopyableHeading {
-                Layout.fillWidth: true
-                elided: true
-                titleObjectName: "seriesDetailsTitle"
-                editorObjectName: "seriesDetailsTitleEditor"
-                buttonObjectName: "seriesDetailsCopyTitleButton"
-                text: detailsData ? detailsData.title : ""
-            }
+        DetailsHeaderRow {
+            backObjectName: "seriesDetailsBackButton"
+            titleObjectName: "seriesDetailsTitle"
+            editorObjectName: "seriesDetailsTitleEditor"
+            buttonObjectName: "seriesDetailsCopyTitleButton"
+            text: detailsData ? detailsData.title : ""
+            onBackRequested: root.backRequested()
         }
 
 
@@ -137,7 +112,7 @@ Item {
                 Text {
                     objectName: "seriesOnDeckLabel"
                     text: root.epToPlay ? "On Deck - S" + root.epToPlay.parentIndex + " E" + root.epToPlay.index : ""
-                    color: "white"
+                    color: Theme.textPrimary
                     font.pixelSize: 18
                     font.bold: true
                     Layout.alignment: Qt.AlignHCenter
@@ -166,7 +141,7 @@ Item {
                         for (var i=0; i<detailsData.Genre.length; i++) g.push(detailsData.Genre[i].tag);
                         return g.join(", ");
                     }
-                    color: "white"
+                    color: Theme.textPrimary
                     font.pixelSize: 18
                     font.italic: true
                 }
@@ -174,7 +149,7 @@ Item {
                 CopyableText {
                     objectName: "seriesDetailsSummary"
                     text: detailsData && detailsData.summary ? detailsData.summary : ""
-                    color: "white"
+                    color: Theme.textPrimary
                     font.pixelSize: 16
                     wrapMode: TextEdit.WordWrap
                     Layout.fillWidth: true
@@ -209,7 +184,7 @@ Item {
         // Seasons List
         Text {
             text: "Seasons"
-            color: "white"
+            color: Theme.textPrimary
             font.pixelSize: 22
             font.bold: true
             Layout.topMargin: 20
@@ -260,7 +235,7 @@ Item {
                                 objectName: "seasonCountText" 
                                 anchors.centerIn: parent
                                 text: (modelData.viewedLeafCount || 0) + "/" + modelData.leafCount
-                                color: "white"
+                                color: Theme.textPrimary
                                 font.pixelSize: 12
                                 font.bold: true
                             }
@@ -309,7 +284,7 @@ Item {
                     
                     Text {
                         text: modelData.title || ""
-                        color: "white"
+                        color: Theme.textPrimary
                         font.pixelSize: 14
                         font.bold: true
                         Layout.fillWidth: true

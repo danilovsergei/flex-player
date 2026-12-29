@@ -43,7 +43,7 @@ Popup {
 
         Text {
             text: root.isSelectionMode ? "Append or Create playlist" : "Save Queue to Playlist"
-            color: "white"
+            color: Theme.textPrimary
             font.pixelSize: 18
             font.bold: true
         }
@@ -86,7 +86,7 @@ Popup {
 
                 contentItem: Text {
                     text: plOptDelegate.text
-                    color: "white"
+                    color: Theme.textPrimary
                     font.pixelSize: 14
                     verticalAlignment: Text.AlignVCenter
                     leftPadding: 10

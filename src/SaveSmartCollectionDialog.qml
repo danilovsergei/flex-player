@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Theme.js" as Theme
-import "PlexUrlHelper.js" as PlexUrlHelper
+import "PlexDetailsHelper.js" as PlexDetailsHelper
 
 Popup {
     id: dialogRoot
@@ -30,7 +30,7 @@ Popup {
 
         Text {
             text: "Save as Smart Collection"
-            color: "white"
+            color: Theme.textPrimary
             font.pixelSize: 18
             font.bold: true
         }
@@ -54,16 +54,7 @@ Popup {
             text: "Save"
             onClicked: {
                 if (!dialogRoot.appCtrl) return;
-                var cm = dialogRoot.appCtrl.connectionManager || null;
-                var cmUrl = cm ? cm.activeUrl : "";
-                var primaryUrl = cmUrl !== "" ? cmUrl : (dialogRoot.appSet ? dialogRoot.appSet.serverUrl : "");
-                var primaryToken = PlexUrlHelper.resolvePrimaryToken(cm, dialogRoot.appSet);
-                var ep = PlexUrlHelper.resolveServerEndpoint(
-                    dialogRoot.appCtrl.currentServerUrl,
-                    dialogRoot.appCtrl.currentServerToken,
-                    primaryUrl,
-                    primaryToken
-                );
+                var ep = PlexDetailsHelper.resolveLibraryEndpoint(dialogRoot.appCtrl, dialogRoot.appSet);
                 if (!ep) return;
 
                 var params = dialogRoot.buildFilterParamsFn ? dialogRoot.buildFilterParamsFn() : [];

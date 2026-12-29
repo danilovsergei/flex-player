@@ -86,21 +86,7 @@ Item {
     }
 
     function parseRawJson() {
-        if (rawJson !== "{}" && rawJson !== "undefined" && rawJson !== "") {
-            try {
-                var parsed = JSON.parse(rawJson)
-                if (parsed && parsed.MediaContainer && Array.isArray(parsed.MediaContainer.Metadata) && parsed.MediaContainer.Metadata.length > 0) {
-                    detailsData = parsed.MediaContainer.Metadata[0]
-                } else {
-                    detailsData = null
-                }
-            } catch(e) {
-                console.log("Parse error details view:", e)
-                detailsData = null
-            }
-        } else {
-            detailsData = null
-        }
+        detailsData = PlexDetailsHelper.parseDetailsItem(rawJson)
     }
 
     onRawJsonChanged: {
@@ -124,30 +110,18 @@ Item {
         spacing: 30
 
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 20
-            z: 10
-
-            DetailsBackButton {
-                id: backBtn
-                objectName: "detailsBackButton"
-                onClicked: root.backRequested()
-            }
-
-            CopyableHeading {
-                Layout.fillWidth: true
-                elided: true
-                titleObjectName: "detailsTitle"
-                editorObjectName: "detailsTitleEditor"
-                buttonObjectName: "detailsCopyTitleButton"
-                text: {
-                    if (!detailsData) return "";
-                    if (detailsData.type === "episode" && detailsData.grandparentTitle) {
-                        return detailsData.grandparentTitle + " - S" + detailsData.parentIndex + " E" + detailsData.index + " - " + detailsData.title;
-                    }
-                    return detailsData.title;
+        DetailsHeaderRow {
+            backObjectName: "detailsBackButton"
+            titleObjectName: "detailsTitle"
+            editorObjectName: "detailsTitleEditor"
+            buttonObjectName: "detailsCopyTitleButton"
+            onBackRequested: root.backRequested()
+            text: {
+                if (!detailsData) return "";
+                if (detailsData.type === "episode" && detailsData.grandparentTitle) {
+                    return detailsData.grandparentTitle + " - S" + detailsData.parentIndex + " E" + detailsData.index + " - " + detailsData.title;
                 }
+                return detailsData.title;
             }
         }
 
@@ -229,7 +203,7 @@ Item {
                             onPaint: {
                                 var ctx = getContext("2d")
                                 ctx.clearRect(0, 0, width, height)
-                                ctx.strokeStyle = "black"
+                                ctx.strokeStyle = Theme.textOnAccent
                                 ctx.lineWidth = 3
                                 ctx.lineCap = "round"
                                 ctx.lineJoin = "round"
@@ -261,7 +235,7 @@ Item {
                 Text {
                     objectName: "detailsMinsLeft"
                     text: detailsData && detailsData.duration && detailsData.viewOffset ? formatMins(detailsData.duration - detailsData.viewOffset) + " mins left" : ""
-                    color: "white"
+                    color: Theme.textPrimary
                     font.pixelSize: 14
                     visible: detailsData && detailsData.viewOffset > 0
                 }
@@ -333,7 +307,7 @@ Item {
                                         color: {
                                             var img = modelData.img;
                                             if (!img) return Theme.textSecondary;
-                                            if (img.indexOf("rottentomatoes") !== -1) return "white";
+                                            if (img.indexOf("rottentomatoes") !== -1) return Theme.textPrimary;
                                             return Theme.textSecondary;
                                         }
                                         font.pixelSize: 18
@@ -390,7 +364,7 @@ Item {
                         return g.join(", ");
                     }
                     visible: text !== ""
-                    color: "white"
+                    color: Theme.textPrimary
                     font.pixelSize: 18
                     font.italic: true
                 }
@@ -406,7 +380,7 @@ Item {
                     }
                     visible: text !== ""
                     copyEnabled: !showingUnmatchedNotice
-                    color: showingUnmatchedNotice ? Theme.textSecondary : "white"
+                    color: showingUnmatchedNotice ? Theme.textSecondary : Theme.textPrimary
                     font.italic: showingUnmatchedNotice
                     font.pixelSize: 16
                     wrapMode: TextEdit.WordWrap
@@ -422,7 +396,7 @@ Item {
 
                     RowLayout {
                         spacing: 20
-                        Text { text: "Video Stream:"; color: "white"; font.pixelSize: 16; Layout.preferredWidth: 120 }
+                        Text { text: "Video Stream:"; color: Theme.textPrimary; font.pixelSize: 16; Layout.preferredWidth: 120 }
                                                                         FlexComboBox {
                             id: videoComboControl
                             onModelChanged: updateMaxComboWidth()
@@ -446,7 +420,7 @@ Item {
 
                     RowLayout {
                         spacing: 20
-                        Text { text: "Audio Track:"; color: "white"; font.pixelSize: 16; Layout.preferredWidth: 120 }
+                        Text { text: "Audio Track:"; color: Theme.textPrimary; font.pixelSize: 16; Layout.preferredWidth: 120 }
                                                                         FlexComboBox {
                             id: audioComboControl
                             onModelChanged: updateMaxComboWidth()
@@ -470,7 +444,7 @@ Item {
 
                     RowLayout {
                         spacing: 20
-                        Text { text: "Subtitles:"; color: "white"; font.pixelSize: 16; Layout.preferredWidth: 120 }
+                        Text { text: "Subtitles:"; color: Theme.textPrimary; font.pixelSize: 16; Layout.preferredWidth: 120 }
                                                                         FlexComboBox {
                             id: subtitleComboControl
                             onModelChanged: updateMaxComboWidth()
@@ -528,7 +502,7 @@ Item {
                                     
                                     root.playMediaRequested(detailsData.title, url, detailsData.viewOffset || 0, detailsData.ratingKey, detailsData.duration || 0, audioId, subId, part.Stream || []);
                                 }
-                            } catch(e) { console.log("ERROR IN PLAYBTN:", e); }
+                            } catch(e) { console.warn("MovieDetailsView play failed:", e); }
                         }
                     }
 

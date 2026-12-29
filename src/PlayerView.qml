@@ -125,9 +125,12 @@ Item {
 
         if (playerView.mediaStreams.length === 0 && currentRatingKey !== "") {
             var requestedKey = currentRatingKey;
+            var sessGen = (playerView.rootApp && playerView.rootApp.controller && playerView.rootApp.controller.sessionGen !== undefined)
+                ? playerView.rootApp.controller.sessionGen : -1;
             if (ep && playerView._connMgr) {
                 var metadataUrl = ep.url + "/library/metadata/" + encodeURIComponent(requestedKey);
                 playerView._connMgr.requestJson("GET", metadataUrl, ep.token, function(responseText, statusCode, errorString) {
+                    if (sessGen !== -1 && (!playerView.rootApp || !playerView.rootApp.controller || playerView.rootApp.controller.sessionGen !== sessGen)) return;
                     if (playerView.currentRatingKey !== requestedKey) return;
                     if (statusCode === 200 && errorString === "" && responseText !== "") {
                         try {
@@ -284,7 +287,7 @@ Item {
                 return;
             }
             if (reason === "error") {
-                console.log(">>> ERROR: MPV encountered an error fetching or playing URL: " + playerView.sanitizeUrlForLog(playerView.currentMediaUrl));
+                console.warn("MPV playback error for URL:", playerView.sanitizeUrlForLog(playerView.currentMediaUrl));
                 revealTimer.stop();
                 videoBlackout.visible = true;
                 playerView.hasPlaybackError = true;
@@ -323,7 +326,7 @@ Item {
         id: videoBlackout
         objectName: "videoBlackout"
         anchors.fill: parent
-        color: "black"
+        color: Theme.bgVideo
         visible: true
     }
 
@@ -529,7 +532,7 @@ Item {
             contentItem: Text {
                 text: backButton.text
                 font: backButton.font
-                color: backButton.down ? Theme.accent : "white"
+                color: backButton.down ? Theme.accent : Theme.textPrimary
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
             }

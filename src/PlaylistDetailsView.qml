@@ -52,23 +52,13 @@ Item {
     function fetchTracks() {
         if (!detailsData || !detailsData.ratingKey || !rootApp) return;
         var requestedKey = detailsData.ratingKey;
-        PlexDetailsHelper.fetchMetadataList(
+        PlexDetailsHelper.fetchTrackList(
             rootApp,
             "/playlists/" + encodeURIComponent(requestedKey) + "/items",
             "playlist tracks",
-            function(items, ep) {
-                tracksData = items;
-                if (items.length > 0) {
-                    PlexDetailsHelper.populateTrackQueue(tracksData, playlistQueue, ep.url, ep.token);
-                } else {
-                    playlistQueue.playlistModel.clear();
-                }
-            },
+            playlistQueue,
             function() { return !detailsData || detailsData.ratingKey !== requestedKey; },
-            function() {
-                playlistQueue.playlistModel.clear();
-                tracksData = [];
-            }
+            function(items) { tracksData = items; }
         );
     }
 
@@ -82,16 +72,7 @@ Item {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        onBackRequested: {
-            if (historyStack.length > 0) {
-                var newStack = historyStack.slice();
-                var prevJson = newStack.pop();
-                historyStack = newStack;
-                rawJson = prevJson;
-            } else {
-                root.backRequested();
-            }
-        }
+        onBackRequested: PlexDetailsHelper.popHistoryOrBack(root)
     }
 
     ColumnLayout {

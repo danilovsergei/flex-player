@@ -149,7 +149,7 @@ Popup {
 
             Text {
                 text: "Match Movie"
-                color: "white"
+                color: Theme.textPrimary
                 font.pixelSize: 20
                 font.bold: true
                 Layout.fillWidth: true
@@ -301,7 +301,7 @@ Popup {
                                     : "";
                                 return name + yr;
                             }
-                            color: "white"
+                            color: Theme.textPrimary
                             font.pixelSize: 15
                             font.bold: true
                             elide: Text.ElideRight

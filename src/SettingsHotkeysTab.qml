@@ -84,7 +84,7 @@ ScrollView {
 
         Text {
             text: "Hotkeys"
-            color: "white"
+            color: Theme.textPrimary
             font.pixelSize: 32
             font.bold: true
             Layout.bottomMargin: 10

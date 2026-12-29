@@ -29,29 +29,16 @@ Item {
     signal playMediaRequested(string title, string mediaUrl, int viewOffset, string ratingKey, int duration, string audioId, string subId, var streams)
 
     onRawJsonChanged: {
-        if (rawJson !== "{}" && rawJson !== "undefined" && rawJson !== "") {
-            try {
-                var parsed = JSON.parse(rawJson)
-                if (parsed && parsed.MediaContainer && Array.isArray(parsed.MediaContainer.Metadata) && parsed.MediaContainer.Metadata.length > 0) {
-                    var nextData = parsed.MediaContainer.Metadata[0]
-                    var prevKey = (detailsData && detailsData.ratingKey) ? detailsData.ratingKey.toString() : ""
-                    var nextKey = (nextData && nextData.ratingKey) ? nextData.ratingKey.toString() : ""
-                    if (prevKey !== nextKey) {
-                        episodesData = null
-                        epToPlay = null
-                    }
-                    detailsData = nextData
-                    fetchEpisodes()
-                } else {
-                    detailsData = null
-                    episodesData = null
-                    epToPlay = null
-                }
-            } catch(e) {
-                detailsData = null
+        var nextData = PlexDetailsHelper.parseDetailsItem(rawJson)
+        if (nextData) {
+            var prevKey = (detailsData && detailsData.ratingKey) ? detailsData.ratingKey.toString() : ""
+            var nextKey = nextData.ratingKey ? nextData.ratingKey.toString() : ""
+            if (prevKey !== nextKey) {
                 episodesData = null
                 epToPlay = null
             }
+            detailsData = nextData
+            fetchEpisodes()
         } else {
             detailsData = null
             episodesData = null
@@ -85,25 +72,13 @@ Item {
         spacing: 30
 
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 20
-            z: 10
-
-            DetailsBackButton {
-                id: backBtn
-                objectName: "seasonDetailsBackButton"
-                onClicked: root.backRequested()
-            }
-
-            CopyableHeading {
-                Layout.fillWidth: true
-                elided: true
-                titleObjectName: "seasonDetailsTitle"
-                editorObjectName: "seasonDetailsTitleEditor"
-                buttonObjectName: "seasonDetailsCopyTitleButton"
-                text: detailsData ? detailsData.parentTitle + " - " + detailsData.title : ""
-            }
+        DetailsHeaderRow {
+            backObjectName: "seasonDetailsBackButton"
+            titleObjectName: "seasonDetailsTitle"
+            editorObjectName: "seasonDetailsTitleEditor"
+            buttonObjectName: "seasonDetailsCopyTitleButton"
+            text: detailsData ? detailsData.parentTitle + " - " + detailsData.title : ""
+            onBackRequested: root.backRequested()
         }
 
 
@@ -130,7 +105,7 @@ Item {
                 Text {
                     objectName: "seasonOnDeckLabel"
                     text: root.epToPlay ? "On Deck - E" + root.epToPlay.index : ""
-                    color: "white"
+                    color: Theme.textPrimary
                     font.pixelSize: 18
                     font.bold: true
                     Layout.alignment: Qt.AlignHCenter
@@ -153,7 +128,7 @@ Item {
                 CopyableText {
                     objectName: "seasonDetailsSummary"
                     text: detailsData && detailsData.summary ? detailsData.summary : ""
-                    color: "white"
+                    color: Theme.textPrimary
                     font.pixelSize: 16
                     wrapMode: TextEdit.WordWrap
                     Layout.fillWidth: true
@@ -188,7 +163,7 @@ Item {
         // Episodes List
         Text {
             text: "Episodes"
-            color: "white"
+            color: Theme.textPrimary
             font.pixelSize: 22
             font.bold: true
             Layout.topMargin: 20
@@ -232,7 +207,7 @@ Item {
                             anchors.centerIn: parent
                             width: parent.width - 10
                             text: modelData ? "E" + modelData.index + " - " + modelData.title : ""
-                            color: "white"
+                            color: Theme.textPrimary
                             font.pixelSize: 14
                             font.bold: true
                             horizontalAlignment: Text.AlignHCenter

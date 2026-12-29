@@ -99,7 +99,7 @@ ScrollView {
                 spacing: 20
                 Text {
                     text: "Welcome to Flex Player"
-                    color: "white"
+                    color: Theme.textPrimary
                     font.pixelSize: 32
                     font.bold: true
                     anchors.horizontalCenter: parent.horizontalCenter

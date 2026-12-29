@@ -48,6 +48,20 @@ StackLayout {
         return null;
     }
 
+    function refreshDetailsView(view, extraFns) {
+        if (!view || !view.detailsData || !view.detailsData.ratingKey) return;
+        controller.apiClient.fetchItemDetails(
+            controller.apiClient.currentServerUrl,
+            controller.apiClient.currentServerToken,
+            view.detailsData.ratingKey
+        );
+        if (!extraFns) return;
+        for (var i = 0; i < extraFns.length; i++) {
+            var fnName = extraFns[i];
+            if (typeof view[fnName] === "function") view[fnName]();
+        }
+    }
+
     function refreshCurrentTab(tab) {
         if (tab === AppTabs.Home) {
             controller.refreshHomeContent();
@@ -56,20 +70,11 @@ StackLayout {
         } else if (tab === AppTabs.Collection) {
             mainWindow.openCollection(mainWindow.currentCollectionId, mainWindow.currentCollectionServerUrl, mainWindow.currentCollectionServerToken);
         } else if (tab === AppTabs.MovieDetails) {
-            if (movieDetailsView.detailsData && movieDetailsView.detailsData.ratingKey) {
-                controller.apiClient.fetchItemDetails(controller.apiClient.currentServerUrl, controller.apiClient.currentServerToken, movieDetailsView.detailsData.ratingKey);
-            }
+            refreshDetailsView(movieDetailsView);
         } else if (tab === AppTabs.SeriesDetails) {
-            if (seriesDetailsView.detailsData && seriesDetailsView.detailsData.ratingKey) {
-                controller.apiClient.fetchItemDetails(controller.apiClient.currentServerUrl, controller.apiClient.currentServerToken, seriesDetailsView.detailsData.ratingKey);
-                if (typeof seriesDetailsView.fetchSeasons === "function") seriesDetailsView.fetchSeasons();
-                if (typeof seriesDetailsView.fetchEpisodes === "function") seriesDetailsView.fetchEpisodes();
-            }
+            refreshDetailsView(seriesDetailsView, ["fetchSeasons", "fetchEpisodes"]);
         } else if (tab === AppTabs.SeasonDetails) {
-            if (seasonDetailsView.detailsData && seasonDetailsView.detailsData.ratingKey) {
-                controller.apiClient.fetchItemDetails(controller.apiClient.currentServerUrl, controller.apiClient.currentServerToken, seasonDetailsView.detailsData.ratingKey);
-                if (typeof seasonDetailsView.fetchEpisodes === "function") seasonDetailsView.fetchEpisodes();
-            }
+            refreshDetailsView(seasonDetailsView, ["fetchEpisodes"]);
         } else if (tab === AppTabs.Search) {
             controller.performSearch(controller.lastSearchQuery || "");
         } else if (tab === AppTabs.Music) {
@@ -77,21 +82,11 @@ StackLayout {
                 musicBrowserView.refreshPage();
             }
         } else if (tab === AppTabs.ArtistDetails) {
-            if (artistDetailsView.detailsData && artistDetailsView.detailsData.ratingKey) {
-                controller.apiClient.fetchItemDetails(controller.apiClient.currentServerUrl, controller.apiClient.currentServerToken, artistDetailsView.detailsData.ratingKey);
-                if (typeof artistDetailsView.fetchAlbums === "function") artistDetailsView.fetchAlbums();
-                if (typeof artistDetailsView.fetchSimilarArtists === "function") artistDetailsView.fetchSimilarArtists();
-            }
+            refreshDetailsView(artistDetailsView, ["fetchAlbums", "fetchSimilarArtists"]);
         } else if (tab === AppTabs.AlbumDetails) {
-            if (albumDetailsView.detailsData && albumDetailsView.detailsData.ratingKey) {
-                controller.apiClient.fetchItemDetails(controller.apiClient.currentServerUrl, controller.apiClient.currentServerToken, albumDetailsView.detailsData.ratingKey);
-                if (typeof albumDetailsView.fetchTracks === "function") albumDetailsView.fetchTracks();
-            }
+            refreshDetailsView(albumDetailsView, ["fetchTracks"]);
         } else if (tab === AppTabs.PlaylistDetails) {
-            if (playlistDetailsView.detailsData && playlistDetailsView.detailsData.ratingKey) {
-                controller.apiClient.fetchItemDetails(controller.apiClient.currentServerUrl, controller.apiClient.currentServerToken, playlistDetailsView.detailsData.ratingKey);
-                if (typeof playlistDetailsView.fetchTracks === "function") playlistDetailsView.fetchTracks();
-            }
+            refreshDetailsView(playlistDetailsView, ["fetchTracks"]);
         }
     }
 

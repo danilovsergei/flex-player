@@ -7,6 +7,7 @@ import "PlexDetailsHelper.js" as PlexDetailsHelper
 import "Theme.js" as Theme
 import "AppTabs.js" as AppTabs
 import "LibraryFilterHelper.js" as LibraryFilterHelper
+import "FilterFieldCatalog.js" as FilterFieldCatalog
 
 Item {
     id: root
@@ -45,26 +46,12 @@ Item {
 
     ListModel {
         id: valueFiltersModel
-        ListElement { name: "Genre"; propKey: "genre"; added: false; selectedValue: "" }
-        ListElement { name: "Year"; propKey: "year"; added: false; selectedValue: "" }
-        ListElement { name: "Decade"; propKey: "decade"; added: false; selectedValue: "" }
-        ListElement { name: "Content Rating"; propKey: "contentRating"; added: false; selectedValue: "" }
-        ListElement { name: "Collection"; propKey: "collection"; added: false; selectedValue: "" }
-        ListElement { name: "Director"; propKey: "director"; added: false; selectedValue: "" }
-        ListElement { name: "Actor"; propKey: "actor"; added: false; selectedValue: "" }
-        ListElement { name: "Writer"; propKey: "writer"; added: false; selectedValue: "" }
-        ListElement { name: "Producer"; propKey: "producer"; added: false; selectedValue: "" }
-        ListElement { name: "Country"; propKey: "country"; added: false; selectedValue: "" }
-        ListElement { name: "Studio"; propKey: "studio"; added: false; selectedValue: "" }
-        ListElement { name: "Resolution"; propKey: "resolution"; added: false; selectedValue: "" }
-        ListElement { name: "Video Codec"; propKey: "videoCodec"; added: false; selectedValue: "" }
-        ListElement { name: "Audio Codec"; propKey: "audioCodec"; added: false; selectedValue: "" }
-        ListElement { name: "Subtitle Codec"; propKey: "subtitleCodec"; added: false; selectedValue: "" }
-        ListElement { name: "Audio Layout"; propKey: "audioLayout"; added: false; selectedValue: "" }
-        ListElement { name: "Audio Language"; propKey: "audioLanguage"; added: false; selectedValue: "" }
-        ListElement { name: "Subtitle Language"; propKey: "subtitleLanguage"; added: false; selectedValue: "" }
-        ListElement { name: "Edition"; propKey: "editionTitle"; added: false; selectedValue: "" }
-        ListElement { name: "Labels"; propKey: "label"; added: false; selectedValue: "" }
+        Component.onCompleted: {
+            for (var i = 0; i < FilterFieldCatalog.valueFilterFields.length; i++) {
+                var f = FilterFieldCatalog.valueFilterFields[i];
+                valueFiltersModel.append({ name: f.name, propKey: f.propKey, added: false, selectedValue: "" });
+            }
+        }
     }
 
     function findValueFilterIndex(propKey) {
@@ -223,13 +210,13 @@ Item {
                         spacing: 8
                         Text {
                             text: "Add Filter"
-                            color: "white"
+                            color: Theme.textPrimary
                             font.pixelSize: 14
                             font.bold: true
                         }
                         Text {
                             text: "➕"
-                            color: "white"
+                            color: Theme.textPrimary
                             font.pixelSize: 14
                         }
                     }
@@ -278,7 +265,7 @@ Item {
                                         
                                         contentItem: Text {
                                             text: availFilterDel.text
-                                            color: "white"
+                                            color: Theme.textPrimary
                                             verticalAlignment: Text.AlignVCenter
                                             rightPadding: 10
                                         }
@@ -312,13 +299,13 @@ Item {
                         spacing: 8
                         Text {
                             text: "Advanced"
-                            color: "white"
+                            color: Theme.textPrimary
                             font.pixelSize: 14
                             font.bold: true
                         }
                         Text {
                             text: "➕"
-                            color: "white"
+                            color: Theme.textPrimary
                             font.pixelSize: 14
                         }
                     }
@@ -401,7 +388,7 @@ Item {
                         spacing: 5
                         Text {
                             text: "Match:"
-                            color: "white"
+                            color: Theme.textPrimary
                             font.pixelSize: 14
                         }
                         Text {

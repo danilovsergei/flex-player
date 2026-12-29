@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import flex.plex 1.0
 import "Theme.js" as Theme
 import "PlexDetailsHelper.js" as PlexDetailsHelper
+import "FilterFieldCatalog.js" as FilterFieldCatalog
 
 Rectangle {
     id: chipRoot
@@ -32,42 +33,16 @@ Rectangle {
     border.color: Theme.borderStrong
     border.width: 1
 
-    property var stringFields: [
-        { text: "Title", value: "title" },
-        { text: "Genre", value: "genre" },
-        { text: "Content Rating", value: "contentRating" },
-        { text: "Collection", value: "collection" },
-        { text: "Director", value: "director" },
-        { text: "Actor", value: "actor" },
-        { text: "Writer", value: "writer" },
-        { text: "Producer", value: "producer" },
-        { text: "Country", value: "country" },
-        { text: "Studio", value: "studio" },
-        { text: "Resolution", value: "resolution" },
-        { text: "Video Codec", value: "videoCodec" },
-        { text: "Audio Codec", value: "audioCodec" },
-        { text: "Subtitle Codec", value: "subtitleCodec" },
-        { text: "Audio Layout", value: "audioLayout" },
-        { text: "Audio Language", value: "audioLanguage" },
-        { text: "Subtitle Language", value: "subtitleLanguage" },
-        { text: "Edition", value: "editionTitle" },
-        { text: "Labels", value: "label" }
-    ]
-    
-    property var numberFields: [
-        { text: "Year", value: "year" },
-        { text: "Decade", value: "decade" }
-    ]
+    property var stringFields: FilterFieldCatalog.stringFields()
+    property var numberFields: FilterFieldCatalog.numberFields()
+    property var booleanFields: FilterFieldCatalog.booleanFields
 
-    property var booleanFields: [
-        { text: "Unwatched", value: "unwatched" },
-        { text: "In Progress", value: "inProgress" },
-        { text: "HDR", value: "hdr" },
-        { text: "DOVI", value: "dovi" },
-        { text: "Atmos", value: "atmos" },
-        { text: "Unmatched", value: "unmatched" },
-        { text: "Duplicates", value: "duplicate" }
-    ]
+    function updateMaxValuePopupWidth(w) {
+        var desired = Math.min(480, Math.ceil(w + 20))
+        if (desired > chipRoot.maxValuePopupWidth) {
+            chipRoot.maxValuePopupWidth = desired
+        }
+    }
 
     property var stringOperators: [
         { text: "contains", value: "=" },
@@ -249,13 +224,13 @@ Rectangle {
                 spacing: 6
                 Text {
                     text: getFieldText(chipRoot.currentField)
-                    color: "white"
+                    color: Theme.textPrimary
                     font.pixelSize: 14
                     font.bold: true
                 }
                 Text {
                     text: "▾"
-                    color: "white"
+                    color: Theme.textPrimary
                     font.pixelSize: 14
                 }
             }
@@ -273,7 +248,7 @@ Rectangle {
                 height: Math.min(300, fieldListView.contentHeight)
                 padding: 0
                 background: Rectangle {
-                    color: "black"
+                    color: Theme.bgBase
                     border.color: Theme.borderStrong
                     radius: 4
                 }
@@ -296,7 +271,7 @@ Rectangle {
                         padding: 0
                         contentItem: Text {
                             text: modelData.text
-                            color: "white"
+                            color: Theme.textPrimary
                             verticalAlignment: Text.AlignVCenter
                             leftPadding: 10
                             rightPadding: 10
@@ -304,7 +279,7 @@ Rectangle {
                         background: Rectangle {
                             width: ListView.view ? ListView.view.width : 0
                             height: 35
-                            color: advFieldOptDel.hovered ? Theme.bgHover : "black"
+                            color: advFieldOptDel.hovered ? Theme.bgHover : Theme.bgBase
                         }
                         onClicked: {
                             chipRoot.currentField = modelData.value
@@ -348,13 +323,13 @@ Rectangle {
                 spacing: 6
                 Text {
                     text: getOpText(chipRoot.currentOp)
-                    color: "white"
+                    color: Theme.textPrimary
                     font.pixelSize: 14
                     font.bold: true
                 }
                 Text {
                     text: "▾"
-                    color: "white"
+                    color: Theme.textPrimary
                     font.pixelSize: 14
                 }
             }
@@ -372,7 +347,7 @@ Rectangle {
                 height: Math.min(300, operatorListView.contentHeight)
                 padding: 0
                 background: Rectangle {
-                    color: "black"
+                    color: Theme.bgBase
                     border.color: Theme.borderStrong
                     radius: 4
                 }
@@ -395,7 +370,7 @@ Rectangle {
                         padding: 0
                         contentItem: Text {
                             text: modelData.text
-                            color: "white"
+                            color: Theme.textPrimary
                             verticalAlignment: Text.AlignVCenter
                             leftPadding: 10
                             rightPadding: 10
@@ -403,7 +378,7 @@ Rectangle {
                         background: Rectangle {
                             width: ListView.view ? ListView.view.width : 0
                             height: 35
-                            color: advOpOptDel.hovered ? Theme.bgHover : "black"
+                            color: advOpOptDel.hovered ? Theme.bgHover : Theme.bgBase
                         }
                         onClicked: {
                             chipRoot.currentOp = modelData.value
@@ -429,7 +404,7 @@ Rectangle {
             visible: !isDropdownField(chipRoot.currentField) && !chipRoot.isBoolean
             placeholderText: "Value..."
             placeholderTextColor: Theme.textSecondary
-            color: "white"
+            color: Theme.textPrimary
             font.pixelSize: 14
             font.bold: true
             background: Rectangle {
@@ -469,13 +444,13 @@ Rectangle {
                 spacing: 6
                 Text {
                     text: chipRoot.currentVal !== "" ? chipRoot.currentLabel : "Select..."
-                    color: "white"
+                    color: Theme.textPrimary
                     font.pixelSize: 14
                     font.bold: true
                 }
                 Text {
                     text: "▾"
-                    color: "white"
+                    color: Theme.textPrimary
                     font.pixelSize: 14
                 }
             }
@@ -513,7 +488,7 @@ Rectangle {
                 height: Math.min(300, Math.max(valueListView.contentHeight, advFilterOptionsErrorText.visible ? (advFilterOptionsErrorText.implicitHeight + 16) : 0))
                 padding: 0
                 background: Rectangle {
-                    color: "black"
+                    color: Theme.bgBase
                     border.color: Theme.borderStrong
                     radius: 4
                 }
@@ -551,21 +526,11 @@ Rectangle {
                             width: ListView.view ? ListView.view.width : implicitWidth
                             height: 35
                             padding: 0
-                            Component.onCompleted: {
-                                var desired = Math.min(480, Math.ceil(implicitWidth + 20))
-                                if (desired > chipRoot.maxValuePopupWidth) {
-                                    chipRoot.maxValuePopupWidth = desired
-                                }
-                            }
-                            onImplicitWidthChanged: {
-                                var desired = Math.min(480, Math.ceil(implicitWidth + 20))
-                                if (desired > chipRoot.maxValuePopupWidth) {
-                                    chipRoot.maxValuePopupWidth = desired
-                                }
-                            }
+                            Component.onCompleted: chipRoot.updateMaxValuePopupWidth(implicitWidth)
+                            onImplicitWidthChanged: chipRoot.updateMaxValuePopupWidth(implicitWidth)
                             contentItem: Text {
                                 text: model.title !== undefined ? model.title : ""
-                                color: "white"
+                                color: Theme.textPrimary
                                 verticalAlignment: Text.AlignVCenter
                                 leftPadding: 10
                                 rightPadding: 10
@@ -574,7 +539,7 @@ Rectangle {
                             background: Rectangle {
                                 width: ListView.view ? ListView.view.width : 0
                                 height: 35
-                                color: advValOptDel.hovered ? Theme.bgHover : "black"
+                                color: advValOptDel.hovered ? Theme.bgHover : Theme.bgBase
                             }
                             onClicked: {
                                 var val = model.ratingKey !== undefined ? model.ratingKey : ""
@@ -594,9 +559,11 @@ Rectangle {
         // Remove Button
         Text {
             text: "✕"
-            color: "white"
+            color: Theme.textPrimary
             font.pixelSize: 14
             font.bold: true
+            Accessible.role: Accessible.Button
+            Accessible.name: "Remove filter"
             MouseArea {
                 objectName: "advRemoveArea"
                 anchors.fill: parent

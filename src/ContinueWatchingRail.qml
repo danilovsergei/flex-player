@@ -130,7 +130,7 @@ Item {
 
     Text {
         text: "Continue Watching" + (serverName !== "" ? " (" + serverName + ")" : "")
-        color: "white"
+        color: Theme.textPrimary
         font.pixelSize: 24
         font.bold: true
         Layout.topMargin: 20

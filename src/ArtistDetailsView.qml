@@ -92,16 +92,7 @@ Item {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        onBackRequested: {
-            if (historyStack.length > 0) {
-                var newStack = historyStack.slice();
-                var prevJson = newStack.pop();
-                historyStack = newStack;
-                rawJson = prevJson;
-            } else {
-                root.backRequested();
-            }
-        }
+        onBackRequested: PlexDetailsHelper.popHistoryOrBack(root)
     }
 
     ScrollView {
@@ -212,7 +203,7 @@ Item {
 
                 Text {
                     text: "Albums"
-                    color: "white"
+                    color: Theme.textPrimary
                     font.pixelSize: 24
                     font.bold: true
                 }
@@ -248,7 +239,7 @@ Item {
                                 }
                                 Text {
                                     text: albumsData && albumsData[index] ? albumsData[index].title : ""
-                                    color: "white"
+                                    color: Theme.textPrimary
                                     font.pixelSize: 14
                                     font.bold: true
                                     Layout.fillWidth: true
@@ -290,7 +281,7 @@ Item {
 
                 Text {
                     text: "Similar Artists"
-                    color: "white"
+                    color: Theme.textPrimary
                     font.pixelSize: 24
                     font.bold: true
                 }
@@ -328,7 +319,7 @@ Item {
                                 }
                                 Text {
                                     text: similarArtistsData && similarArtistsData[index] ? similarArtistsData[index].title : ""
-                                    color: "white"
+                                    color: Theme.textPrimary
                                     font.pixelSize: 14
                                     font.bold: true
                                     Layout.fillWidth: true

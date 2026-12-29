@@ -64,13 +64,13 @@ Rectangle {
                 spacing: 8
                 Text {
                     text: root.active ? (root.text + ": " + root.selectedLabel) : root.text
-                    color: root.active ? "black" : "white"
+                    color: root.active ? Theme.textOnAccent : Theme.textPrimary
                     font.pixelSize: 14
                     font.bold: true
                 }
                 Text {
                     text: "▾"
-                    color: root.active ? "black" : "white"
+                    color: root.active ? Theme.textOnAccent : Theme.textPrimary
                     font.pixelSize: 14
                 }
             }
@@ -104,7 +104,7 @@ Rectangle {
         
         Text {
             text: "✕"
-            color: root.active ? "black" : "white"
+            color: root.active ? Theme.textOnAccent : Theme.textPrimary
             font.pixelSize: 14
             font.bold: true
             MouseArea {
@@ -179,7 +179,7 @@ Rectangle {
                     text: model.title !== undefined ? model.title : "" 
                     contentItem: Text {
                         text: filterOptDel.text
-                        color: "white"
+                        color: Theme.textPrimary
                         verticalAlignment: Text.AlignVCenter
                         rightPadding: 10
                         elide: Text.ElideRight

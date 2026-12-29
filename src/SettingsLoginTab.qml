@@ -29,7 +29,7 @@ ColumnLayout {
 
     Text {
         text: "Login Configuration"
-        color: "white"
+        color: Theme.textPrimary
         font.pixelSize: 32
         font.bold: true
         Layout.bottomMargin: 10
@@ -47,7 +47,7 @@ ColumnLayout {
                 placeholderText: "Paste your Plex token here"
                 placeholderTextColor: Theme.textSecondary
                 text: root.appSettings ? root.appSettings.token : ""
-                color: "white"
+                color: Theme.textPrimary
                 font.pixelSize: 16
                 background: Rectangle {
                     color: Theme.bgElevated
@@ -77,7 +77,7 @@ ColumnLayout {
         Layout.topMargin: 10
         RowLayout {
             Layout.fillWidth: true
-            Text { text: "Servers"; color: "white"; font.pixelSize: 22; font.bold: true; Layout.fillWidth: true }
+            Text { text: "Servers"; color: Theme.textPrimary; font.pixelSize: 22; font.bold: true; Layout.fillWidth: true }
             Button {
                 id: refreshServersBtn
                 text: "🔄 Refresh"
@@ -163,7 +163,7 @@ ColumnLayout {
                         loginServerRow.updateServerNode();
                     }
                 }
-                Text { text: "🖥️ " + modelData.name + (isOffline ? " ❌" : ""); color: isOffline ? Theme.textMuted : "white"; font.pixelSize: 18; Layout.fillWidth: true }
+                Text { text: "🖥️ " + modelData.name + (isOffline ? " ❌" : ""); color: isOffline ? Theme.textMuted : Theme.textPrimary; font.pixelSize: 18; Layout.fillWidth: true }
                 FlexButton {
                     variant: "secondary"
                     text: "Test"
@@ -209,7 +209,7 @@ ColumnLayout {
                     : (root.connectionErrorRaw
                         ? root.connectionError
                         : "Connection Failed: " + root.connectionError))
-            color: "white"
+            color: Theme.textPrimary
             font.pixelSize: 14
         }
     }

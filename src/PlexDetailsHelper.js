@@ -164,3 +164,36 @@ function parseDetailsItem(rawJson) {
     }
     return null;
 }
+
+function popHistoryOrBack(view) {
+    if (!view) return;
+    if (view.historyStack && view.historyStack.length > 0) {
+        var newStack = view.historyStack.slice();
+        var prevJson = newStack.pop();
+        view.historyStack = newStack;
+        view.rawJson = prevJson;
+    } else {
+        view.backRequested();
+    }
+}
+
+function fetchTrackList(rootApp, path, label, playlistQueue, isStale, onTracksLoaded, fallbackAlbum, fallbackArtist) {
+    fetchMetadataList(
+        rootApp,
+        path,
+        label,
+        function(items, ep) {
+            if (onTracksLoaded) onTracksLoaded(items);
+            if (items.length > 0) {
+                populateTrackQueue(items, playlistQueue, ep.url, ep.token, fallbackAlbum, fallbackArtist);
+            } else {
+                playlistQueue.playlistModel.clear();
+            }
+        },
+        isStale,
+        function() {
+            playlistQueue.playlistModel.clear();
+            if (onTracksLoaded) onTracksLoaded([]);
+        }
+    );
+}

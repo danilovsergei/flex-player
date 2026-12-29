@@ -25,12 +25,12 @@ Rectangle {
         Text {
             visible: root.active
             text: "✓"
-            color: "black"
+            color: Theme.textOnAccent
             font.pixelSize: 14
         }
         Text {
             text: root.text
-            color: root.active ? "black" : "white"
+            color: root.active ? Theme.textOnAccent : Theme.textPrimary
             font.pixelSize: 14
             font.bold: true
         }

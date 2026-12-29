@@ -28,7 +28,7 @@ Button {
     readonly property color primaryHoverColor: Theme.accentHover
     readonly property color primaryPressedColor: Theme.accentPressed
     readonly property color primaryDisabledColor: Theme.bgHover
-    readonly property color primaryTextColor: "black"
+    readonly property color primaryTextColor: Theme.textOnAccent
 
     readonly property color secondaryColor: Theme.bgElevated
     readonly property color secondaryHoverColor: Theme.bgHover
@@ -37,7 +37,7 @@ Button {
     readonly property color secondaryBorderColor: Theme.borderStrong
     readonly property color secondaryHoverBorderColor: Theme.accent
     readonly property color secondaryDisabledBorderColor: Theme.borderSubtle
-    readonly property color secondaryTextColor: "white"
+    readonly property color secondaryTextColor: Theme.textPrimary
 
     readonly property color disabledTextColor: Theme.textDisabled
 

@@ -444,7 +444,7 @@ Item {
                 visible: !root.hideHeader
                 Text {
                     text: root.isAlbumMode ? "Tracks" : "Playlist"
-                    color: "white"
+                    color: Theme.textPrimary
                     font.pixelSize: 24
                     font.bold: true
                     Layout.fillWidth: true
