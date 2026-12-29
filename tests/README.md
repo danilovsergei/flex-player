@@ -1,86 +1,72 @@
-# Flex Player - UI Testing Architecture
+# Testing Architecture
 
-This document outlines how the automated End-to-End (E2E) UI testing framework is structured in Flex Player, how the mock data system isolates tests from the network, and how to execute the two primary test suites.
-
-## Architecture Overview
-
-Flex Player uses the **Qt Quick Test (`QTest`)** framework for UI logic and standalone C++ probes for hardware verification.
-
-1. **`flex_player_app`**: The main production executable.
-2. **`flex_player_test`**: The primary QML test runner for application logic.
-3. **`tests/phys/`**: Standalone C++ probes that verify GPU/VAAPI/Wayland support.
-
----
+Flex Player uses Qt Quick Test (`QTest`) for UI and backend contract tests, plus standalone C++ probes for verifying host Wayland/VAAPI hardware playback.
 
 ## Test Suites
 
-### 1. Headless Suite (Application Logic)
-This suite verifies UI behavior, property bindings, navigation, and playback states. It uses a **Weston Headless** compositor inside Docker for high-fidelity Wayland testing. 
+### 1. Headless Weston Suite
 
-To ensure maximum reliability and speed, we provide an orchestration script that runs tests in isolated parallel Docker containers.
+The headless suite runs each Qt Quick Test function inside its own Docker container with a Weston headless compositor so `libmpv` and QML state cannot leak between tests. `tests/docker_entrypoint.sh` starts two instances of the local Python mock server (`tests/mock_server.py`) on loopback HTTPS (`https://127.0.0.1:32400` and `https://127.0.0.1:32401`).
 
-**Run via Orchestration Script (Recommended):**
+Run everything (host build, Docker image build, and headless suite):
+
 ```bash
-# 1. Build the isolated test environment
+./verify_all.sh
+```
+
+Or run the headless suite directly after building `flex-player-test`:
+
+```bash
+# Build the test image
 docker build -t flex-player-test -f Dockerfile.test .
 
-# 2. Run the orchestration script
-# Default is 8 parallel jobs. Use -j to change.
-./tests/run_headless_suite.sh -j 8
+# Default parallelism is 4; override with -j
+./tests/run_headless_suite.sh -j 4
 ```
 
-**Why use this script?**
-- **Isolation**: Each test runs in its own container/Weston session, preventing `libmpv` state leakage.
-- **Speed**: Tests run in parallel, significantly reducing total execution time.
-- **Reliability**: Resolves resource exhaustion issues and layout races common in single-process runs.
+`tests/run_headless_suite.sh` limits concurrent containers based on live `MemAvailable` (defaults: `MIN_FREE_RAM_MB=6144`, `PER_TEST_RAM_MB=1024`, `--memory=2g` per container).
 
-**Run specific tests via Docker:**
+Run a single test function:
+
 ```bash
-docker run --rm flex-player-test DetailsViewsTest::test_49_series_details_view
+docker run --rm --memory=2g --pull=never --add-host mock-remote.test:127.0.0.1 flex-player-test DetailsViewsTest::test_49_series_details_view
 ```
 
----
+`tests/run_headless_suite.sh` skips `RealConnectionTest` cases because they require a live Plex server on the host network.
 
-### 2. Phys Suite (Hardware Probe)
-This suite verifies that the host system is capable of hardware-accelerated playback. It **requires** an active Wayland session and a physical GPU.
+### 2. Physical Hardware Probes
 
-**One-line command:**
+`tests/phys/` contains standalone Wayland/VAAPI/MpvQt probes (`phys_vaapi`, `phys_vaapi_wl_connect`, `phys_hwdec`, `phys_fps`, `phys_qt_render`), plus `tst_real_connection.qml` (`RealConnectionTest`) for testing against a live Plex server. The compiled probes are disabled by default and require an active Wayland session (`WAYLAND_DISPLAY`).
+
 ```bash
+cmake -B build -DBUILD_PHYS_PROBES=ON
+cmake --build build -j "$(./tests/calc_build_jobs.sh)"
 ./tests/run_phys_suite.sh
 ```
 
----
+### 3. UX Screenshot Capture
 
-## Best Practices for Headless Tests
-- **Use `tryCompare`**: Always use `tryCompare` for visibility or count checks, as headless layouts may take a few frames to stabilize.
-- **Avoid `keyClick` for system keys**: Some system keys (like `Qt.Key_F`) can crash headless compositors. Use direct function calls (e.g., `mainWindow.toggleFullScreen()`) in test mode.
-- **Mock Data**: Use `plexModel.loadMockData()` to inject local files instead of real Plex URLs.
+Capture `1280x720` screenshots of key views and dialogs inside headless Weston Docker:
 
+```bash
+./tests/capture_ux_screenshots.sh
+```
 
----
+Pass `--no-build` to reuse the existing `flex-player-test` image, or `--out <dir>` to write somewhere other than `tests/results/screenshots/`.
 
-## Remote Network Testing & Simulated External IPs
+## Writing Headless Tests
 
-Flex Player dynamically routes connections between local (e.g., `192.168.x.x`) and external (e.g., `99.x.x.x`) Plex server IPs. To guarantee this multi-server external routing never breaks, we simulate a WAN environment directly inside the headless Docker CI.
+- Use `tryCompare` or `tryVerify` for async state and layout changes rather than fixed sleeps.
+- Avoid synthetic system key clicks (such as `Qt.Key_F`) that can destabilize headless Weston; invoke the corresponding QML action directly when testing fullscreen or window state.
+- Rely on `tests/mock_server.py` over `https://127.0.0.1:32400` / `:32401` rather than adding mock-only code paths inside production components.
 
-### Docker DNS Injection
-In `tests/run_headless_suite.sh`, the Docker container is launched with an explicit network flag:
-`--add-host mock-remote.test:127.0.0.1`
+## Remote Connections and `.plex.direct`
 
-This maps a fake external-looking domain directly back to the internal Python mock server (`mock_server.py`).
+`tests/run_headless_suite.sh` passes `--add-host mock-remote.test:127.0.0.1` so tests can exercise DNS-resolved remote hostnames against the local mock server.
 
-### The TDD "Office Connectivity" Simulation
-The integration test `test_76_external_ip_fallback` leverages this DNS injection to prove external routing works:
-1. **Mock Payload**: The test injects a fake server payload containing both a local IP (`127.0.0.1`) and the fake remote domain (`mock-remote.test`).
-2. **Network Blackout**: By forcing the test framework out of standard `isTestMode`, the C++ engine physically probes both IPs. The Python mock server refuses the local IP probe but succeeds on the remote domain probe.
-3. **Rigorous Validation**: The test rigidly asserts that:
-   - The global `PlexConnectionManager` correctly discards the local IP and binds to the external domain.
-   - The UI (e.g., `SettingsWindow`) does not eagerly crash or bind to empty arrays.
-   - The library checkboxes dynamically inherit the external `mock-remote` URL explicitly via `Connections` property bindings reacting to `onActiveUrlChanged()`.
+When changing connection or URL code in `src/PlexConnectionManager.cpp` or `src/PlexUrlHelper.js`, keep these invariants:
 
-### Mandates for Future Network Code
-To ensure external connectivity is never broken by future commits, all developers **MUST** adhere to these rules:
-1. **NO Local IP Biases**: Never write C++ logic that explicitly assumes a valid connection must contain `192.168.` or `10.x.x.x` (e.g., destroying non-local connections on a heartbeat timer).
-2. **Dynamic UI Bindings**: Do not calculate URLs "once on boot" in QML if they depend on an active network probe. Use `Connections` to explicitly react to `onActiveUrlChanged()` from the `PlexConnectionManager`.
-3. **Silent Background Probes**: QML background models (like settings previews) must fail silently. They MUST NOT report `ConnectionRefusedError` back to the global `connectionManager`, or they will violently poison and destroy the actual external connection state.
-4. **Sanitize `plex.direct`**: Always mathematically strip `.plex.direct` wrappers from API payloads into raw `http://<ip>:<port>` strings before fetching. External DNS servers cannot resolve internal `plex.direct` hashes, causing fatal `HostNotFoundError` crashes.
+1. Do not assume valid connections must use private LAN ranges (`192.168.x.x`, `10.x.x.x`, `172.16-31.x.x`). Remote connections must survive heartbeats and probes.
+2. Bind UI URLs to `PlexConnectionManager` signals/properties (such as `activeUrl`) instead of caching a URL once at startup.
+3. Preview or background probes (such as settings previews) must not overwrite or poison the global `PlexConnectionManager` connection state when they fail.
+4. Preserve remote `*.plex.direct` URIs as-is so TLS certificate verification continues to match the server hostname on HTTPS connections. Only rewrite local (`conn.local`) `plex.direct` URIs when a direct LAN address is available (see `buildProbeUrl` in `src/PlexConnectionManager.cpp` and `resolveConnectionUrl` in `src/PlexUrlHelper.js`).

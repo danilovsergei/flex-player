@@ -80,6 +80,11 @@ target_link_libraries(flex_player_test PRIVATE flex_plex flex_plexplugin flex_mp
 target_compile_definitions(flex_player_test PRIVATE QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
 add_test(NAME flex_player_test COMMAND flex_player_test)
 
+option(BUILD_PHYS_PROBES "Build physical GPU/VAAPI/Wayland hardware probes in tests/phys" OFF)
+if(BUILD_PHYS_PROBES)
+    add_subdirectory(tests/phys)
+endif()
+
 
 # Install App
 install(TARGETS flex_player_app

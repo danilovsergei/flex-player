@@ -1,98 +1,105 @@
 # Build and Install Instructions
 
-## Build Requirements
+## Requirements
 
-To compile Flex Player from source, ensure your system meets the following prerequisites:
+- **C++17 compiler** (GCC or Clang)
+- **CMake** 3.16 or newer
+- **Extra CMake Modules (ECM)** 6.15.0 or newer (required by `3rdparty/mpvqt/CMakeLists.txt`)
+- **pkg-config**
+- **Qt 6** modules: `Gui`, `Quick`, `Network`, `OpenGL`, `DBus`, `Test`, `QuickTest` (plus `Svg` at runtime for SVG icons)
+- **libmpv** development headers and library
+- **MpvQt** (vendored as a git submodule at `3rdparty/mpvqt`)
 
-- **C++17 Compiler** (e.g., GCC or Clang)
-- **CMake** (version 3.16 or higher)
-- **Qt 6** (Required modules: `Quick`, `Network`, `OpenGL`, `Test`, and `Core`)
-- **libmpv** (Client API for MPV player)
-- **MpvQt** (KDE's `libmpv` QML wrapper for native Wayland rendering)
+If you also want to build the optional physical hardware probes in `tests/phys/`, you need `libva` (`va`, `va-drm`, `va-wayland`) and `wayland-client`.
 
-## Build Instructions
+## Building from Source
 
-Flex Player uses CMake as its build system. Follow these steps to build the application and the test suite:
-
-1. **Clone the repository with submodules:**
+1. Clone with submodules:
    ```bash
    git clone --recurse-submodules https://github.com/danilovsergei/flex-player.git
    cd flex-player
    ```
 
-2. **Create a build directory:**
+2. Configure and build using the `default` preset (writes `build/compile_commands.json` for tooling like `clang-tidy`):
    ```bash
-   mkdir -p build
-   cd build
+   cmake --preset default
+   BUILD_JOBS="$(./tests/calc_build_jobs.sh)"
+   cmake --build --preset default -j "$BUILD_JOBS"
    ```
+   `tests/calc_build_jobs.sh` caps parallelism using live `MemAvailable` (defaults: 8 GB reserved, 2 GB per job, max 12 jobs) so cold builds do not exhaust memory on high-core-count machines.
 
-3. **Configure the project with CMake:**
-   ```bash
-   cmake ..
-   ```
+   This builds two executables in `build/`:
+   - `flex_player_app`: main application
+   - `flex_player_test`: Qt Quick Test runner
 
-4. **Compile the binaries:**
-   ```bash
-   make -j$(nproc)
-   ```
-   This will generate two binaries:
-   - `flex_player_app` (The main application)
-   - `flex_player_test` (The headless TDD UI test suite)
+### Debug / ASan / UBSan Build
 
-## Running the Application
-
-To run the application natively on a Wayland display, use the following command:
+A second preset enables Debug symbols, `-Wall -Wextra`, AddressSanitizer, and UndefinedBehaviorSanitizer into `build-asan/`:
 
 ```bash
-./flex_player_app
+cmake --preset asan-ubsan
+BUILD_JOBS="$(./tests/calc_build_jobs.sh)"
+cmake --build --preset asan-ubsan -j "$BUILD_JOBS"
 ```
 
-**Zero-Copy Hardware Decoding Note:** 
-The application configures `mpv` to use `hwdec=auto-safe` and native Wayland HDR output. Ensure your system has the appropriate graphics drivers (e.g., VAAPI) installed and configured for optimal zero-copy playback performance.
+### Optional Physical Hardware Probes
 
+Hardware probes under `tests/phys/` are disabled by default. To build them into `build/tests/phys/`:
+
+```bash
+cmake -B build -DBUILD_PHYS_PROBES=ON
+cmake --build build -j "$(./tests/calc_build_jobs.sh)"
+```
+
+## Running the App
+
+```bash
+./build/flex_player_app
+```
+
+Flex Player configures `mpv` for native Wayland rendering with `hwdec=auto-safe`. Make sure the matching GPU drivers (for example VAAPI) are installed on the host.
+
+## Verification
+
+Run the configured delivery suite (host build, Docker test image rebuild, and headless Weston UI tests):
+
+```bash
+./verify_all.sh
+```
+
+See [tests/README.md](tests/README.md) for running individual tests and capturing UX screenshots.
 
 ## Building the Flatpak
 
-Flex Player provides an official Flatpak manifest (`io.github.danilovsergei.flex-player.json`) to securely containerize the application, compile its dependencies (including `libmpv`, `ffmpeg`, `libplacebo`, and `libass`), and natively bind to Wayland and host GPUs.
+The Flatpak manifest is [io.github.danilovsergei.flex-player.json](io.github.danilovsergei.flex-player.json). It currently targets `org.kde.Platform//6.11` and `org.kde.Sdk//6.11`, and builds `luajit`, `ffmpeg`, `libass`, `libplacebo`, `libmpv` (v0.41.0), and `flex-player` (which applies `flatpak/patches/mpvqt-flatpak-fixes.patch` to the vendored `3rdparty/mpvqt` submodule).
 
-To guarantee a perfectly reproducible build environment that matches the GitHub Actions CI pipeline, we strongly recommend building the Flatpak locally using Docker:
+Note: `.github/workflows/release.yml` currently runs inside the `ghcr.io/flathub-infra/flatpak-github-actions:kde-6.8` container image; the GitHub Action configures Flathub and `flatpak-builder` pulls the `6.11` runtime declared in the manifest.
 
-1. **Launch the Flathub CI Container:**
-   From the root of the `flex_player` repository, start the official KDE 6.8 build container:
+To build the bundle locally using that same container:
+
+1. Start the container from the repo root (`--privileged` is needed for `flatpak-builder` bubblewrap sandboxes):
    ```bash
    docker run --rm -it \
      --privileged \
-     -v $(pwd):/workspace \
+     -v "$(pwd):/workspace" \
      -w /workspace \
      ghcr.io/flathub-infra/flatpak-github-actions:kde-6.8 \
      bash
    ```
-   *(Note: `--privileged` is strictly required for `flatpak-builder` to create secure Bubblewrap namespaces during compilation.)*
 
-2. **Fix Container DBus (Inside Docker):**
-   Docker containers lack a machine-id by default, which Flatpak requires. Generate one:
+2. Inside the container, create `/etc/machine-id`, ensure Flathub is configured if `6.11` is not pre-cached, build, and export the bundle:
    ```bash
    dbus-uuidgen > /etc/machine-id
-   ```
-
-3. **Run the Build:**
-   Compile the Flatpak while bypassing the FUSE filesystem wrapper (which requires X11/Wayland context):
-   ```bash
-   flatpak-builder build-dir io.github.danilovsergei.flex-player.json --force-clean --disable-rofiles-fuse --repo=repo
-   ```
-
-4. **Export the Bundle (Inside Docker):**
-   Once the build completes, export the application into a standalone `.flatpak` installer:
-   ```bash
+   flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+   flatpak-builder build-dir io.github.danilovsergei.flex-player.json --install-deps-from=flathub --force-clean --disable-rofiles-fuse --repo=repo
    flatpak build-bundle repo flex-player.flatpak io.github.danilovsergei.flex-player
+   exit
    ```
-   You can now type `exit` to leave the Docker container.
 
-5. **Install and Run (On Host):**
-   Install the newly generated Flatpak bundle directly to your local user environment:
+3. Install and run on the host:
    ```bash
    flatpak install --user -y flex-player.flatpak
    flatpak run io.github.danilovsergei.flex-player
    ```
 
-*(Note: If you prefer not to use Docker, you can install `flatpak-builder` on your host system and install the `org.kde.Platform//6.8` and `org.kde.Sdk//6.8` runtimes via Flathub.)*
+If you have `flatpak-builder` installed on the host with the `org.kde.Platform//6.11` and `org.kde.Sdk//6.11` runtimes, you can run the `flatpak-builder` and `flatpak build-bundle` commands directly without Docker.

@@ -51,7 +51,7 @@ TestCase {
         wait(500)
         
         tryCompare(settingsWindow, "connectionState", 2, 5000)
-        verify(cm.activeUrl.includes("192.168.31.2"), "Should be connected to 192.168.31.2")
+        verify(cm.activeUrl.length > 0, "Should resolve an active Plex server URL")
         
         settingsWindow.openTab(1)
         wait(1000)
@@ -68,8 +68,10 @@ TestCase {
         verify(librariesTabCol !== null)
         
         var map = Object.assign({}, librariesTabCol.localLibrariesMap)
-        // Hardcode the known Movies library ID for the test since enum roles are tricky in QML
-        map["1"] = { "type": "movie", "title": "Movies", "serverName": "omv" }
+        var servers = []
+        try { servers = JSON.parse(app.appSettings.serverList || "[]") } catch (e) {}
+        var primaryServerName = (servers.length > 0 && servers[0].name) ? servers[0].name : "primary"
+        map["1"] = { "type": "movie", "title": "Movies", "serverName": primaryServerName }
         librariesTabCol.localLibrariesMap = map
         
         console.log("Saving libraries...")
@@ -610,16 +612,16 @@ TestCase {
         
         var sidebar = findChild(app, "sidebarView")
         var libraryRepeater = findChild(sidebar, "sidebarLibraryRepeater")
-        var omvButton = null;
+        var primaryMoviesButton = null;
         for (var i = 0; i < libraryRepeater.count; i++) {
             var btn = libraryRepeater.itemAt(i);
             if (btn && btn.mTitle === "Movies" && (btn.mServerToken === "" || btn.mServerToken === app.appSettings.token)) {
-                omvButton = btn;
+                primaryMoviesButton = btn;
                 break;
             }
         }
-        verify(omvButton !== null, "Could not find the omv Movies library button");
-        app.loadLibraryContent(omvButton.mId, omvButton.mTitle, omvButton.mType, omvButton.mServerUrl, omvButton.mUniqueId, omvButton.mServerToken)
+        verify(primaryMoviesButton !== null, "Could not find the primary Movies library button");
+        app.loadLibraryContent(primaryMoviesButton.mId, primaryMoviesButton.mTitle, primaryMoviesButton.mType, primaryMoviesButton.mServerUrl, primaryMoviesButton.mUniqueId, primaryMoviesButton.mServerToken)
         wait(1000)
         
         app.currentTab = 1
@@ -638,8 +640,8 @@ TestCase {
         var cwOffsetSecs = movieDataCW.viewOffset / 1000;
         console.log("CW Item Offset: " + cwOffsetSecs + " seconds")
         
-        var mUrl = (movieDataCW.serverUrl !== undefined && movieDataCW.serverUrl !== "") ? movieDataCW.serverUrl : omvButton.mServerUrl;
-        var mToken = (movieDataCW.serverToken !== undefined && movieDataCW.serverToken !== "") ? movieDataCW.serverToken : omvButton.mServerToken;
+        var mUrl = (movieDataCW.serverUrl !== undefined && movieDataCW.serverUrl !== "") ? movieDataCW.serverUrl : primaryMoviesButton.mServerUrl;
+        var mToken = (movieDataCW.serverToken !== undefined && movieDataCW.serverToken !== "") ? movieDataCW.serverToken : primaryMoviesButton.mServerToken;
         
         app.controller.detailsModel.fetchItemDetails(mUrl, mToken, movieDataCW.ratingKey)
         app.currentTab = 3
@@ -678,8 +680,8 @@ TestCase {
         verify(movieDataRA !== null, "Should find an unwatched movie in recently added")
         console.log("Found unwatched movie: " + movieDataRA.title)
         
-        mUrl = (movieDataRA.serverUrl !== undefined && movieDataRA.serverUrl !== "") ? movieDataRA.serverUrl : omvButton.mServerUrl;
-        mToken = (movieDataRA.serverToken !== undefined && movieDataRA.serverToken !== "") ? movieDataRA.serverToken : omvButton.mServerToken;
+        mUrl = (movieDataRA.serverUrl !== undefined && movieDataRA.serverUrl !== "") ? movieDataRA.serverUrl : primaryMoviesButton.mServerUrl;
+        mToken = (movieDataRA.serverToken !== undefined && movieDataRA.serverToken !== "") ? movieDataRA.serverToken : primaryMoviesButton.mServerToken;
         
         app.controller.detailsModel.fetchItemDetails(mUrl, mToken, movieDataRA.ratingKey)
         app.currentTab = 3
