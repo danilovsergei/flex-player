@@ -116,7 +116,7 @@ TestCase {
         verify(movieData !== null, "Should get movie data from model")
         console.log("Simulating click on movie: " + movieData.title + " (ratingKey: " + movieData.ratingKey + ")")
         
-        app.controller.detailsModel.fetchItemDetails(cm.activeUrl, app.appSettings.token, movieData.ratingKey)
+        app.controller.apiClient.fetchItemDetails(cm.activeUrl, app.appSettings.token, movieData.ratingKey)
         app.currentTab = 3
         
         var movieDetailsView = findChild(app, "movieDetailsView")
@@ -276,7 +276,7 @@ TestCase {
         var mToken = (movieData.serverToken !== undefined && movieData.serverToken !== "") ? movieData.serverToken : sharedServer.accessToken;
         
         console.log("Calling fetchItemDetails with URL: " + mUrl + " Token: " + mToken + " ratingKey: " + movieData.ratingKey);
-        app.controller.detailsModel.fetchItemDetails(mUrl, mToken, movieData.ratingKey)
+        app.controller.apiClient.fetchItemDetails(mUrl, mToken, movieData.ratingKey)
         app.currentTab = 3
         
         var movieDetailsView = findChild(app, "movieDetailsView")
@@ -363,7 +363,7 @@ TestCase {
         var mToken = (movieData.serverToken !== undefined && movieData.serverToken !== "") ? movieData.serverToken : sharedButton.mServerToken;
         
         console.log("Calling fetchItemDetails for page test with URL: " + mUrl + " Token: " + mToken + " ratingKey: " + movieData.ratingKey);
-        app.controller.detailsModel.fetchItemDetails(mUrl, mToken, movieData.ratingKey)
+        app.controller.apiClient.fetchItemDetails(mUrl, mToken, movieData.ratingKey)
         app.currentTab = 3
         
         var movieDetailsView = findChild(app, "movieDetailsView")
@@ -643,7 +643,7 @@ TestCase {
         var mUrl = (movieDataCW.serverUrl !== undefined && movieDataCW.serverUrl !== "") ? movieDataCW.serverUrl : primaryMoviesButton.mServerUrl;
         var mToken = (movieDataCW.serverToken !== undefined && movieDataCW.serverToken !== "") ? movieDataCW.serverToken : primaryMoviesButton.mServerToken;
         
-        app.controller.detailsModel.fetchItemDetails(mUrl, mToken, movieDataCW.ratingKey)
+        app.controller.apiClient.fetchItemDetails(mUrl, mToken, movieDataCW.ratingKey)
         app.currentTab = 3
         wait(1000)
         
@@ -683,7 +683,7 @@ TestCase {
         mUrl = (movieDataRA.serverUrl !== undefined && movieDataRA.serverUrl !== "") ? movieDataRA.serverUrl : primaryMoviesButton.mServerUrl;
         mToken = (movieDataRA.serverToken !== undefined && movieDataRA.serverToken !== "") ? movieDataRA.serverToken : primaryMoviesButton.mServerToken;
         
-        app.controller.detailsModel.fetchItemDetails(mUrl, mToken, movieDataRA.ratingKey)
+        app.controller.apiClient.fetchItemDetails(mUrl, mToken, movieDataRA.ratingKey)
         app.currentTab = 3
         wait(1000)
         

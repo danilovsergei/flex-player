@@ -137,7 +137,6 @@ signals:
     void serversChanged();
 
 private:
-    QNetworkAccessManager m_manager;
     QHash<QString, PlexServerNode*> m_servers;
     PlexServerNode *m_primaryNode = nullptr;
 

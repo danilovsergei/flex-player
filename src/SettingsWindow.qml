@@ -51,7 +51,7 @@ Rectangle {
     }
     property PlexModel allLibrariesModel: null
     property alias librariesTabCol: librariesTabCol
-    property var collectionsModel: null
+    property var systemIntegration: null
     
     property var discoveredServers: []
     property var localServersList: []
@@ -586,7 +586,7 @@ Rectangle {
                 // TAB 3: Playback
                 SettingsPlaybackTab {
                     appSettings: settingsWindow._hostAppSettings
-                    collectionsModel: settingsWindow.collectionsModel
+                    systemIntegration: settingsWindow.systemIntegration
                     onRunHdrCommandRequested: function(command) {
                         if (settingsWindow.rootApp && typeof settingsWindow.rootApp.runHdrCommand === "function") {
                             settingsWindow.rootApp.runHdrCommand(command)

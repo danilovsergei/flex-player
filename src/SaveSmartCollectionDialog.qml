@@ -92,7 +92,7 @@ Popup {
                 var typeStr = dialogRoot.appCtrl.currentLibraryType === "show" ? "2" : "1";
                 var queryString = params.join("&");
 
-                dialogRoot.appCtrl.libraryAllModel.createSmartCollection(
+                dialogRoot.appCtrl.apiClient.createSmartCollection(
                     ep.url,
                     ep.token,
                     smartCollectionNameInput.text,

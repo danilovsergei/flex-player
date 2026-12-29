@@ -1,5 +1,6 @@
 #include <QSslError>
 #include "PlexConnectionManager.h"
+#include "PlexNetwork.h"
 #include <QNetworkRequest>
 #include <QUrl>
 #include <QDebug>
@@ -464,7 +465,7 @@ void PlexServerNode::updateHeartbeatTimer() {
 // ---------------------------------------------------------
 
 PlexConnectionManager::PlexConnectionManager(QObject *parent) : QObject(parent) {
-    m_primaryNode = new PlexServerNode(QStringLiteral("primary"), &m_manager, this);
+    m_primaryNode = new PlexServerNode(QStringLiteral("primary"), sharedPlexNetworkManager(), this);
     m_primaryNode->setHeartbeatPolicy(30000, false);
     connect(m_primaryNode, &PlexServerNode::activeUrlChanged, this, &PlexConnectionManager::activeUrlChanged);
     connect(m_primaryNode, &PlexServerNode::tokenChanged, this, &PlexConnectionManager::tokenChanged);
@@ -535,7 +536,7 @@ void PlexConnectionManager::syncServers(const QString &serverListJson, const QSt
             enabledNames.insert(name);
             PlexServerNode *node = m_servers.value(name);
             if (!node) {
-                node = new PlexServerNode(name, &m_manager, this);
+                node = new PlexServerNode(name, sharedPlexNetworkManager(), this);
                 node->setIsTestMode(m_isTestMode);
                 node->setMockResponses(m_mockResponses);
                 m_servers.insert(name, node);
@@ -687,14 +688,15 @@ void PlexConnectionManager::requestJson(const QString &method, const QString &ur
     request.setTransferTimeout(15000);
 
     QNetworkReply *reply = nullptr;
+    QNetworkAccessManager *nam = sharedPlexNetworkManager();
     if (verb == QLatin1String("GET")) {
-        reply = m_manager.get(request);
+        reply = nam->get(request);
     } else if (verb == QLatin1String("PUT")) {
-        reply = m_manager.put(request, QByteArray());
+        reply = nam->put(request, QByteArray());
     } else if (verb == QLatin1String("POST")) {
-        reply = m_manager.post(request, QByteArray());
+        reply = nam->post(request, QByteArray());
     } else {
-        reply = m_manager.deleteResource(request);
+        reply = nam->deleteResource(request);
     }
 
     connect(reply, &QNetworkReply::sslErrors, reply, [reply](const QList<QSslError> &errors) {

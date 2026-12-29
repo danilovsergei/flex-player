@@ -11,7 +11,7 @@ FlexMainTestCase {
         tryVerify(function() { return mainWindow.currentTab === 3; }, 5000, "App should switch to Movie Details tab");
         
         // Now the critical check: Did it route the details fetch to the correct server?
-        verify(mainWindow.controller.detailsModel.currentServerUrl === "https://127.0.0.1:32401", "Details model MUST have routed to Server 2 (port 32401)");
+        verify(mainWindow.controller.apiClient.currentServerUrl === "https://127.0.0.1:32401", "Details model MUST have routed to Server 2 (port 32401)");
 
         // Cleanup
         mainWindow.appSettings.enabledLibraries = "{}";
@@ -70,8 +70,8 @@ FlexMainTestCase {
         targetMouse.clicked(null);
 
         tryCompare(mainWindow, "currentTab", 3, 5000, "App should switch to Movie Details tab");
-        tryCompare(mainWindow.controller.detailsModel, "currentServerUrl", "https://127.0.0.1:32401", 5000, "Details model should route to Server 2");
-        compare(mainWindow.controller.detailsModel.currentServerToken, "server2-token", "Details model must receive Server 2's distinct token");
+        tryCompare(mainWindow.controller.apiClient, "currentServerUrl", "https://127.0.0.1:32401", 5000, "Details model should route to Server 2");
+        compare(mainWindow.controller.apiClient.currentServerToken, "server2-token", "Details model must receive Server 2's distinct token");
 
         // Multi-server token isolation: secondary server with no token must never inherit primary token
         compare(mainWindow.resolveNavigationEndpoint("https://secondary.invalid:32400", ""), null, "Secondary server without token must return null");

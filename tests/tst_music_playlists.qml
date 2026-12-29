@@ -218,7 +218,7 @@ FlexMainTestCase {
         tryCompare(appendPlaylistBtn, "visible", true, 2000, "appendPlaylistBtn must be visible when an item is selected");
 
         var mutationSpy = Qt.createQmlObject('import QtTest 1.0; SignalSpy { signalName: "playlistMutated" }', mainWindow, "appendMutationSpy");
-        mutationSpy.target = mainWindow.controller.detailsModel;
+        mutationSpy.target = mainWindow.controller.apiClient;
         try {
             mouseClick(appendPlaylistBtn);
             tryCompare(saveQueueDialog, "opened", false, 5000, "Dialog should close after appending");
@@ -284,7 +284,7 @@ FlexMainTestCase {
         verify(replacePlaylistBtn.visible === false, "replacePlaylistBtn must be hidden in selection mode");
 
         var mutationSpy = Qt.createQmlObject('import QtTest 1.0; SignalSpy { signalName: "playlistMutated" }', mainWindow, "appendMutationSpy");
-        mutationSpy.target = mainWindow.controller.detailsModel;
+        mutationSpy.target = mainWindow.controller.apiClient;
         try {
             mouseClick(appendPlaylistBtn);
             tryCompare(saveQueueDialog, "opened", false, 5000, "Dialog should close after appending");
@@ -349,7 +349,7 @@ FlexMainTestCase {
         tryVerify(function() { return playlistQueueView.latestPlaylistId !== ""; }, 5000, "Latest playlist should load from mock server");
 
         var mutationSpy = Qt.createQmlObject('import QtTest 1.0; SignalSpy { signalName: "playlistMutated" }', mainWindow, "mutationSpy96z");
-        mutationSpy.target = mainWindow.controller.detailsModel;
+        mutationSpy.target = mainWindow.controller.apiClient;
         try {
             appendLatestContextMenuBtn.triggered();
             tryVerify(function() { return mutationSpy.count >= 1; }, 5000, "appendLatestContextMenuBtn PUT mutation must complete before GET");

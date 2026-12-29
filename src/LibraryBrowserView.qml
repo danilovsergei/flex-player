@@ -482,7 +482,7 @@ ColumnLayout {
                             var params = root.buildFilterParams();
                             params.push("sort=addedAt:desc");
                             var q = params.join("&");
-                            root.appCtrl.libraryAllModel.updateSmartCollection(ep.url, ep.token, root.editingCollectionId, root.appCtrl.currentLibraryId, q);
+                            root.appCtrl.apiClient.updateSmartCollection(ep.url, ep.token, root.editingCollectionId, root.appCtrl.currentLibraryId, q);
                             root.editingCollectionId = "";
                             root.editingCollectionTitle = "";
                         } else {

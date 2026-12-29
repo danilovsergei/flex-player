@@ -56,11 +56,11 @@ TestCase {
         if (pollTimer) pollTimer.stopPolling()
         var dialog = app ? findChild(app, "matchMovieDialog") : null
         if (dialog && dialog.opened) dialog.close()
-        if (app && app.controller && app.controller.detailsModel && app.controller.connectionManager) {
+        if (app && app.controller && app.controller.apiClient && app.controller.connectionManager) {
             var resetConfirmed = false
             var checkInFlight = false
             var nonZeroChecks = 0
-            app.controller.detailsModel.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/reset_unmatched")
+            app.controller.apiClient.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/reset_unmatched")
             tryVerify(function() {
                 if (resetConfirmed) return true
                 if (!checkInFlight) {
@@ -75,7 +75,7 @@ TestCase {
                             } else {
                                 nonZeroChecks++
                                 if (nonZeroChecks === 5) {
-                                    app.controller.detailsModel.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/reset_unmatched")
+                                    app.controller.apiClient.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/reset_unmatched")
                                 }
                             }
                         } catch (e) {
@@ -366,14 +366,14 @@ TestCase {
 
         // Leave Movie Details before an unmatch callback arrives: must not pull user back to tab 3
         app.currentTab = 0
-        app.controller.detailsModel.itemUnmatched("https://127.0.0.1:32400", "mocktoken", "101", true, "")
+        app.controller.apiClient.itemUnmatched("https://127.0.0.1:32400", "mocktoken", "101", true, "")
         wait(200)
         compare(app.currentTab, 0, "Stale unmatch success after leaving details must not yank user back to tab 3")
 
         // Return to Movie Details and simulate error from a different server with the same ratingKey
         app.currentTab = 3
         var errText = findChild(movieDetailsView, "detailsUnmatchError")
-        app.controller.detailsModel.itemUnmatched("https://other-server.example:32400", "other-token", "101", false, "HTTP 500: wrong server")
+        app.controller.apiClient.itemUnmatched("https://other-server.example:32400", "other-token", "101", false, "HTTP 500: wrong server")
         wait(100)
         verify(!errText.visible, "Unmatch error from a different server must not appear on current movie")
         compare(movieDetailsView.unmatchError, "")
@@ -744,14 +744,14 @@ TestCase {
 
         // Leaving tab 3 before itemMatched succeeds must not yank user back to details
         app.currentTab = 0
-        app.controller.detailsModel.itemMatched("https://127.0.0.1:32400", "mocktoken", "101", true, "")
+        app.controller.apiClient.itemMatched("https://127.0.0.1:32400", "mocktoken", "101", true, "")
         wait(200)
         compare(app.currentTab, 0, "Stale itemMatched success must not pull user back to tab 3")
 
         // Wrong-server match error must not show on current movie
         app.currentTab = 3
         var errText = findChild(movieDetailsView, "detailsUnmatchError")
-        app.controller.detailsModel.itemMatched("https://other-server.example:32400", "other-token", "101", false, "HTTP 500: wrong server")
+        app.controller.apiClient.itemMatched("https://other-server.example:32400", "other-token", "101", false, "HTTP 500: wrong server")
         wait(100)
         verify(!errText.visible)
         compare(movieDetailsView.unmatchError, "")
@@ -761,7 +761,7 @@ TestCase {
         verify(pollTimer !== null)
         app._pendingMatchPreThumbs["https://127.0.0.1:32400|101"] = "/thumb/a"
         app._pendingMatchPreThumbs["https://127.0.0.1:32400|102"] = "/thumb/b"
-        app.controller.detailsModel.itemMatched("https://127.0.0.1:32400", "mocktoken", "102", true, "")
+        app.controller.apiClient.itemMatched("https://127.0.0.1:32400", "mocktoken", "102", true, "")
         compare(pollTimer.baselineThumb, "/thumb/b", "Completing 102 should consume 102's pre-thumb")
         compare(app._pendingMatchPreThumbs["https://127.0.0.1:32400|101"], "/thumb/a", "101's pre-thumb must remain intact")
         pollTimer.stopPolling()

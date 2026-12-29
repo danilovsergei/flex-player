@@ -78,7 +78,7 @@ Item {
     }
 
     Connections {
-        target: (root.appCtrl && root.appCtrl.detailsModel) ? root.appCtrl.detailsModel : null
+        target: (root.appCtrl && root.appCtrl.apiClient) ? root.appCtrl.apiClient : null
         function onPlaylistMutated(requestId, success, errorMessage) {
             var key = requestId.toString();
             if (!root._pendingPlaylistMutationIds.hasOwnProperty(key)) return;
@@ -724,7 +724,7 @@ Item {
     }
 
     function resolvePlaylistEndpoint() {
-        if (!appCtrl || !appCtrl.detailsModel) return null;
+        if (!appCtrl || !appCtrl.apiClient) return null;
         return PlexDetailsHelper.resolveLibraryEndpoint(appCtrl, appSettings);
     }
 
@@ -739,7 +739,7 @@ Item {
         if (!ep) return;
         if (!keysStr) keysStr = getQueueRatingKeys();
         if (!keysStr) return;
-        trackPlaylistMutation(appCtrl.detailsModel.createAudioPlaylist(ep.url, ep.token, title, keysStr));
+        trackPlaylistMutation(appCtrl.apiClient.createAudioPlaylist(ep.url, ep.token, title, keysStr));
     }
 
     function replacePlaylistWithQueue(playlistId, keysStr) {
@@ -747,7 +747,7 @@ Item {
         if (!ep) return;
         if (!keysStr) keysStr = getQueueRatingKeys();
         if (!keysStr) return;
-        trackPlaylistMutation(appCtrl.detailsModel.replacePlaylistItems(ep.url, ep.token, playlistId, keysStr));
+        trackPlaylistMutation(appCtrl.apiClient.replacePlaylistItems(ep.url, ep.token, playlistId, keysStr));
     }
 
     function openSaveQueueDialogForItems(targetKeys) {
@@ -781,14 +781,14 @@ Item {
         if (!ep) return;
         if (!keysStr) keysStr = getQueueRatingKeys();
         if (!keysStr) return;
-        trackPlaylistMutation(appCtrl.detailsModel.appendPlaylistItems(ep.url, ep.token, playlistId, keysStr));
+        trackPlaylistMutation(appCtrl.apiClient.appendPlaylistItems(ep.url, ep.token, playlistId, keysStr));
     }
 
 
     function deletePlexPlaylist(playlistId) {
         var ep = resolvePlaylistEndpoint();
         if (!ep) return;
-        trackPlaylistMutation(appCtrl.detailsModel.deletePlaylist(ep.url, ep.token, playlistId));
+        trackPlaylistMutation(appCtrl.apiClient.deletePlaylist(ep.url, ep.token, playlistId));
     }
 
     SavePlaylistDialog {

@@ -11,6 +11,10 @@ TestCase {
     width: 800
     height: 600
 
+    PlexApiClient {
+        id: testApiClient
+    }
+
     PlexModel {
         id: testModel
     }
@@ -29,33 +33,33 @@ TestCase {
 
     function test_playlist_crud_emits_success_and_validation_errors() {
         var spy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "playlistMutated" }', this)
-        spy.target = testModel
+        spy.target = testApiClient
         try {
-            var reqId = testModel.createAudioPlaylist("", "mocktoken", "Title", "t1")
+            var reqId = testApiClient.createAudioPlaylist("", "mocktoken", "Title", "t1")
             tryVerify(function() { return spy.count === 1 }, 1000, "Missing serverUrl must emit failure asynchronously after returning requestId")
             compare(spy.signalArguments[0][0], reqId)
             compare(spy.signalArguments[0][1], false, "Missing serverUrl must fail validation")
 
             spy.clear()
-            reqId = testModel.createAudioPlaylist("https://127.0.0.1:32400", "mocktoken", "Contract + Mix", "t1,t2")
+            reqId = testApiClient.createAudioPlaylist("https://127.0.0.1:32400", "mocktoken", "Contract + Mix", "t1,t2")
             tryVerify(function() { return spy.count === 1 }, 5000, "createAudioPlaylist should complete against mock server")
             compare(spy.signalArguments[0][0], reqId)
             compare(spy.signalArguments[0][1], true, "createAudioPlaylist should succeed: " + spy.signalArguments[0][2])
 
             spy.clear()
-            reqId = testModel.appendPlaylistItems("https://127.0.0.1:32400", "mocktoken", "p1", "t3")
+            reqId = testApiClient.appendPlaylistItems("https://127.0.0.1:32400", "mocktoken", "p1", "t3")
             tryVerify(function() { return spy.count === 1 }, 5000, "appendPlaylistItems should complete against mock server")
             compare(spy.signalArguments[0][0], reqId)
             compare(spy.signalArguments[0][1], true, "appendPlaylistItems should succeed: " + spy.signalArguments[0][2])
 
             spy.clear()
-            reqId = testModel.replacePlaylistItems("https://127.0.0.1:32400", "mocktoken", "p1", "t1")
+            reqId = testApiClient.replacePlaylistItems("https://127.0.0.1:32400", "mocktoken", "p1", "t1")
             tryVerify(function() { return spy.count === 1 }, 5000, "replacePlaylistItems should complete against mock server")
             compare(spy.signalArguments[0][0], reqId)
             compare(spy.signalArguments[0][1], true, "replacePlaylistItems should succeed: " + spy.signalArguments[0][2])
 
             spy.clear()
-            reqId = testModel.deletePlaylist("https://127.0.0.1:32400", "mocktoken", "p_contract_temp")
+            reqId = testApiClient.deletePlaylist("https://127.0.0.1:32400", "mocktoken", "p_contract_temp")
             tryVerify(function() { return spy.count === 1 }, 5000, "deletePlaylist should complete against mock server")
             compare(spy.signalArguments[0][0], reqId)
             compare(spy.signalArguments[0][1], true, "deletePlaylist should succeed: " + spy.signalArguments[0][2])
@@ -65,16 +69,16 @@ TestCase {
     }
 
     function test_plex_model_trailing_slash_token_normalization() {
-        var loadSpy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "endpointLoaded" }', this)
-        loadSpy.target = testModel
+        var loadSpy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "itemDetailsLoaded" }', this)
+        loadSpy.target = testApiClient
         var spy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "playlistMutated" }', this)
-        spy.target = testModel
+        spy.target = testApiClient
         try {
-            testModel.fetchEndpoint("https://127.0.0.1:32400/", "mocktoken", "/library/sections")
-            compare(testModel.currentServerToken, "mocktoken")
-            tryVerify(function() { return loadSpy.count >= 1 }, 5000, "Initial trailing-slash fetchEndpoint should complete")
+            testApiClient.fetchItemDetails("https://127.0.0.1:32400/", "mocktoken", "100")
+            tryVerify(function() { return loadSpy.count >= 1 }, 5000, "Initial trailing-slash fetchItemDetails should complete")
+            compare(testApiClient.currentServerToken, "mocktoken")
             // Empty token with same host minus trailing slash should reuse mocktoken
-            var reqId = testModel.deletePlaylist("https://127.0.0.1:32400", "", "p_norm_test")
+            var reqId = testApiClient.deletePlaylist("https://127.0.0.1:32400", "", "p_norm_test")
             tryVerify(function() { return spy.count === 1 }, 5000, "Normalized host should reuse token and succeed")
             compare(spy.signalArguments[0][0], reqId)
             compare(spy.signalArguments[0][1], true, "Normalized deletePlaylist should not fail validation: " + spy.signalArguments[0][2])
@@ -238,7 +242,7 @@ TestCase {
             token: "primary-tok",
             controller: {
                 connectionManager: { activeUrl: "http://live-active:32400/" },
-                detailsModel: { currentServerUrl: "", currentServerToken: "" }
+                apiClient: { currentServerUrl: "", currentServerToken: "" }
             }
         }
         var ep = PlexDetailsHelper.resolveDetailsEndpoint(fakeRoot)
@@ -247,8 +251,8 @@ TestCase {
         compare(ep.token, "primary-tok")
 
         // Secondary server without its own token must return null (never leak primary token)
-        fakeRoot.controller.detailsModel.currentServerUrl = "http://secondary:32400"
-        fakeRoot.controller.detailsModel.currentServerToken = ""
+        fakeRoot.controller.apiClient.currentServerUrl = "http://secondary:32400"
+        fakeRoot.controller.apiClient.currentServerToken = ""
         compare(PlexDetailsHelper.resolveDetailsEndpoint(fakeRoot), null)
 
         // resolveLibraryEndpoint also prefers live activeUrl
@@ -353,13 +357,13 @@ TestCase {
             token: "primary-tok",
             controller: {
                 connectionManager: { activeUrl: "http://primary:32400" },
-                detailsModel: { currentServerUrl: "http://secondary:32400", currentServerToken: "" }
+                apiClient: { currentServerUrl: "http://secondary:32400", currentServerToken: "" }
             }
         }
         compare(PlexDetailsHelper.buildDetailsResourceUrl(fakeRoot, "/library/metadata/1/thumb"), "", "Secondary server without token must return empty URL")
 
         // Verify percent-encoding and safe token append
-        fakeRoot.controller.detailsModel.currentServerToken = "sec tok&1"
+        fakeRoot.controller.apiClient.currentServerToken = "sec tok&1"
         compare(
             PlexDetailsHelper.buildDetailsResourceUrl(fakeRoot, "/library/metadata/1/thumb", "_r=2"),
             "http://secondary:32400/library/metadata/1/thumb?X-Plex-Token=sec%20tok%261&_r=2",
@@ -377,7 +381,7 @@ TestCase {
         )
 
         // Overlapping fetchItemDetails: only the latest request emits and updates currentServerUrl/Token
-        var detailsModel = Qt.createQmlObject('import flex.plex 1.0; PlexModel {}', testRoot, "seqDetailsModel")
+        var detailsModel = Qt.createQmlObject('import flex.plex 1.0; PlexApiClient {}', testRoot, "seqDetailsModel")
         var loadedCount = 0
         var lastPayload = ""
         detailsModel.itemDetailsLoaded.connect(function(payload) {
@@ -467,7 +471,7 @@ TestCase {
                 currentServerUrl: "https://primary.invalid:32400",
                 currentServerToken: "primary-secret",
                 connectionManager: { activeUrl: "https://primary.invalid:32400" },
-                detailsModel: fakeDetailsModel
+                apiClient: fakeDetailsModel
             }
         })
         verify(tracker !== null)
@@ -697,7 +701,6 @@ TestCase {
         try {
             ctrl.startupLogic()
             ctrl.libraryAllModel.loadMockData(["/tmp/movie.mkv"])
-            ctrl.detailsModel.loadMockData(["/tmp/details.mkv"])
             ctrl.searchResultsModel.append({ title: "Stale Search Result" })
             ctrl.currentServerToken = "server-override-tok"
             ctrl.currentLibraryId = "1"
@@ -712,7 +715,7 @@ TestCase {
             compare(ctrl.currentServerToken, "", "onTokenChanged must clear currentServerToken")
             compare(ctrl.currentLibraryId, "", "onTokenChanged must clear currentLibraryId")
             compare(ctrl.libraryAllModel.rowCount(), 0, "onTokenChanged must reset libraryAllModel")
-            compare(ctrl.detailsModel.rowCount(), 0, "onTokenChanged must reset detailsModel")
+            compare(ctrl.apiClient.currentServerUrl, "", "onTokenChanged must reset apiClient")
             compare(ctrl.searchResultsModel.count, 0, "onTokenChanged must clear searchResultsModel")
             verify(!ctrl.notificationListener.connected, "onTokenChanged must disconnect live SSE listener")
 
@@ -808,10 +811,13 @@ TestCase {
             fakeSettings.destroy()
         }
 
-        // (b) PlexModel error signals for empty fetchEndpoint, path-traversal collectionId, and failed deleteEndpoint
+        // (b) PlexModel/PlexApiClient error signals for empty fetchEndpoint, path-traversal collectionId, and failed deleteEndpoint
         var errModel = Qt.createQmlObject('import flex.plex 1.0; PlexModel {}', testRoot, "errSigModel")
+        var errApi = Qt.createQmlObject('import flex.plex 1.0; PlexApiClient {}', testRoot, "errSigApi")
         var failedSpy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "requestFailed" }', testRoot, "errFailedSpy")
         failedSpy.target = errModel
+        var apiFailedSpy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "requestFailed" }', testRoot, "errApiFailedSpy")
+        apiFailedSpy.target = errApi
         var loadedSpy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "endpointLoaded" }', testRoot, "errLoadedSpy")
         loadedSpy.target = errModel
         try {
@@ -820,23 +826,25 @@ TestCase {
             compare(failedSpy.signalArguments[0][0], "fetchEndpoint")
             compare(loadedSpy.signalArguments[0][0], true)
 
-            failedSpy.clear()
-            errModel.addToCollection("https://127.0.0.1:32400", "tok", "..", "1")
-            tryVerify(function() { return failedSpy.count === 1 }, 2000, "addToCollection must reject '..' collectionId")
-            compare(failedSpy.signalArguments[0][0], "addToCollection")
+            apiFailedSpy.clear()
+            errApi.addToCollection("https://127.0.0.1:32400", "tok", "..", "1")
+            tryVerify(function() { return apiFailedSpy.count === 1 }, 2000, "addToCollection must reject '..' collectionId")
+            compare(apiFailedSpy.signalArguments[0][0], "addToCollection")
 
-            failedSpy.clear()
-            errModel.updateSmartCollection("https://127.0.0.1:32400", "tok", "..", "1", "title=a")
-            tryVerify(function() { return failedSpy.count === 1 }, 2000, "updateSmartCollection must reject '..' collectionId")
-            compare(failedSpy.signalArguments[0][0], "updateSmartCollection")
+            apiFailedSpy.clear()
+            errApi.updateSmartCollection("https://127.0.0.1:32400", "tok", "..", "1", "title=a")
+            tryVerify(function() { return apiFailedSpy.count === 1 }, 2000, "updateSmartCollection must reject '..' collectionId")
+            compare(apiFailedSpy.signalArguments[0][0], "updateSmartCollection")
 
-            failedSpy.clear()
-            errModel.deleteEndpoint("https://127.0.0.1:9999", "tok", "/library/collections/1")
-            tryVerify(function() { return failedSpy.count === 1 }, 5000, "Failed deleteEndpoint must emit requestFailed")
-            compare(failedSpy.signalArguments[0][0], "deleteEndpoint")
+            apiFailedSpy.clear()
+            errApi.deleteEndpoint("https://127.0.0.1:9999", "tok", "/library/collections/1")
+            tryVerify(function() { return apiFailedSpy.count === 1 }, 5000, "Failed deleteEndpoint must emit requestFailed")
+            compare(apiFailedSpy.signalArguments[0][0], "deleteEndpoint")
         } finally {
             loadedSpy.destroy()
+            apiFailedSpy.destroy()
             failedSpy.destroy()
+            errApi.destroy()
             errModel.destroy()
         }
     }

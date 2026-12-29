@@ -10,7 +10,7 @@ FlexMainTestCase {
         mainWindow.currentTab = 0;
         var movieDetailsView = findChild(mainWindow, "movieDetailsView");
         var mockJson = { "MediaContainer": { "Metadata": [{ "ratingKey": "1", "title": "Mock Detail Title", "duration": 5400000, "viewOffset": 600000, "Genre": [{"tag": "Action"}], "Role": [{"tag": "Actor"}] }] } };
-        mainWindow.controller.detailsModel.fetchItemDetails("https://127.0.0.1:32400", "mocktoken", mockJson.MediaContainer.Metadata[0].ratingKey);
+        mainWindow.controller.apiClient.fetchItemDetails("https://127.0.0.1:32400", "mocktoken", mockJson.MediaContainer.Metadata[0].ratingKey);
         mainWindow.currentTab = 3;
         var title = findChild(movieDetailsView, "detailsTitle");
         tryVerify(function() { return title.text !== ""; }, 5000, "Title should load");
@@ -23,7 +23,7 @@ FlexMainTestCase {
         var movieDetailsView = findChild(mainWindow, "movieDetailsView");
         verify(movieDetailsView !== null, "movieDetailsView should exist");
         
-        mainWindow.controller.detailsModel.fetchItemDetails("https://127.0.0.1:32400", "mocktoken", "999");
+        mainWindow.controller.apiClient.fetchItemDetails("https://127.0.0.1:32400", "mocktoken", "999");
         mainWindow.currentTab = 3;
         
         var audioCombo = findChild(movieDetailsView, "detailsAudioCombo");
@@ -58,7 +58,7 @@ FlexMainTestCase {
         var movieDetailsView = findChild(mainWindow, "movieDetailsView");
         verify(movieDetailsView !== null, "movieDetailsView should exist");
         
-        mainWindow.controller.detailsModel.fetchItemDetails("https://127.0.0.1:32400", "mocktoken", "999");
+        mainWindow.controller.apiClient.fetchItemDetails("https://127.0.0.1:32400", "mocktoken", "999");
         mainWindow.currentTab = 3;
         
         var subCombo = findChild(movieDetailsView, "detailsSubtitleCombo");
@@ -97,7 +97,7 @@ FlexMainTestCase {
         var movieDetailsView = findChild(mainWindow, "movieDetailsView");
         verify(movieDetailsView !== null, "movieDetailsView should exist");
         
-        mainWindow.controller.detailsModel.fetchItemDetails("https://127.0.0.1:32400", "mocktoken", "999");
+        mainWindow.controller.apiClient.fetchItemDetails("https://127.0.0.1:32400", "mocktoken", "999");
         mainWindow.currentTab = 3;
         
         var subCombo = findChild(movieDetailsView, "detailsSubtitleCombo");
@@ -111,7 +111,7 @@ FlexMainTestCase {
         var movieDetailsView = findChild(mainWindow, "movieDetailsView");
         verify(movieDetailsView !== null, "movieDetailsView should exist");
         
-        mainWindow.controller.detailsModel.fetchItemDetails("https://127.0.0.1:32400", "mocktoken", "999");
+        mainWindow.controller.apiClient.fetchItemDetails("https://127.0.0.1:32400", "mocktoken", "999");
         mainWindow.currentTab = 3;
         
         var audioCombo = findChild(movieDetailsView, "detailsAudioCombo");
@@ -125,7 +125,7 @@ FlexMainTestCase {
         var movieDetailsView = findChild(mainWindow, "movieDetailsView");
         verify(movieDetailsView !== null, "movieDetailsView should exist");
         
-        mainWindow.controller.detailsModel.fetchItemDetails("https://127.0.0.1:32400", "mocktoken", "999");
+        mainWindow.controller.apiClient.fetchItemDetails("https://127.0.0.1:32400", "mocktoken", "999");
         mainWindow.currentTab = 3;
         
         var audioCombo = findChild(movieDetailsView, "detailsAudioCombo");

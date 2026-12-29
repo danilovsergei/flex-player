@@ -530,7 +530,7 @@ TestCase {
                 currentLibraryType: "movie",
                 currentLibraryId: "1",
                 connectionManager: { activeUrl: "" },
-                libraryAllModel: {
+                apiClient: {
                     createSmartCollection: function(url, token, title, typeStr, libId, qs) {
                         capturedQuery = qs;
                     }
@@ -944,7 +944,7 @@ TestCase {
             // (c) MusicBrowserView.locateTrackInTree drops in-flight callbacks after resetSession()
             var locatePending = [];
             var fakeSettings = Qt.createQmlObject('import QtQuick; QtObject { property string serverUrl: "https://127.0.0.1:32400"; property string token: "tok" }', testRoot, "locateSettings");
-            var fakeCtrl = Qt.createQmlObject('import QtQuick; QtObject { property string currentLibraryId: "3"; property string currentServerUrl: "https://127.0.0.1:32400"; property string currentServerToken: "tok"; property var connectionManager: null; property var detailsModel: null; property var homeLibrariesList: [] }', testRoot, "locateCtrl");
+            var fakeCtrl = Qt.createQmlObject('import QtQuick; QtObject { property string currentLibraryId: "3"; property string currentServerUrl: "https://127.0.0.1:32400"; property string currentServerToken: "tok"; property var connectionManager: null; property var apiClient: null; property var homeLibrariesList: [] }', testRoot, "locateCtrl");
             fakeCtrl.connectionManager = {
                 activeUrl: "https://127.0.0.1:32400",
                 token: "tok",

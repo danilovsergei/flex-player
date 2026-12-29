@@ -1,4 +1,5 @@
 #include "PlexNotificationListener.h"
+#include "PlexNetwork.h"
 #include "PlexConnectionManager.h"
 
 #include <QDateTime>
@@ -16,14 +17,6 @@ constexpr int kMaxEventNameBytes = 1024;
 constexpr int kMaxReconnectDelayMs = 30000;
 constexpr int kMaxTrackedSessions = 64;
 constexpr qint64 kPlayingRefreshThrottleMs = 30000;
-
-QString normalizeServerUrl(const QString &raw) {
-    QString url = raw.trimmed();
-    while (url.endsWith(QLatin1Char('/'))) {
-        url.chop(1);
-    }
-    return url;
-}
 
 bool isNoisyEventType(const QString &type) {
     return type == QLatin1String("activity") ||
@@ -180,7 +173,7 @@ void PlexNotificationListener::openStream() {
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     request.setTransferTimeout(0);
 
-    QNetworkReply *reply = m_networkManager.get(request);
+    QNetworkReply *reply = sharedPlexNetworkManager()->get(request);
     m_reply = reply;
 
     connect(reply, &QNetworkReply::sslErrors, reply, [reply](const QList<QSslError> &errors) {

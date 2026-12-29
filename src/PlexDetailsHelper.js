@@ -3,7 +3,7 @@
 
 function resolveDetailsEndpoint(rootApp) {
     if (!rootApp) return null;
-    var dm = (rootApp.controller && rootApp.controller.detailsModel) ? rootApp.controller.detailsModel : null;
+    var dm = (rootApp.controller && rootApp.controller.apiClient) ? rootApp.controller.apiClient : null;
     var cm = (rootApp.controller && rootApp.controller.connectionManager) ? rootApp.controller.connectionManager : null;
     var activeUrl = (cm && cm.activeUrl) ? cm.activeUrl : "";
     var primaryUrl = activeUrl !== "" ? activeUrl : (rootApp.serverUrl || "");

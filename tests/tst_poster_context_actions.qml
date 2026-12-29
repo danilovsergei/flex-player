@@ -53,13 +53,13 @@ TestCase {
     property bool usesMockServer: false
 
     function resetMockState(postPath, queryPath, checkFn, label) {
-        if (!app || !app.controller || !app.controller.detailsModel || !app.controller.connectionManager) {
+        if (!app || !app.controller || !app.controller.apiClient || !app.controller.connectionManager) {
             return
         }
         var resetConfirmed = false
         var checkInFlight = false
         var nonZeroChecks = 0
-        app.controller.detailsModel.postEndpoint("https://127.0.0.1:32400", "mocktoken", postPath)
+        app.controller.apiClient.postEndpoint("https://127.0.0.1:32400", "mocktoken", postPath)
         tryVerify(function() {
             if (resetConfirmed) return true
             if (!checkInFlight) {
@@ -74,7 +74,7 @@ TestCase {
                         } else {
                             nonZeroChecks++
                             if (nonZeroChecks === 5) {
-                                app.controller.detailsModel.postEndpoint("https://127.0.0.1:32400", "mocktoken", postPath)
+                                app.controller.apiClient.postEndpoint("https://127.0.0.1:32400", "mocktoken", postPath)
                             }
                         }
                     } catch (e) {

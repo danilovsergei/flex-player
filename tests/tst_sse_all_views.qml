@@ -30,7 +30,7 @@ TestCase {
     }
 
     function pushSseEvent(queryString) {
-        app.controller.detailsModel.postEndpoint(
+        app.controller.apiClient.postEndpoint(
             "https://127.0.0.1:32400",
             "mocktoken",
             "/tests/push_sse_event?" + queryString

@@ -520,28 +520,45 @@ FlexMainTestCase {
         }, 5000, "createCollectionBtn should exist")
         mouseClick(createBtn)
 
-        var mockCheckModel = Qt.createQmlObject('import flex.plex 1.0; PlexModel { connectionManager: mainWindow.controller.connectionManager }', mainWindow, "mockCheck")
+        var createdId = ""
+        var sawSmart301 = false
+        var listInFlight = false
+        tryVerify(function() {
+            if (createdId !== "" && sawSmart301) return true
+            if (!listInFlight) {
+                listInFlight = true
+                mainWindow.controller.connectionManager.fetchJson(
+                    "https://127.0.0.1:32400/library/sections/1/collections",
+                    "test_token",
+                    function(body, status) {
+                        listInFlight = false
+                        if (status !== 200 || !body) return
+                        try {
+                            var rows = JSON.parse(body).MediaContainer.Metadata || []
+                            var foundId = ""
+                            var found301 = false
+                            for (var i = 0; i < rows.length; i++) {
+                                if (String(rows[i].ratingKey) === "301" && rows[i].title === "Smart Mock Collection") {
+                                    found301 = true
+                                }
+                                if (rows[i].title === "Brand New Collection") {
+                                    foundId = String(rows[i].ratingKey)
+                                }
+                            }
+                            if (foundId !== "" && found301) {
+                                createdId = foundId
+                                sawSmart301 = true
+                            }
+                        } catch (e) {}
+                    }
+                )
+            }
+            return createdId !== "" && sawSmart301
+        }, 5000, "New collection should be listed without colliding with smart collection 301")
+        verify(createdId !== "301", "New collection ID must not overwrite existing smart collection 301")
+
         var mockChildrenModel = Qt.createQmlObject('import flex.plex 1.0; PlexModel { connectionManager: mainWindow.controller.connectionManager }', mainWindow, "mockChildren")
         try {
-            mockCheckModel.fetchEndpoint("https://127.0.0.1:32400", "test_token", "/library/sections/1/collections")
-            var createdId = ""
-            var sawSmart301 = false
-            tryVerify(function() {
-                createdId = ""
-                sawSmart301 = false
-                for (var i = 0; i < mockCheckModel.rowCount(); i++) {
-                    var row = mockCheckModel.get(i)
-                    if (row.ratingKey === "301" && row.title === "Smart Mock Collection") {
-                        sawSmart301 = true
-                    }
-                    if (row.title === "Brand New Collection") {
-                        createdId = row.ratingKey
-                    }
-                }
-                return createdId !== "" && sawSmart301
-            }, 5000, "New collection should be listed without colliding with smart collection 301")
-            verify(createdId !== "301", "New collection ID must not overwrite existing smart collection 301")
-
             mockChildrenModel.fetchEndpoint("https://127.0.0.1:32400", "test_token", "/library/collections/" + createdId + "/children")
             tryVerify(function() {
                 for (var k = 0; k < mockChildrenModel.rowCount(); k++) {
@@ -551,7 +568,6 @@ FlexMainTestCase {
             }, 5000, "Newly created collection should contain filtered movie 905")
         } finally {
             mockChildrenModel.destroy()
-            mockCheckModel.destroy()
         }
     }
 
@@ -595,7 +611,7 @@ FlexMainTestCase {
         verify(saveSmartBtn !== null, "saveSmartBtn should exist")
 
         var createSpy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "smartCollectionCreated" }', mainWindow, "createSmartColSpy")
-        createSpy.target = mainWindow.controller.libraryAllModel
+        createSpy.target = mainWindow.controller.apiClient
         try {
             mouseClick(saveSmartBtn)
             tryCompare(createSpy, "count", 1, 5000, "Saving smart collection must emit smartCollectionCreated")
@@ -740,7 +756,7 @@ FlexMainTestCase {
         compare(orCount, 1, "buildFilterParams must emit or=1 exactly once when advancedMatchAny is true")
 
         var updateSpy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "smartCollectionUpdated" }', mainWindow, "updateColSpy")
-        updateSpy.target = mainWindow.controller.libraryAllModel
+        updateSpy.target = mainWindow.controller.apiClient
         try {
             saveAsBtn.clicked()
             tryCompare(updateSpy, "count", 1, 5000, "Updating smart collection must emit smartCollectionUpdated (no ReferenceError)")

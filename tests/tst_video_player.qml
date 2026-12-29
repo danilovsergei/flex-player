@@ -584,7 +584,7 @@ FlexMainTestCase {
         
         // Use a mock response for fetchItemDetails
         var mockJson = { "MediaContainer": { "Metadata": [{ "ratingKey": "999", "title": "Mock Detail Title", "duration": 5400000, "viewOffset": 0, "Genre": [], "Role": [] }] } };
-        mainWindow.controller.detailsModel.fetchItemDetails("https://127.0.0.1:32400", "mocktoken", mockJson.MediaContainer.Metadata[0].ratingKey);
+        mainWindow.controller.apiClient.fetchItemDetails("https://127.0.0.1:32400", "mocktoken", mockJson.MediaContainer.Metadata[0].ratingKey);
         
         tryVerify(function() { return movieDetailsView.detailsData && movieDetailsView.detailsData.ratingKey === "999"; }, 5000, "Details data should be loaded")
         
@@ -612,7 +612,7 @@ FlexMainTestCase {
         
         // Check if detailsModel fired itemDetailsLoaded
         var spy2 = Qt.createQmlObject('import QtTest; SignalSpy {}', mainWindow);
-        spy2.target = mainWindow.controller.detailsModel;
+        spy2.target = mainWindow.controller.apiClient;
         spy2.signalName = "itemDetailsLoaded";
         
         // we might have to wait for the fetch request

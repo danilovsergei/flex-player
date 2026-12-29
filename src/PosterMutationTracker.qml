@@ -74,8 +74,8 @@ Item {
         if (hw) hw.clearSupersededSseRefresh();
         if (isCurrentItem) {
             if (hw) hw.clearPendingSseDetailsRefresh();
-            if (trackerRoot.appController && trackerRoot.appController.detailsModel) {
-                trackerRoot.appController.detailsModel.fetchItemDetails(serverUrl, token, ratingKey);
+            if (trackerRoot.appController && trackerRoot.appController.apiClient) {
+                trackerRoot.appController.apiClient.fetchItemDetails(serverUrl, token, ratingKey);
             }
         } else if (isLoadedItem && mdv) {
             if (mode === "match") mdv.isMatching = false;
@@ -108,8 +108,8 @@ Item {
         if (hw) hw.clearSupersededSseRefresh();
         if (isCurrentItem) {
             if (hw) hw.clearPendingSseDetailsRefresh();
-            if (trackerRoot.appController && trackerRoot.appController.detailsModel) {
-                trackerRoot.appController.detailsModel.fetchItemDetails(serverUrl, token, ratingKey);
+            if (trackerRoot.appController && trackerRoot.appController.apiClient) {
+                trackerRoot.appController.apiClient.fetchItemDetails(serverUrl, token, ratingKey);
             }
         } else if (isLoadedItem && mdv) {
             mdv.isUpdatingWatched = false;
@@ -271,7 +271,7 @@ Item {
             return;
         }
         trackerRoot.setMutationPending(ep.url, ratingKey, "watched");
-        trackerRoot.appController.detailsModel.setWatchedState(ep.url, ep.token, ratingKey.toString(), watched);
+        trackerRoot.appController.apiClient.setWatchedState(ep.url, ep.token, ratingKey.toString(), watched);
     }
 
     function requestUnmatch(ratingKey, itemServerUrl, itemServerToken) {
@@ -282,7 +282,7 @@ Item {
             return;
         }
         trackerRoot.setMutationPending(ep.url, ratingKey, "unmatch");
-        trackerRoot.appController.detailsModel.unmatchItem(ep.url, ep.token, ratingKey.toString());
+        trackerRoot.appController.apiClient.unmatchItem(ep.url, ep.token, ratingKey.toString());
     }
 
     function requestMatch(ratingKey, title, year, itemServerUrl, itemServerToken, thumbUrl) {

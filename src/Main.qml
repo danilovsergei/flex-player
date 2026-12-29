@@ -281,7 +281,7 @@ ApplicationWindow {
         var ep = resolveNavigationEndpoint(itemServerUrl, itemServerToken);
         if (!ep) return;
         clearPendingSseDetailsRefresh();
-        controller.detailsModel.fetchItemDetails(ep.url, ep.token, ratingKey);
+        controller.apiClient.fetchItemDetails(ep.url, ep.token, ratingKey);
     }
     function openPlaylist(ratingKey, itemServerUrl, itemServerToken) { fetchDetailsItem(ratingKey, itemServerUrl, itemServerToken); }
     function openShow(ratingKey, itemServerUrl, itemServerToken) { fetchDetailsItem(ratingKey, itemServerUrl, itemServerToken); }
@@ -299,7 +299,7 @@ ApplicationWindow {
             artistDetailsView.historyStack = newStack;
         }
         if (ep) {
-            controller.detailsModel.fetchItemDetails(ep.url, ep.token, ratingKey);
+            controller.apiClient.fetchItemDetails(ep.url, ep.token, ratingKey);
         }
     }
 
@@ -315,7 +315,7 @@ ApplicationWindow {
             albumDetailsView.historyStack = newStackAlbum;
         }
         if (ep) {
-            controller.detailsModel.fetchItemDetails(ep.url, ep.token, ratingKey);
+            controller.apiClient.fetchItemDetails(ep.url, ep.token, ratingKey);
         }
     }
     function setLibraryEnabled(id, enabled, type, title, serverName) { controller.setLibraryEnabled(id, enabled, type, title, serverName) }
@@ -468,17 +468,17 @@ ApplicationWindow {
             openCollection(currentCollectionId, currentCollectionServerUrl, currentCollectionServerToken);
         } else if (currentTab === AppTabs.MovieDetails) {
             if (movieDetailsView.detailsData && movieDetailsView.detailsData.ratingKey) {
-                controller.detailsModel.fetchItemDetails(controller.detailsModel.currentServerUrl, controller.detailsModel.currentServerToken, movieDetailsView.detailsData.ratingKey);
+                controller.apiClient.fetchItemDetails(controller.apiClient.currentServerUrl, controller.apiClient.currentServerToken, movieDetailsView.detailsData.ratingKey);
             }
         } else if (currentTab === AppTabs.SeriesDetails) {
             if (seriesDetailsView.detailsData && seriesDetailsView.detailsData.ratingKey) {
-                controller.detailsModel.fetchItemDetails(controller.detailsModel.currentServerUrl, controller.detailsModel.currentServerToken, seriesDetailsView.detailsData.ratingKey);
+                controller.apiClient.fetchItemDetails(controller.apiClient.currentServerUrl, controller.apiClient.currentServerToken, seriesDetailsView.detailsData.ratingKey);
                 if (typeof seriesDetailsView.fetchSeasons === "function") seriesDetailsView.fetchSeasons();
                 if (typeof seriesDetailsView.fetchEpisodes === "function") seriesDetailsView.fetchEpisodes();
             }
         } else if (currentTab === AppTabs.SeasonDetails) {
             if (seasonDetailsView.detailsData && seasonDetailsView.detailsData.ratingKey) {
-                controller.detailsModel.fetchItemDetails(controller.detailsModel.currentServerUrl, controller.detailsModel.currentServerToken, seasonDetailsView.detailsData.ratingKey);
+                controller.apiClient.fetchItemDetails(controller.apiClient.currentServerUrl, controller.apiClient.currentServerToken, seasonDetailsView.detailsData.ratingKey);
                 if (typeof seasonDetailsView.fetchEpisodes === "function") seasonDetailsView.fetchEpisodes();
             }
         } else if (currentTab === AppTabs.Search) {
@@ -489,18 +489,18 @@ ApplicationWindow {
             }
         } else if (currentTab === AppTabs.ArtistDetails) {
             if (artistDetailsView.detailsData && artistDetailsView.detailsData.ratingKey) {
-                controller.detailsModel.fetchItemDetails(controller.detailsModel.currentServerUrl, controller.detailsModel.currentServerToken, artistDetailsView.detailsData.ratingKey);
+                controller.apiClient.fetchItemDetails(controller.apiClient.currentServerUrl, controller.apiClient.currentServerToken, artistDetailsView.detailsData.ratingKey);
                 if (typeof artistDetailsView.fetchAlbums === "function") artistDetailsView.fetchAlbums();
                 if (typeof artistDetailsView.fetchSimilarArtists === "function") artistDetailsView.fetchSimilarArtists();
             }
         } else if (currentTab === AppTabs.AlbumDetails) {
             if (albumDetailsView.detailsData && albumDetailsView.detailsData.ratingKey) {
-                controller.detailsModel.fetchItemDetails(controller.detailsModel.currentServerUrl, controller.detailsModel.currentServerToken, albumDetailsView.detailsData.ratingKey);
+                controller.apiClient.fetchItemDetails(controller.apiClient.currentServerUrl, controller.apiClient.currentServerToken, albumDetailsView.detailsData.ratingKey);
                 if (typeof albumDetailsView.fetchTracks === "function") albumDetailsView.fetchTracks();
             }
         } else if (currentTab === AppTabs.PlaylistDetails) {
             if (playlistDetailsView.detailsData && playlistDetailsView.detailsData.ratingKey) {
-                controller.detailsModel.fetchItemDetails(controller.detailsModel.currentServerUrl, controller.detailsModel.currentServerToken, playlistDetailsView.detailsData.ratingKey);
+                controller.apiClient.fetchItemDetails(controller.apiClient.currentServerUrl, controller.apiClient.currentServerToken, playlistDetailsView.detailsData.ratingKey);
                 if (typeof playlistDetailsView.fetchTracks === "function") playlistDetailsView.fetchTracks();
             }
         }
@@ -569,7 +569,7 @@ ApplicationWindow {
                 if (rk === "" || rk === "." || rk === "..") return;
                 var delEp = mainWindow.resolveNavigationEndpoint(delUrl, delToken);
                 if (!delEp) return;
-                controller.libraryAllModel.deleteEndpoint(delEp.url, delEp.token, "/library/collections/" + encodeURIComponent(rk));
+                controller.apiClient.deleteEndpoint(delEp.url, delEp.token, "/library/collections/" + encodeURIComponent(rk));
                 
                 // Refresh the current view
                 refreshCollectionsTimer.start();
@@ -752,7 +752,7 @@ ApplicationWindow {
                         if (!ep) return;
                         mainWindow.clearPendingSseDetailsRefresh();
                         seasonDetailsView.seriesData = seriesDetailsView.detailsData;
-                        controller.detailsModel.fetchItemDetails(ep.url, ep.token, ratingKey);
+                        controller.apiClient.fetchItemDetails(ep.url, ep.token, ratingKey);
                     }
                 }
                 
@@ -800,7 +800,7 @@ ApplicationWindow {
             
 
             Connections {
-                target: controller.detailsModel
+                target: controller.apiClient
                 function onItemDetailsLoaded(jsonString) {
                     mainWindow.clearPendingSseDetailsRefresh();
                     try {
@@ -909,7 +909,7 @@ ApplicationWindow {
                     ? { url: playerView.currentServerUrl, token: playerView.currentServerToken }
                     : PlexDetailsHelper.resolveDetailsEndpoint(mainWindow);
                 if (ep && ep.url !== "" && ep.token !== "") {
-                    controller.detailsModel.updateTimeline(ep.url, ep.token, playerView.currentRatingKey, state, timeMs, playerView.currentDuration)
+                    controller.apiClient.updateTimeline(ep.url, ep.token, playerView.currentRatingKey, state, timeMs, playerView.currentDuration)
                 }
             }
         }
@@ -921,9 +921,9 @@ ApplicationWindow {
                         ? { url: playerView.currentServerUrl, token: playerView.currentServerToken }
                         : PlexDetailsHelper.resolveDetailsEndpoint(mainWindow);
                     if (ep && ep.url !== "" && ep.token !== "") {
-                        controller.detailsModel.updateTimeline(ep.url, ep.token, playerView.currentRatingKey, "stopped", finalTimeMs, playerView.currentDuration);
+                        controller.apiClient.updateTimeline(ep.url, ep.token, playerView.currentRatingKey, "stopped", finalTimeMs, playerView.currentDuration);
                         clearPendingSseDetailsRefresh();
-                        controller.detailsModel.fetchItemDetails(ep.url, ep.token, playerView.currentRatingKey);
+                        controller.apiClient.fetchItemDetails(ep.url, ep.token, playerView.currentRatingKey);
                     }
                     
                     playerView.currentRatingKey = "";
@@ -954,7 +954,7 @@ ApplicationWindow {
                 movieDetailsView.isMatching = true;
                 movieDetailsView.unmatchError = "";
             }
-            controller.detailsModel.matchItem(sUrl, sTok, rk, guid, name, year);
+            controller.apiClient.matchItem(sUrl, sTok, rk, guid, name, year);
         }
     }
 
@@ -962,7 +962,7 @@ ApplicationWindow {
         id: settingsWindow
         rootApp: mainWindow
         allLibrariesModel: controller.allLibrariesModel
-        collectionsModel: controller.collectionsModel
+        systemIntegration: controller.systemIntegration
         onAuthLoginFailed: function(message) {
             mainWindow.showActionErrorToast(message)
         }

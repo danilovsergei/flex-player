@@ -3,15 +3,27 @@
 #include <QJsonObject>
 #include <QSignalSpy>
 
+#include "PlexApiClient.h"
 #include "PlexAuth.h"
 #include "PlexJson.h"
 #include "PlexModel.h"
+#include "PlexNetwork.h"
 #include "ScreenSaverInhibitor.h"
+#include "SystemIntegration.h"
 
 class PlexCppTest : public QObject {
     Q_OBJECT
 
 private slots:
+    void sharedNetworkManagerAndUrlNormalization() {
+        QNetworkAccessManager *namA = sharedPlexNetworkManager();
+        QNetworkAccessManager *namB = sharedPlexNetworkManager();
+        QVERIFY(namA != nullptr);
+        QCOMPARE(namA, namB);
+        QCOMPARE(normalizeServerUrl(QStringLiteral("  https://127.0.0.1:32400///  ")), QStringLiteral("https://127.0.0.1:32400"));
+        QCOMPARE(normalizeServerUrl(QString()), QString());
+    }
+
     void parsePlexJson_validObject() {
         QJsonParseError err;
         const QByteArray raw = "{\"MediaContainer\":{\"size\":1,\"title\":\"Inception\"}}";
@@ -23,7 +35,6 @@ private slots:
 
     void parsePlexJson_sanitizesInvalidUtf8() {
         QJsonParseError err;
-        // Latin-1 byte 0xe9 and raw 0xff inside string values
         const QByteArray raw =
             "{\"MediaContainer\":{\"Metadata\":[{\"title\":\"Caf\xe9"
             " Movie\",\"file\":\"/media/bad_\xff"
@@ -125,13 +136,75 @@ private slots:
         QCOMPARE(spy.count(), 5);
     }
 
-    void plexModel_flatpakPermissionTrueWhenNotFlatpak() {
+    void systemIntegration_nonFlatpakDefaultsAndNoOpCommand() {
         if (qEnvironmentVariableIsSet("FLATPAK_ID")) {
             QSKIP("Test requires non-Flatpak environment");
         }
+        SystemIntegration sys;
+        QSignalSpy spy(&sys, &SystemIntegration::permissionStatusChanged);
+        QVERIFY(!sys.isFlatpak());
+        QVERIFY(sys.hasFlatpakSpawnPermission());
+        sys.checkPermissions();
+        QCOMPARE(spy.count(), 0);
+        sys.executeSystemCommand(QString());
+    }
+
+    void plexApiClient_validationErrorsAndReset() {
+        PlexApiClient api;
+        QSignalSpy reqFailed(&api, &PlexApiClient::requestFailed);
+        QSignalSpy playlistMut(&api, &PlexApiClient::playlistMutated);
+        QSignalSpy unmatched(&api, &PlexApiClient::itemUnmatched);
+        QSignalSpy matched(&api, &PlexApiClient::itemMatched);
+        QSignalSpy watched(&api, &PlexApiClient::itemWatchedStateChanged);
+
+        api.putEndpoint(QString(), QStringLiteral("tok"), QStringLiteral("/x"));
+        api.postEndpoint(QString(), QStringLiteral("tok"), QStringLiteral("/x"));
+        api.deleteEndpoint(QString(), QStringLiteral("tok"), QStringLiteral("/x"));
+        api.addToCollection(QStringLiteral("https://127.0.0.1:32400"), QStringLiteral("tok"), QStringLiteral(".."), QStringLiteral("1"));
+        api.createSmartCollection(QStringLiteral("https://127.0.0.1:32400"), QStringLiteral("tok"), QStringLiteral("T"), QStringLiteral("1"), QStringLiteral(".."), QStringLiteral("type=1"));
+        api.updateSmartCollection(QStringLiteral("https://127.0.0.1:32400"), QStringLiteral("tok"), QStringLiteral(".."), QStringLiteral("1"), QStringLiteral("type=1"));
+        QTRY_COMPARE(reqFailed.count(), 6);
+
+        const quint64 r1 = api.createAudioPlaylist(QString(), QStringLiteral("tok"), QStringLiteral("T"), QStringLiteral("1"));
+        const quint64 r2 = api.deletePlaylist(QStringLiteral("https://127.0.0.1:32400"), QStringLiteral("tok"), QStringLiteral(".."));
+        QTRY_COMPARE(playlistMut.count(), 2);
+        QCOMPARE(playlistMut[0][0].toULongLong(), r1);
+        QCOMPARE(playlistMut[0][1].toBool(), false);
+        QCOMPARE(playlistMut[1][0].toULongLong(), r2);
+        QCOMPARE(playlistMut[1][1].toBool(), false);
+
+        api.unmatchItem(QString(), QString(), QString());
+        api.matchItem(QString(), QString(), QString(), QString(), QString());
+        api.setWatchedState(QString(), QString(), QString(), true);
+        QCOMPARE(unmatched.count(), 1);
+        QCOMPARE(matched.count(), 1);
+        QCOMPARE(watched.count(), 1);
+
+        api.resetSession();
+        QVERIFY(api.currentServerUrl().isEmpty());
+        QVERIFY(api.currentServerToken().isEmpty());
+    }
+
+    void plexModel_listBasicsAndEmptyFetch() {
         PlexModel model;
-        QVERIFY(!model.isFlatpak());
-        QVERIFY(model.hasFlatpakSpawnPermission());
+        QSignalSpy failed(&model, &PlexModel::requestFailed);
+        QSignalSpy loaded(&model, &PlexModel::endpointLoaded);
+
+        QCOMPARE(model.rowCount(), 0);
+        QVERIFY(model.get(-1).isEmpty());
+        QVERIFY(model.get(0).isEmpty());
+
+        model.fetchEndpoint(QString(), QStringLiteral("tok"), QStringLiteral("/library/sections"));
+        QTRY_COMPARE(failed.count(), 1);
+        QTRY_COMPARE(loaded.count(), 1);
+        QCOMPARE(failed[0][0].toString(), QStringLiteral("fetchEndpoint"));
+        QCOMPARE(loaded[0][0].toBool(), true);
+
+        model.clear();
+        model.resetSession();
+        QCOMPARE(model.rowCount(), 0);
+        QVERIFY(model.currentServerUrl().isEmpty());
+        QVERIFY(model.currentServerToken().isEmpty());
     }
 };
 

@@ -67,25 +67,27 @@ TestCase {
 
     function test_plex_model_mutations_preserve_model_server_and_emit_smart_collection_updated() {
         var model = app.controller.libraryAllModel
+        var api = app.controller.apiClient
         verify(model !== null, "libraryAllModel should exist")
+        verify(api !== null, "apiClient should exist")
         model.fetchEndpoint("https://127.0.0.1:32400", "mocktoken", "/library/sections/1/all")
         compare(model.currentServerUrl, "https://127.0.0.1:32400")
         compare(model.currentServerToken, "mocktoken")
 
-        model.putEndpoint("https://other.invalid:32400", "other-token", "/noop")
-        model.postEndpoint("https://other.invalid:32400", "other-token", "/noop")
-        model.deleteEndpoint("https://other.invalid:32400", "other-token", "/noop")
-        model.addToCollection("https://other.invalid:32400", "other-token", "900", "100")
-        model.createSmartCollection("https://other.invalid:32400", "other-token", "Temp", "1", "1", "type=1")
-        model.updateSmartCollection("https://other.invalid:32400", "other-token", "900", "1", "type=1")
+        api.putEndpoint("https://other.invalid:32400", "other-token", "/noop")
+        api.postEndpoint("https://other.invalid:32400", "other-token", "/noop")
+        api.deleteEndpoint("https://other.invalid:32400", "other-token", "/noop")
+        api.addToCollection("https://other.invalid:32400", "other-token", "900", "100")
+        api.createSmartCollection("https://other.invalid:32400", "other-token", "Temp", "1", "1", "type=1")
+        api.updateSmartCollection("https://other.invalid:32400", "other-token", "900", "1", "type=1")
 
         compare(model.currentServerUrl, "https://127.0.0.1:32400", "Fire-and-forget mutations must not overwrite model currentServerUrl")
         compare(model.currentServerToken, "mocktoken", "Fire-and-forget mutations must not overwrite model currentServerToken")
 
         var spy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "smartCollectionUpdated" }', this)
-        spy.target = model
+        spy.target = api
         try {
-            model.updateSmartCollection("https://127.0.0.1:32400", "mocktoken", "900", "1", "type=1")
+            api.updateSmartCollection("https://127.0.0.1:32400", "mocktoken", "900", "1", "type=1")
             tryVerify(function() {
                 return spy.count >= 1
             }, 5000, "updateSmartCollection must emit smartCollectionUpdated on PUT success")
@@ -181,7 +183,7 @@ TestCase {
         spy.target = listener
         try {
             var genBefore = app._sseDetailsGen
-            app.controller.detailsModel.postEndpoint(
+            app.controller.apiClient.postEndpoint(
                 "https://127.0.0.1:32400",
                 "mocktoken",
                 "/tests/push_sse_event?event=timeline&itemID=p1&sectionID=3&state=5"
@@ -293,7 +295,7 @@ TestCase {
             cm.startExhaustiveProbe([{ protocol: "http", address: "primary.invalid", port: 32400, local: true }])
 
             fakeRoot = Qt.createQmlObject(
-                'import QtQuick; Item { property string serverUrl: "http://primary.invalid:32400"; property string token: "account-tok"; property var appSettings: QtObject { property string serverUrl: "http://primary.invalid:32400"; property string token: "account-tok" } property var controller: QtObject { property var connectionManager: null; property var detailsModel: null; property string currentServerUrl: ""; property string currentServerToken: ""; property string primaryToken: "primary-srv-tok" } }',
+                'import QtQuick; Item { property string serverUrl: "http://primary.invalid:32400"; property string token: "account-tok"; property var appSettings: QtObject { property string serverUrl: "http://primary.invalid:32400"; property string token: "account-tok" } property var controller: QtObject { property var connectionManager: null; property var apiClient: null; property string currentServerUrl: ""; property string currentServerToken: ""; property string primaryToken: "primary-srv-tok" } }',
                 this
             )
             fakeRoot.controller.connectionManager = cm
@@ -387,7 +389,7 @@ TestCase {
     }
 
     function test_fetch_item_details_failure_shows_toast_without_navigating() {
-        var dm = app.controller.detailsModel
+        var dm = app.controller.apiClient
         var failSpy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "requestFailed" }', this)
         var loadSpy = Qt.createQmlObject('import QtTest; SignalSpy { signalName: "itemDetailsLoaded" }', this)
         failSpy.target = dm
@@ -484,7 +486,7 @@ TestCase {
         var albumView = null
         try {
             fakeRoot = Qt.createQmlObject(
-                'import QtQuick; Item { property int fetchCount: 0; property string serverUrl: "https://127.0.0.1:32400"; property string token: "mocktoken"; property var appSettings: QtObject { property string serverUrl: "https://127.0.0.1:32400"; property string token: "mocktoken"; property int albumLayoutMode: 0 } property var controller: QtObject { property var detailsModel: null; property var connectionManager: QtObject { property string activeUrl: "https://127.0.0.1:32400"; property string token: "mocktoken"; function requestJson(method, url, token, cb) { rootObj.fetchCount++; if (cb) cb(JSON.stringify({ MediaContainer: { Metadata: [] } }), 200, ""); } } } id: rootObj }',
+                'import QtQuick; Item { property int fetchCount: 0; property string serverUrl: "https://127.0.0.1:32400"; property string token: "mocktoken"; property var appSettings: QtObject { property string serverUrl: "https://127.0.0.1:32400"; property string token: "mocktoken"; property int albumLayoutMode: 0 } property var controller: QtObject { property var apiClient: null; property var connectionManager: QtObject { property string activeUrl: "https://127.0.0.1:32400"; property string token: "mocktoken"; function requestJson(method, url, token, cb) { rootObj.fetchCount++; if (cb) cb(JSON.stringify({ MediaContainer: { Metadata: [] } }), 200, ""); } } } id: rootObj }',
                 this
             )
             albumView = Qt.createQmlObject('import "../src"; AlbumDetailsView { visible: false }', this)
@@ -503,11 +505,11 @@ TestCase {
             app.controller.connectionManager.token = "mocktoken"
             app.controller.connectionManager.startExhaustiveProbe([{ protocol: "https", address: "127.0.0.1", port: 32400, local: true }])
             var al1Json = JSON.stringify({ MediaContainer: { Metadata: [{ ratingKey: "al1", type: "album", title: "Mock Album", parentTitle: "Mock Artist" }] } })
-            app.controller.detailsModel.itemDetailsLoaded(al1Json)
+            app.controller.apiClient.itemDetailsLoaded(al1Json)
             tryVerify(function() { return liveAlbumView.tracksData !== null && liveAlbumView.tracksData.length > 0 }, 5000, "Initial album open should load tracks")
             liveAlbumView.tracksData = null
             app.currentTab = 0
-            app.controller.detailsModel.itemDetailsLoaded(al1Json)
+            app.controller.apiClient.itemDetailsLoaded(al1Json)
             tryVerify(function() { return liveAlbumView.tracksData !== null && liveAlbumView.tracksData.length > 0 }, 5000, "Re-opening same album with unchanged rawJson must refresh child tracks")
         } finally {
             if (albumView) albumView.destroy()
@@ -747,7 +749,7 @@ TestCase {
                 serverUrl: "https://127.0.0.1:32400",
                 appSettings: app.appSettings,
                 controller: {
-                    detailsModel: { currentServerUrl: "https://127.0.0.1:32400", currentServerToken: "mocktoken" },
+                    apiClient: { currentServerUrl: "https://127.0.0.1:32400", currentServerToken: "mocktoken" },
                     connectionManager: app.controller.connectionManager,
                     mutationError: function(msg) { app.controller.mutationError(msg) }
                 }
@@ -818,7 +820,7 @@ TestCase {
             },
             controller: {
                 sessionGen: 1,
-                detailsModel: { currentServerUrl: "https://127.0.0.1:32400", currentServerToken: "mocktoken" },
+                apiClient: { currentServerUrl: "https://127.0.0.1:32400", currentServerToken: "mocktoken" },
                 connectionManager: {
                     activeUrl: "https://127.0.0.1:32400",
                     token: "mocktoken",
@@ -896,7 +898,7 @@ TestCase {
                 appSettings: app.appSettings,
                 controller: {
                     sessionGen: 10,
-                    detailsModel: { currentServerUrl: "https://127.0.0.1:32400", currentServerToken: "mocktoken" },
+                    apiClient: { currentServerUrl: "https://127.0.0.1:32400", currentServerToken: "mocktoken" },
                     connectionManager: {
                         activeUrl: "https://127.0.0.1:32400",
                         token: "mocktoken",
@@ -916,7 +918,7 @@ TestCase {
                 appSettings: app.appSettings,
                 controller: {
                     sessionGen: app.controller.sessionGen,
-                    detailsModel: { currentServerUrl: "https://127.0.0.1:32400", currentServerToken: "mocktoken" },
+                    apiClient: { currentServerUrl: "https://127.0.0.1:32400", currentServerToken: "mocktoken" },
                     connectionManager: app.controller.connectionManager,
                     mutationError: function(msg) { app.controller.mutationError(msg) }
                 }

@@ -80,10 +80,13 @@ Item {
         id: m_allLibrariesModel
         onRequestFailed: function(op, status, err) { root.handleModelRequestFailed(op, status, err); }
     }
-    PlexModel {
+    PlexApiClient {
         connectionManager: root.connectionManager
-        id: m_detailsModel
+        id: m_apiClient
         onRequestFailed: function(op, status, err) { root.handleModelRequestFailed(op, status, err); }
+    }
+    SystemIntegration {
+        id: m_systemIntegration
     }
     PlexModel {
         connectionManager: root.connectionManager
@@ -111,7 +114,8 @@ Item {
     property alias collectionsModel: m_collectionsModel
     property alias collectionMoviesModel: m_collectionMoviesModel
     property alias allLibrariesModel: m_allLibrariesModel
-    property alias detailsModel: m_detailsModel
+    property alias apiClient: m_apiClient
+    property alias systemIntegration: m_systemIntegration
     property alias libraryRecentModel: m_libraryRecentlyAddedModel
     property alias libraryDeckModel: m_libraryContinueWatchingModel
     property alias libraryCollectionsModel: m_libraryCollectionsModel
@@ -350,8 +354,8 @@ Item {
     }
 
     function runHdrCommand(cmd) {
-        if (m_detailsModel && cmd !== "") {
-            m_detailsModel.executeSystemCommand(cmd);
+        if (m_systemIntegration && cmd !== "") {
+            m_systemIntegration.executeSystemCommand(cmd);
             hdrCommandExecuted(cmd)
         }
     }
@@ -458,7 +462,7 @@ Item {
             m_libraryAllModel,
             m_collectionsModel,
             m_collectionMoviesModel,
-            m_detailsModel
+            m_apiClient
         ];
         for (var mi = 0; mi < modelsToReset.length; mi++) {
             var m = modelsToReset[mi];

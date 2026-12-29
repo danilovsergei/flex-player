@@ -53,7 +53,6 @@ private:
     void scheduleReconnect();
     void pruneTrackedSessions();
 
-    QNetworkAccessManager m_networkManager;
     QNetworkReply *m_reply = nullptr;
     QTimer m_debounceTimer;
     QTimer m_reconnectTimer;

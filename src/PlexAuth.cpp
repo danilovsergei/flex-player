@@ -1,5 +1,6 @@
 #include "PlexAuth.h"
 #include "PlexJson.h"
+#include "PlexNetwork.h"
 #include <QNetworkRequest>
 #include <QUrlQuery>
 #include <QJsonDocument>
@@ -60,7 +61,7 @@ void PlexAuth::requestPin() {
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     request.setTransferTimeout(15000);
 
-    QNetworkReply *reply = m_manager.post(request, QByteArray());
+    QNetworkReply *reply = sharedPlexNetworkManager()->post(request, QByteArray());
     reply->setProperty("loginGen", m_loginGen);
     connect(reply, &QNetworkReply::finished, this, &PlexAuth::onPinRequested);
 }
@@ -127,7 +128,7 @@ void PlexAuth::pollPlex() {
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     request.setTransferTimeout(15000);
 
-    QNetworkReply *reply = m_manager.get(request);
+    QNetworkReply *reply = sharedPlexNetworkManager()->get(request);
     reply->setProperty("loginGen", m_loginGen);
     connect(reply, &QNetworkReply::finished, this, &PlexAuth::onPollFinished);
 }
@@ -190,7 +191,7 @@ void PlexAuth::fetchServers(const QString &token) {
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     request.setTransferTimeout(15000);
 
-    QNetworkReply *reply = m_manager.get(request);
+    QNetworkReply *reply = sharedPlexNetworkManager()->get(request);
     reply->setProperty("fetchServersGen", gen);
     m_activeServersReply = reply;
     connect(reply, &QNetworkReply::finished, this, &PlexAuth::onServersFetched);

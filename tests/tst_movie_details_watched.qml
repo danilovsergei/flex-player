@@ -19,13 +19,13 @@ TestCase {
     property var app
 
     function resetMockWatchedState() {
-        if (!app || !app.controller || !app.controller.detailsModel || !app.controller.connectionManager) {
+        if (!app || !app.controller || !app.controller.apiClient || !app.controller.connectionManager) {
             return
         }
         var resetConfirmed = false
         var checkInFlight = false
         var nonZeroChecks = 0
-        app.controller.detailsModel.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/reset_watched")
+        app.controller.apiClient.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/reset_watched")
         tryVerify(function() {
             if (resetConfirmed) return true
             if (!checkInFlight) {
@@ -40,7 +40,7 @@ TestCase {
                         } else {
                             nonZeroChecks++
                             if (nonZeroChecks === 5) {
-                                app.controller.detailsModel.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/reset_watched")
+                                app.controller.apiClient.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/reset_watched")
                             }
                         }
                     } catch (e) {
@@ -226,20 +226,20 @@ TestCase {
 
         // Leave Movie Details before a watched callback arrives: must not yank user back to tab 3
         app.currentTab = 0
-        app.controller.detailsModel.itemWatchedStateChanged("https://127.0.0.1:32400", "mocktoken", "101", true, true, "")
+        app.controller.apiClient.itemWatchedStateChanged("https://127.0.0.1:32400", "mocktoken", "101", true, true, "")
         wait(200)
         compare(app.currentTab, 0, "Stale watched success after leaving details must not yank user back to tab 3")
 
         // Return to Movie Details and simulate error from another server with same ratingKey
         app.currentTab = 3
         var errText = findChild(movieDetailsView, "detailsUnmatchError")
-        app.controller.detailsModel.itemWatchedStateChanged("https://other-server.example:32400", "other-token", "101", true, false, "HTTP 500: wrong server")
+        app.controller.apiClient.itemWatchedStateChanged("https://other-server.example:32400", "other-token", "101", true, false, "HTTP 500: wrong server")
         wait(100)
         verify(!errText.visible, "Watched error from a different server must not appear on current movie")
         compare(movieDetailsView.unmatchError, "")
 
         // Simulate error for a different ratingKey on the same server
-        app.controller.detailsModel.itemWatchedStateChanged("https://127.0.0.1:32400", "mocktoken", "999", true, false, "HTTP 500: wrong item")
+        app.controller.apiClient.itemWatchedStateChanged("https://127.0.0.1:32400", "mocktoken", "999", true, false, "HTTP 500: wrong item")
         wait(100)
         verify(!errText.visible, "Watched error for a different ratingKey on the same server must not appear on current movie")
         compare(movieDetailsView.unmatchError, "")

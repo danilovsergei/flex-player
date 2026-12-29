@@ -63,11 +63,11 @@ TestCase {
         verify(artistBackBtn !== null && albumBackBtn !== null);
 
         app.currentTab = 7;
-        app.controller.detailsModel.itemDetailsLoaded(detailsJson("artist", "ar1", "Artist One"));
+        app.controller.apiClient.itemDetailsLoaded(detailsJson("artist", "ar1", "Artist One"));
         compare(app.currentTab, 8);
         compare(app.previousTab, 7);
 
-        app.controller.detailsModel.itemDetailsLoaded(detailsJson("album", "al1", "Album One"));
+        app.controller.apiClient.itemDetailsLoaded(detailsJson("album", "al1", "Album One"));
         compare(app.currentTab, 9);
         compare(app.previousTab, 8);
 
@@ -89,19 +89,19 @@ TestCase {
         verify(artistBackBtn !== null && albumBackBtn !== null);
 
         app.currentTab = 7;
-        app.controller.detailsModel.itemDetailsLoaded(detailsJson("artist", "ar1", "Artist One"));
+        app.controller.apiClient.itemDetailsLoaded(detailsJson("artist", "ar1", "Artist One"));
         compare(app.currentTab, 8);
         compare(artistView.detailsData.ratingKey, "ar1");
 
         // Navigate Artist -> Artist (pushes Artist One onto in-view historyStack)
         app.openArtist("ar2", "", "");
-        app.controller.detailsModel.itemDetailsLoaded(detailsJson("artist", "ar2", "Artist Two"));
+        app.controller.apiClient.itemDetailsLoaded(detailsJson("artist", "ar2", "Artist Two"));
         compare(app.currentTab, 8);
         compare(artistView.historyStack.length, 1);
         compare(artistView.detailsData.ratingKey, "ar2");
 
         // Navigate Artist -> Album -> Back -> Artist (pops in-view historyStack) -> Back -> Music
-        app.controller.detailsModel.itemDetailsLoaded(detailsJson("album", "al2", "Album Two"));
+        app.controller.apiClient.itemDetailsLoaded(detailsJson("album", "al2", "Album Two"));
         compare(app.currentTab, 9);
 
         mouseClick(albumBackBtn);
@@ -132,7 +132,7 @@ TestCase {
         compare(app.currentTab, 2);
         compare(app.previousTab, 1);
 
-        app.controller.detailsModel.itemDetailsLoaded(detailsJson("movie", "m1", "Movie One"));
+        app.controller.apiClient.itemDetailsLoaded(detailsJson("movie", "m1", "Movie One"));
         compare(app.currentTab, 3);
         compare(app.previousTab, 2);
 
@@ -149,7 +149,7 @@ TestCase {
         compare(app.currentTab, 6);
         compare(app.previousTab, 0);
 
-        app.controller.detailsModel.itemDetailsLoaded(detailsJson("artist", "ar9", "Artist Nine"));
+        app.controller.apiClient.itemDetailsLoaded(detailsJson("artist", "ar9", "Artist Nine"));
         compare(app.currentTab, 8);
         compare(app.previousTab, 6);
 
@@ -160,8 +160,8 @@ TestCase {
         compare(app.currentTab, 0);
 
         // Jumping to root tab clears deep stack
-        app.controller.detailsModel.itemDetailsLoaded(detailsJson("artist", "ar10", "Artist Ten"));
-        app.controller.detailsModel.itemDetailsLoaded(detailsJson("album", "al10", "Album Ten"));
+        app.controller.apiClient.itemDetailsLoaded(detailsJson("artist", "ar10", "Artist Ten"));
+        app.controller.apiClient.itemDetailsLoaded(detailsJson("album", "al10", "Album Ten"));
         verify(app.tabHistory.length > 0);
         app.currentTab = 0;
         compare(app.tabHistory.length, 0);

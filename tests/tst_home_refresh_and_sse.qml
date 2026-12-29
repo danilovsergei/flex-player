@@ -46,7 +46,7 @@ TestCase {
 
     function setOnDeckMode(mode, expectedHasOverride, expectedCount) {
         var endpoint = mode === "reset" ? "/tests/reset_ondeck" : ("/tests/set_ondeck?mode=" + mode)
-        app.controller.detailsModel.postEndpoint("https://127.0.0.1:32400", "mocktoken", endpoint)
+        app.controller.apiClient.postEndpoint("https://127.0.0.1:32400", "mocktoken", endpoint)
 
         var confirmed = false
         var checkInFlight = false
@@ -65,7 +65,7 @@ TestCase {
                         } else {
                             checks++
                             if (checks === 5) {
-                                app.controller.detailsModel.postEndpoint("https://127.0.0.1:32400", "mocktoken", endpoint)
+                                app.controller.apiClient.postEndpoint("https://127.0.0.1:32400", "mocktoken", endpoint)
                             }
                         }
                     } catch (e) {
@@ -78,7 +78,7 @@ TestCase {
     }
 
     function pushSseEvent(queryString) {
-        app.controller.detailsModel.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/push_sse_event?" + queryString)
+        app.controller.apiClient.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/push_sse_event?" + queryString)
     }
 
     function waitForSseConnected() {
@@ -161,7 +161,7 @@ TestCase {
         if (app && app.controller && app.controller.notificationListener) {
             app.controller.notificationListener.disconnectFromServer()
         }
-        if (app && app.controller && app.controller.detailsModel && app.controller.connectionManager) {
+        if (app && app.controller && app.controller.apiClient && app.controller.connectionManager) {
             setOnDeckMode("reset", false, -1)
         }
     }
@@ -341,7 +341,7 @@ TestCase {
         // Server-side stream close triggers disconnect and automatic reconnect without manual connectToServer()
         connectedSpy.target = listener
         connectedSpy.clear()
-        app.controller.detailsModel.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/close_sse_clients")
+        app.controller.apiClient.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/close_sse_clients")
         tryVerify(function() { return connectedSpy.count >= 2 && listener.connected === true }, 5000, "Listener should disconnect and auto-reconnect after server-side close")
         waitForSseConnected()
     }
@@ -355,34 +355,34 @@ TestCase {
         notifSpy.clear()
 
         // Multi-line NotificationContainer with CRLF and missing event: header (type inferred from JSON)
-        app.controller.detailsModel.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/push_sse_scenario?name=multiline_container")
+        app.controller.apiClient.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/push_sse_scenario?name=multiline_container")
         tryVerify(function() { return refreshNeededSpy.count === 1 }, 5000, "Multi-line NotificationContainer should trigger playing refresh")
         compare(refreshNeededSpy.signalArguments[0][0], "playing")
 
         // Playing tick throttle: first fires, immediate repeat for same key is suppressed
         refreshNeededSpy.clear()
-        app.controller.detailsModel.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/push_sse_scenario?name=playing_tick")
+        app.controller.apiClient.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/push_sse_scenario?name=playing_tick")
         tryVerify(function() { return refreshNeededSpy.count === 1 }, 5000, "First playing tick should trigger refresh")
-        app.controller.detailsModel.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/push_sse_scenario?name=playing_tick")
+        app.controller.apiClient.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/push_sse_scenario?name=playing_tick")
         wait(250)
         compare(refreshNeededSpy.count, 1, "Repeated playing tick within 30s must be throttled")
 
         // Timeline filtering: non-library identifier and intermediate state=0 ignored
         refreshNeededSpy.clear()
-        app.controller.detailsModel.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/push_sse_scenario?name=timeline_other_id")
-        app.controller.detailsModel.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/push_sse_scenario?name=timeline_intermediate")
+        app.controller.apiClient.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/push_sse_scenario?name=timeline_other_id")
+        app.controller.apiClient.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/push_sse_scenario?name=timeline_intermediate")
         wait(250)
         compare(refreshNeededSpy.count, 0, "Non-library or intermediate timeline events must be ignored")
 
         // Timeline state=9 followed by playing within debounce window preserves 'timeline' reason
         refreshNeededSpy.clear()
-        app.controller.detailsModel.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/push_sse_scenario?name=timeline_then_playing")
+        app.controller.apiClient.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/push_sse_scenario?name=timeline_then_playing")
         tryVerify(function() { return refreshNeededSpy.count === 1 }, 5000, "Debounced batch should emit once")
         compare(refreshNeededSpy.signalArguments[0][0], "timeline")
 
         // Oversized newline-delimited data: lines (>1 MiB without blank line) are dropped without crashing/emitting
         notifSpy.clear()
-        app.controller.detailsModel.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/push_sse_scenario?name=oversized_data_lines")
+        app.controller.apiClient.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/push_sse_scenario?name=oversized_data_lines")
         wait(300)
         compare(notifSpy.count, 0, "Oversized frame across newline-delimited data: lines must be dropped")
         verify(listener.connected, "Listener should remain connected after dropping oversized frame")
@@ -399,7 +399,7 @@ TestCase {
         var allCountBefore = app.controller.libraryAllModel.rowCount()
 
         // Primary library timeline refresh refetches recent model without clearing libraryAllModel
-        app.controller.detailsModel.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/push_sse_scenario?name=timeline_missing_state")
+        app.controller.apiClient.postEndpoint("https://127.0.0.1:32400", "mocktoken", "/tests/push_sse_scenario?name=timeline_missing_state")
         wait(250)
         compare(app.controller.libraryAllModel.rowCount(), allCountBefore, "SSE timeline refresh must not clear libraryAllModel")
 

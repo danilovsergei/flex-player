@@ -49,7 +49,6 @@ private slots:
 private:
     static constexpr int kMaxPollAttempts = 100; // ~5 minutes at 3s intervals
 
-    QNetworkAccessManager m_manager;
     QTimer m_pollTimer;
     QString m_pinId;
     QString m_pinCode;

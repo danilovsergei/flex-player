@@ -140,9 +140,9 @@ Popup {
                 }
                 onClicked: {
                     var ep = root.resolveEndpoint();
-                    if (!ep || !root.appCtrl || !root.appCtrl.libraryAllModel) return;
+                    if (!ep || !root.appCtrl || !root.appCtrl.apiClient) return;
                     var ids = root.getFilteredIdsFn ? root.getFilteredIdsFn() : "";
-                    root.appCtrl.libraryAllModel.addToCollection(ep.url, ep.token, model.ratingKey, ids);
+                    root.appCtrl.apiClient.addToCollection(ep.url, ep.token, model.ratingKey, ids);
                     root.close();
                     reloadTimer.start();
                 }
@@ -161,9 +161,9 @@ Popup {
             text: "Create Collection: " + collectionSearchInput.text
             onClicked: {
                 var ep = root.resolveEndpoint();
-                if (!ep || !root.appCtrl || !root.appCtrl.libraryAllModel) return;
+                if (!ep || !root.appCtrl || !root.appCtrl.apiClient) return;
                 var ids = root.getFilteredIdsFn ? root.getFilteredIdsFn() : "";
-                root.appCtrl.libraryAllModel.putEndpoint(
+                root.appCtrl.apiClient.putEndpoint(
                     ep.url,
                     ep.token,
                     "/library/sections/" + root.appCtrl.currentLibraryId + "/all?type=" + (root.appCtrl.currentLibraryType === "show" ? "2" : "1") + "&id=" + ids + "&collection[0].tag.tag=" + encodeURIComponent(collectionSearchInput.text)
@@ -190,7 +190,7 @@ Popup {
     }
 
     Connections {
-        target: root.appCtrl ? root.appCtrl.libraryAllModel : null
+        target: root.appCtrl ? root.appCtrl.apiClient : null
         function onSmartCollectionCreated() {
             root.reloadCollections()
         }

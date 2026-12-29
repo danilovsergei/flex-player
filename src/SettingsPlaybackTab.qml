@@ -8,7 +8,7 @@ ColumnLayout {
     spacing: 20
 
     property var appSettings: null
-    property var collectionsModel: null
+    property var systemIntegration: null
     signal runHdrCommandRequested(string command)
 
     Text { text: "Playback Configuration"; color: "white"; font.pixelSize: 32; font.bold: true; Layout.bottomMargin: 10 }
@@ -18,14 +18,14 @@ ColumnLayout {
         objectName: "hdrEnableCheckbox"
         text: "Automatically Toggle system HDR on HDR movie playback"
         checked: root.appSettings ? root.appSettings.autoToggleHdr : false
-        enabled: !!(root.collectionsModel && (!root.collectionsModel.isFlatpak || root.collectionsModel.hasFlatpakSpawnPermission))
+        enabled: !!(root.systemIntegration && (!root.systemIntegration.isFlatpak || root.systemIntegration.hasFlatpakSpawnPermission))
         onCheckedChanged: {
             if (root.appSettings) root.appSettings.autoToggleHdr = checked
         }
     }
 
     ColumnLayout {
-        visible: !!(root.collectionsModel && root.collectionsModel.isFlatpak && !root.collectionsModel.hasFlatpakSpawnPermission)
+        visible: !!(root.systemIntegration && root.systemIntegration.isFlatpak && !root.systemIntegration.hasFlatpakSpawnPermission)
         spacing: 5
         Layout.fillWidth: true
         Text {

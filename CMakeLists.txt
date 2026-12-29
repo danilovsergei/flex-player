@@ -34,6 +34,9 @@ qt_add_qml_module(flex_plex
     OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/flex/plex
     SOURCES
         src/PlexJson.cpp src/PlexJson.h
+        src/PlexNetwork.cpp src/PlexNetwork.h
+        src/PlexApiClient.cpp src/PlexApiClient.h
+        src/SystemIntegration.cpp src/SystemIntegration.h
         src/PlexModel.cpp src/PlexModel.h
         src/PlexAuth.cpp src/PlexAuth.h
         src/PlexConnectionManager.cpp src/PlexConnectionManager.h
