@@ -115,7 +115,7 @@ Item {
                             sourceSize.width: 18
                             sourceSize.height: 18
                             fillMode: Image.PreserveAspectFit
-                            source: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 18 18' fill='none'><path d='M9 2.5A6.5 6.5 0 1 1 2.5 9' stroke='%23E5A00D' stroke-width='2.4' stroke-linecap='round'/></svg>"
+                            source: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 18 18' fill='none'><path d='M9 2.5A6.5 6.5 0 1 1 2.5 9' stroke='" + encodeURIComponent(Theme.accent) + "' stroke-width='2.4' stroke-linecap='round'/></svg>"
                         }
 
                         RotationAnimation {

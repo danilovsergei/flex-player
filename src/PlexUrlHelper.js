@@ -170,25 +170,9 @@ function refreshMediaUrlToken(mediaUrl, serverListJson, fallbackServerUrl, fallb
         }
         if (!matched && Array.isArray(srv.connections)) {
             for (var j = 0; j < srv.connections.length; j++) {
-                var c = srv.connections[j];
-                if (!c) continue;
-                if (c.uri && extractOrigin(c.uri) === origin) {
+                if (connectionMatchesOrigin(srv.connections[j], origin, hostPort)) {
                     matched = true;
                     break;
-                }
-                if (c.uri) {
-                    var sanitized = sanitizePlexDirectUrl(c.uri, c.address, c.port);
-                    if (sanitized !== "" && extractOrigin(sanitized) === origin) {
-                        matched = true;
-                        break;
-                    }
-                }
-                if (c.address) {
-                    var connPort = (c.port !== undefined && c.port !== null && c.port !== "") ? c.port : 32400;
-                    if ((c.address + ":" + connPort).toLowerCase() === hostPort) {
-                        matched = true;
-                        break;
-                    }
                 }
             }
         }
@@ -207,6 +191,26 @@ function refreshMediaUrlToken(mediaUrl, serverListJson, fallbackServerUrl, fallb
         return replacePlexToken(s, fallbackToken);
     }
     return s;
+}
+
+function connectionMatchesOrigin(conn, targetOrigin, targetHostPort) {
+    if (!conn) return false;
+    if (conn.uri && extractOrigin(conn.uri) === targetOrigin) {
+        return true;
+    }
+    if (conn.uri) {
+        var sanitized = sanitizePlexDirectUrl(conn.uri, conn.address, conn.port);
+        if (sanitized !== "" && extractOrigin(sanitized) === targetOrigin) {
+            return true;
+        }
+    }
+    if (conn.address && conn.address !== "") {
+        var connPort = (conn.port !== undefined && conn.port !== null && conn.port !== "") ? conn.port : 32400;
+        if ((conn.address + ":" + connPort).toLowerCase() === targetHostPort) {
+            return true;
+        }
+    }
+    return false;
 }
 
 function isOwnedServer(serverObj) {

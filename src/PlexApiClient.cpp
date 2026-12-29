@@ -488,8 +488,8 @@ void PlexApiClient::fetchItemDetails(const QString &serverUrl, const QString &to
         const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const bool statusOk = (httpStatus >= 200 && httpStatus < 300);
         if (reply->error() == QNetworkReply::NoError && statusOk) {
-            if (m_detailsServerUrl != serverUrl || m_detailsToken != token) {
-                m_detailsServerUrl = serverUrl;
+            if (m_detailsServerUrl != effectiveUrl || m_detailsToken != token) {
+                m_detailsServerUrl = effectiveUrl;
                 m_detailsToken = token;
                 emit currentServerUrlChanged();
             }

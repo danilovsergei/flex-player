@@ -135,19 +135,8 @@ TestCase {
         cm.syncServers(JSON.stringify(withServerC), "global")
         verify(cm.getServer("ServerC") !== null, "ServerC should exist when enabled")
         cm.syncServers(JSON.stringify(removedServers), "global")
+        verify(cm.getServer("ServerA") !== null)
         verify(cm.getServer("ServerC") === null, "Enabled ServerC should be pruned when omitted from syncServers")
-
-        var settingsWindow = findChild(app, "settingsWindow")
-        verify(settingsWindow !== null, "settingsWindow should exist")
-        verify(typeof settingsWindow.isPrivateIpv4 === "function", "settingsWindow.isPrivateIpv4 should exist")
-        compare(settingsWindow.isPrivateIpv4("10.0.0.5"), true)
-        compare(settingsWindow.isPrivateIpv4("192.168.1.2"), true)
-        compare(settingsWindow.isPrivateIpv4("172.16.0.1"), true)
-        compare(settingsWindow.isPrivateIpv4("172.31.255.254"), true)
-        compare(settingsWindow.isPrivateIpv4("172.15.0.1"), false)
-        compare(settingsWindow.isPrivateIpv4("172.32.0.1"), false)
-        compare(settingsWindow.isPrivateIpv4("203.0.113.8"), false)
-        compare(settingsWindow.isPrivateIpv4(""), false)
     }
 
     function test_clear_pending_sse_refresh_cancels_debounced_notification() {

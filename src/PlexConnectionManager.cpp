@@ -275,9 +275,9 @@ static QString buildProbeUrl(const QVariantMap &conn) {
 
 void PlexServerNode::startProbe(const QVariantList &connections) {
     qDebug() << "[PlexServerNode]" << m_name << "startProbe called. m_isResolving:" << m_isResolving;
+    m_lastConnections = connections;
     if (m_isResolving) return;
 
-    m_lastConnections = connections;
     setIsResolving(true);
     m_pendingReplies = 0;
     ++m_probeGen;
@@ -678,7 +678,11 @@ void PlexConnectionManager::requestJson(const QString &method, const QString &ur
         const QString err = !validVerb
             ? QStringLiteral("Unsupported HTTP method: %1").arg(method)
             : QStringLiteral("Invalid request URL: %1").arg(qurl.toString(QUrl::RemoveQuery | QUrl::RemoveUserInfo));
-        QMetaObject::invokeMethod(this, [cb = callback, err]() mutable {
+        const quint64 sessionGen = m_sessionGen;
+        QMetaObject::invokeMethod(this, [this, sessionGen, cb = callback, err]() mutable {
+            if (sessionGen != m_sessionGen) {
+                return;
+            }
             invokeJsonCallback(cb, QString(), 0, err);
         }, Qt::QueuedConnection);
         return;

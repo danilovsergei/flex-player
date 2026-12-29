@@ -56,9 +56,9 @@ FlexMainTestCase {
         verify(folderIcon !== null && folderIcon.text === "+", "Icon should be + again");
 
         // 3. Context menu add to playlist recursively
-        musicView._isLoadingPlaylist = true;
+        musicView.playlistQueue._isLoadingPlaylist = true;
         playlistModel.clear();
-        musicView._isLoadingPlaylist = false;
+        musicView.playlistQueue._isLoadingPlaylist = false;
         tryCompare(playlistView, "count", 0, 2000);
 
         mouseClick(folderNode, folderNode.width / 2, folderNode.height / 2, Qt.RightButton);
@@ -72,17 +72,17 @@ FlexMainTestCase {
         tryVerify(function() { return playlistView.count === 3; }, 5000, "Playlist should recursively populate from context menu API crawler");
 
         // 4. Drag and drop directory (Emulated via direct DropArea action)
-        musicView._isLoadingPlaylist = true;
+        musicView.playlistQueue._isLoadingPlaylist = true;
         playlistModel.clear();
-        musicView._isLoadingPlaylist = false;
+        musicView.playlistQueue._isLoadingPlaylist = false;
         tryCompare(playlistView, "count", 0, 2000);
         playlistQueueView.recursivelyAddFolder("500");
         tryVerify(function() { return playlistView.count === 3; }, 5000, "Playlist should populate after directory drag and drop");
 
         // 5. Drag and drop single song
-        musicView._isLoadingPlaylist = true;
+        musicView.playlistQueue._isLoadingPlaylist = true;
         playlistModel.clear();
-        musicView._isLoadingPlaylist = false;
+        musicView.playlistQueue._isLoadingPlaylist = false;
         var songData = {"title": "Track 1", "album": "Album 1", "artist": "Artist 1", "mediaUrl": "/test/url", "duration": 300000, "isSelected": false, "ratingKey": "tr1"};
         playlistModel.insert(0, songData);
         tryVerify(function() { return playlistView.count === 1; }, 5000, "Playlist should have 1 song after single song drag and drop");
@@ -179,50 +179,50 @@ FlexMainTestCase {
         playlistView.forceActiveFocus();
         playlistView.currentIndex = 0;
 
-        musicView._isLoadingPlaylist = true;
+        musicView.playlistQueue._isLoadingPlaylist = true;
         playlistModel.append({"title": "Multi 1", "mediaUrl": "m1", "duration": 100, "isSelected": false, "album": "", "artist": "", "ratingKey": ""});
         playlistModel.append({"title": "Multi 2", "mediaUrl": "m2", "duration": 100, "isSelected": false, "album": "", "artist": "", "ratingKey": ""});
         playlistModel.append({"title": "Multi 3", "mediaUrl": "m3", "duration": 100, "isSelected": false, "album": "", "artist": "", "ratingKey": ""});
-        musicView._isLoadingPlaylist = false;
+        musicView.playlistQueue._isLoadingPlaylist = false;
         tryCompare(playlistModel, "count", 5, 2000);
 
         var countBeforeMulti = playlistModel.count;
         playlistView.currentIndex = 2;
 
         // Shift+Down
-        musicView.triggerShortcut("Shift+Down");
+        musicView.playlistQueue.triggerShortcut("Shift+Down");
         tryCompare(playlistView, "currentIndex", 3, 2000);
         verify(playlistModel.get(2).isSelected === true, "Item 2 should be selected");
         verify(playlistModel.get(3).isSelected === true, "Item 3 should be selected");
 
         // Shift+Up
-        musicView.triggerShortcut("Shift+Up");
+        musicView.playlistQueue.triggerShortcut("Shift+Up");
         tryCompare(playlistView, "currentIndex", 2, 2000);
         verify(playlistModel.get(2).isSelected === true, "Item 2 should remain selected");
         verify(playlistModel.get(3).isSelected === false, "Item 3 should be unselected when moving back up with Shift+Up");
 
         // Delete selected
-        musicView.triggerShortcut("Delete");
+        musicView.playlistQueue.triggerShortcut("Delete");
         tryCompare(playlistModel, "count", countBeforeMulti - 1, 5000, "Should delete the 1 remaining selected item after Shift+Up unselected item 3");
 
         // Test normal Up/Down navigation (clears selection)
         playlistView.currentIndex = 0;
-        musicView.triggerShortcut("Down");
+        musicView.playlistQueue.triggerShortcut("Down");
         tryCompare(playlistView, "currentIndex", 1, 2000, "Down shortcut should move to index 1");
         verify(playlistModel.get(0).isSelected === false && playlistModel.get(1).isSelected === false, "Normal down should clear selection");
 
-        musicView.triggerShortcut("Up");
+        musicView.playlistQueue.triggerShortcut("Up");
         tryCompare(playlistView, "currentIndex", 0, 2000, "Up shortcut should move to index 0");
 
         // Test PlayPause shortcut
-        musicView.triggerShortcut("PlayPause");
+        musicView.playlistQueue.triggerShortcut("PlayPause");
         tryVerify(function() { return mpvObj.paused === false; }, 3000, "PlayPause shortcut should start playback");
-        musicView.triggerShortcut("PlayPause");
+        musicView.playlistQueue.triggerShortcut("PlayPause");
         tryVerify(function() { return mpvObj.paused === true; }, 3000, "PlayPause shortcut should pause playback");
 
         // Ctrl+A
         var countBeforeCtrlA = playlistView.count;
-        musicView.triggerShortcut("Ctrl+A");
+        musicView.playlistQueue.triggerShortcut("Ctrl+A");
         tryVerify(function() {
             return playlistModel.get(0).isSelected === true && playlistModel.get(countBeforeCtrlA - 1).isSelected === true;
         }, 2000, "Ctrl+A should select all items");
@@ -275,7 +275,7 @@ FlexMainTestCase {
         detailsDialog.close();
 
         // Delete all using Delete shortcut
-        musicView.triggerShortcut("Delete");
+        musicView.playlistQueue.triggerShortcut("Delete");
         tryVerify(function() { return playlistView.count === 0; }, 5000, "Playlist should be empty after Ctrl+A and Delete shortcut");
 
         mpvObj.command(["stop"]);
@@ -299,9 +299,9 @@ FlexMainTestCase {
             return savedData !== "[]" && savedData !== "";
         }, 5000, "Playlist data should be saved to appSettings");
 
-        musicView._isLoadingPlaylist = true;
+        musicView.playlistQueue._isLoadingPlaylist = true;
         playlistModel.clear();
-        musicView._isLoadingPlaylist = false;
+        musicView.playlistQueue._isLoadingPlaylist = false;
         tryCompare(playlistView, "count", 0, 2000, "Playlist should be empty before load");
 
         playlistQueueView.loadPlaylist();
@@ -328,11 +328,11 @@ FlexMainTestCase {
         var playlistModel = playlistView.model;
         verify(playlistModel !== null, "playlistModel must exist");
 
-        musicView._isLoadingPlaylist = true;
+        musicView.playlistQueue._isLoadingPlaylist = true;
         playlistModel.clear();
         playlistModel.append({"title": "Test 1", "mediaUrl": "url1", "duration": 1000, "isSelected": false, "ratingKey": "t1"});
         playlistModel.append({"title": "Test 2", "mediaUrl": "url2", "duration": 1000, "isSelected": false, "ratingKey": "t2"});
-        musicView._isLoadingPlaylist = false;
+        musicView.playlistQueue._isLoadingPlaylist = false;
         tryCompare(playlistModel, "count", 2, 2000);
 
         var repeatIconImg = findChild(repeatBtn, "repeatIconImg");
@@ -355,35 +355,35 @@ FlexMainTestCase {
         tryCompare(mainWindow.appSettings, "musicRepeatMode", 0, 2000, "Clicking toggles to Repeat Off");
 
         // Off, end of track 0 -> goes to 1
-        musicView.playTrackAtIndex(0);
-        tryCompare(musicView, "currentlyPlayingIndex", 0, 2000);
+        musicView.playlistQueue.playTrackAtIndex(0);
+        tryCompare(musicView.playlistQueue, "currentlyPlayingIndex", 0, 2000);
         playlistQueueView.mediaEndedHandler();
         tryCompare(playlistView, "currentIndex", 1, 2000, "Off state auto-advances to next track");
 
         // Off, end of track 1 -> stops
-        musicView.playTrackAtIndex(1);
-        tryCompare(musicView, "currentlyPlayingIndex", 1, 2000);
+        musicView.playlistQueue.playTrackAtIndex(1);
+        tryCompare(musicView.playlistQueue, "currentlyPlayingIndex", 1, 2000);
         playlistQueueView.mediaEndedHandler();
-        tryCompare(musicView, "currentlyPlayingMediaUrl", "", 2000, "Off state stops at end of playlist");
+        tryCompare(musicView.playlistQueue, "currentlyPlayingMediaUrl", "", 2000, "Off state stops at end of playlist");
 
         // Repeat All, end of track 1 -> loops to 0
         mainWindow.appSettings.musicRepeatMode = 1;
-        musicView.playTrackAtIndex(1);
-        tryCompare(musicView, "currentlyPlayingIndex", 1, 2000);
+        musicView.playlistQueue.playTrackAtIndex(1);
+        tryCompare(musicView.playlistQueue, "currentlyPlayingIndex", 1, 2000);
         playlistQueueView.mediaEndedHandler();
         tryCompare(playlistView, "currentIndex", 0, 2000, "Repeat All loops back to index 0");
 
         // Repeat One, end of track 0 -> stays on 0
         mainWindow.appSettings.musicRepeatMode = 2;
-        musicView.playTrackAtIndex(0);
-        tryCompare(musicView, "currentlyPlayingIndex", 0, 2000);
+        musicView.playlistQueue.playTrackAtIndex(0);
+        tryCompare(musicView.playlistQueue, "currentlyPlayingIndex", 0, 2000);
         playlistQueueView.mediaEndedHandler();
         tryCompare(playlistView, "currentIndex", 0, 2000, "Repeat One replays the same track");
 
         mainWindow.appSettings.musicRepeatMode = 0;
-        musicView._isLoadingPlaylist = true;
+        musicView.playlistQueue._isLoadingPlaylist = true;
         playlistModel.clear();
-        musicView._isLoadingPlaylist = false;
+        musicView.playlistQueue._isLoadingPlaylist = false;
     }
 
     function test_96s_duplicate_highlight() {
@@ -398,30 +398,30 @@ FlexMainTestCase {
         var playlistModel = playlistView.model;
         verify(playlistModel !== null, "playlistModel must exist");
 
-        musicView._isLoadingPlaylist = true;
+        musicView.playlistQueue._isLoadingPlaylist = true;
         playlistModel.clear();
         playlistModel.append({"title": "Dupe Track", "mediaUrl": "url_dupe", "duration": 1000, "isSelected": false, "ratingKey": "dupe1"});
         playlistModel.append({"title": "Dupe Track", "mediaUrl": "url_dupe", "duration": 1000, "isSelected": false, "ratingKey": "dupe1"});
-        musicView._isLoadingPlaylist = false;
+        musicView.playlistQueue._isLoadingPlaylist = false;
 
         tryVerify(function() { return playlistView.itemAtIndex(0) !== null && playlistView.itemAtIndex(1) !== null; }, 5000, "Both duplicate delegates must render");
 
-        musicView.playTrackAtIndex(0);
-        tryCompare(musicView, "currentlyPlayingIndex", 0, 2000, "currentlyPlayingIndex should be 0");
+        musicView.playlistQueue.playTrackAtIndex(0);
+        tryCompare(musicView.playlistQueue, "currentlyPlayingIndex", 0, 2000, "currentlyPlayingIndex should be 0");
 
         var item0 = playlistView.itemAtIndex(0);
         var item1 = playlistView.itemAtIndex(1);
         verify(item0.isPlayingTrack === true, "Item 0 should be marked as playing");
         verify(item1.isPlayingTrack === false, "Item 1 should NOT be marked as playing despite matching mediaUrl");
 
-        musicView.playTrackAtIndex(1);
-        tryCompare(musicView, "currentlyPlayingIndex", 1, 2000, "currentlyPlayingIndex should be 1");
+        musicView.playlistQueue.playTrackAtIndex(1);
+        tryCompare(musicView.playlistQueue, "currentlyPlayingIndex", 1, 2000, "currentlyPlayingIndex should be 1");
         verify(item0.isPlayingTrack === false, "Item 0 should no longer be playing");
         verify(item1.isPlayingTrack === true, "Item 1 should now be marked as playing");
 
-        musicView._isLoadingPlaylist = true;
+        musicView.playlistQueue._isLoadingPlaylist = true;
         playlistModel.clear();
-        musicView._isLoadingPlaylist = false;
+        musicView.playlistQueue._isLoadingPlaylist = false;
         playlistQueueView.mediaEndedHandler();
     }
 
@@ -433,11 +433,11 @@ FlexMainTestCase {
         var playlistView = findChild(playlistQueueView, "musicPlaylistView");
         var playlistModel = playlistView.model;
 
-        musicView._isLoadingPlaylist = true;
+        musicView.playlistQueue._isLoadingPlaylist = true;
         playlistModel.clear();
         playlistModel.append({"title": "Dummy 1", "mediaUrl": "/app/tests/dummy1.mkv", "duration": 60000, "isSelected": false, "ratingKey": "t1"});
         playlistModel.append({"title": "Dummy 2", "mediaUrl": "/app/tests/dummy2.mkv", "duration": 60000, "isSelected": false, "ratingKey": "t2"});
-        musicView._isLoadingPlaylist = false;
+        musicView.playlistQueue._isLoadingPlaylist = false;
 
         tryVerify(function() { return playlistView.itemAtIndex(0) !== null; }, 5000, "track delegate 0 must exist");
         var trackDel = playlistView.itemAtIndex(0);
@@ -471,11 +471,11 @@ FlexMainTestCase {
         var playlistView = findChild(playlistQueueView, "musicPlaylistView");
         var playlistModel = playlistView.model;
 
-        musicView._isLoadingPlaylist = true;
+        musicView.playlistQueue._isLoadingPlaylist = true;
         playlistModel.clear();
         playlistModel.append({"title": "Dummy 1", "mediaUrl": "/app/tests/dummy1.mkv", "duration": 60000, "isSelected": false, "ratingKey": "t1"});
         playlistModel.append({"title": "Dummy 2", "mediaUrl": "/app/tests/dummy2.mkv", "duration": 60000, "isSelected": false, "ratingKey": "t2"});
-        musicView._isLoadingPlaylist = false;
+        musicView.playlistQueue._isLoadingPlaylist = false;
         tryVerify(function() { return playlistView.itemAtIndex(1) !== null; }, 5000);
 
         playlistView.forceActiveFocus();
@@ -506,11 +506,11 @@ FlexMainTestCase {
         var playlistView = findChild(playlistQueueView, "musicPlaylistView");
         var playlistModel = playlistView.model;
 
-        musicView._isLoadingPlaylist = true;
+        musicView.playlistQueue._isLoadingPlaylist = true;
         playlistModel.clear();
         playlistModel.append({"title": "Dummy 1", "mediaUrl": "/app/tests/dummy1.mkv", "duration": 60000, "isSelected": false, "ratingKey": "t1"});
         playlistModel.append({"title": "Dummy 2", "mediaUrl": "/app/tests/dummy2.mkv", "duration": 60000, "isSelected": false, "ratingKey": "t2"});
-        musicView._isLoadingPlaylist = false;
+        musicView.playlistQueue._isLoadingPlaylist = false;
         tryVerify(function() { return playlistView.itemAtIndex(0) !== null; }, 5000);
 
         playlistView.forceActiveFocus();
@@ -544,9 +544,9 @@ FlexMainTestCase {
 
         var mpvObject = findChild(playerView, "mpvObject");
         try {
-            musicView._isLoadingPlaylist = true;
+            musicView.playlistQueue._isLoadingPlaylist = true;
             playlistModel.clear();
-            musicView._isLoadingPlaylist = false;
+            musicView.playlistQueue._isLoadingPlaylist = false;
 
             musicView.enqueueAndPlayTreeTrack({
                 nodeId: "rk_tree_42",
@@ -579,22 +579,22 @@ FlexMainTestCase {
         tryCompare(musicView, "visible", true, 5000, "MusicBrowserView must be visible on AppTabs.Music");
 
         try {
-            musicView._isLoadingPlaylist = true;
+            musicView.playlistQueue._isLoadingPlaylist = true;
             playlistModel.clear();
             playlistModel.append({"title": "Track 0", "mediaUrl": "url0", "duration": 1000, "isSelected": false, "ratingKey": "t0"});
             playlistModel.append({"title": "Track 1", "mediaUrl": "url1", "duration": 1000, "isSelected": false, "ratingKey": "t1"});
             playlistModel.append({"title": "Track 2", "mediaUrl": "url2", "duration": 1000, "isSelected": false, "ratingKey": "t2"});
-            musicView._isLoadingPlaylist = false;
+            musicView.playlistQueue._isLoadingPlaylist = false;
 
             mainWindow.appSettings.musicRepeatMode = 0; // Off
-            musicView.playTrackAtIndex(0);
+            musicView.playlistQueue.playTrackAtIndex(0);
             tryCompare(playlistQueueView, "currentlyPlayingIndex", 0, 2000);
             playlistView.currentIndex = 2;
             playlistQueueView.mediaEndedHandler();
             compare(playlistQueueView.currentlyPlayingIndex, 1, "Repeat Off must advance from playing index 0 to 1, not selection index 2");
 
             mainWindow.appSettings.musicRepeatMode = 2; // Repeat One
-            musicView.playTrackAtIndex(0);
+            musicView.playlistQueue.playTrackAtIndex(0);
             tryCompare(playlistQueueView, "currentlyPlayingIndex", 0, 2000);
             playlistView.currentIndex = 2;
             playlistQueueView.mediaEndedHandler();
@@ -602,9 +602,9 @@ FlexMainTestCase {
         } finally {
             if (mpvObject) mpvObject.command(["stop"]);
             mainWindow.appSettings.musicRepeatMode = 0;
-            musicView._isLoadingPlaylist = true;
+            musicView.playlistQueue._isLoadingPlaylist = true;
             playlistModel.clear();
-            musicView._isLoadingPlaylist = false;
+            musicView.playlistQueue._isLoadingPlaylist = false;
         }
     }
 }

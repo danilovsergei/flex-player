@@ -142,25 +142,9 @@ ColumnLayout {
                     var isThisServer = false;
                     if (activeOrigin !== "" && modelData.connections) {
                         for (var k = 0; k < modelData.connections.length; k++) {
-                            var conn = modelData.connections[k];
-                            if (!conn) continue;
-                            if (conn.uri && PlexUrlHelper.extractOrigin(conn.uri) === activeOrigin) {
+                            if (PlexUrlHelper.connectionMatchesOrigin(modelData.connections[k], activeOrigin, activeHostPort)) {
                                 isThisServer = true;
                                 break;
-                            }
-                            if (conn.uri) {
-                                var sanitizedConn = PlexUrlHelper.sanitizePlexDirectUrl(conn.uri, conn.address, conn.port);
-                                if (sanitizedConn !== "" && PlexUrlHelper.extractOrigin(sanitizedConn) === activeOrigin) {
-                                    isThisServer = true;
-                                    break;
-                                }
-                            }
-                            if (conn.address && conn.address !== "") {
-                                var connPort = (conn.port !== undefined && conn.port !== null && conn.port !== "") ? conn.port : 32400;
-                                if ((conn.address + ":" + connPort).toLowerCase() === activeHostPort) {
-                                    isThisServer = true;
-                                    break;
-                                }
                             }
                         }
                     }

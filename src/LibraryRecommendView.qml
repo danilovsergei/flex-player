@@ -94,53 +94,17 @@ Item {
                         visible: continueWatchingListLib.count > 0
                     }
 
-                    Item {
+                    PosterRailList {
+                        id: continueWatchingListLib
                         Layout.fillWidth: true
                         Layout.preferredHeight: 330
                         Layout.leftMargin: 20
-                        visible: continueWatchingListLib.count > 0
-
-                        ListView {
-                            id: continueWatchingListLib
-                            objectName: "continueWatchingListLib"
-                            anchors.fill: parent
-                            orientation: ListView.Horizontal
-                            spacing: 20
-                            model: root.continueWatchingModel
-                            delegate: root.movieDelegate
-                            clip: true
-                            interactive: false
-                            Behavior on contentX { NumberAnimation { duration: 300; easing.type: Easing.InOutQuad } }
-                            onWidthChanged: {
-                                if (width > 0 && model) {
-                                    var m = model;
-                                    model = null;
-                                    model = m;
-                                }
-                            }
-                        }
-                        
-                        HoverHandler { id: cwLibHover }
-                        Rectangle {
-                            anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom; width: 50
-                            color: cwLibLeftHover.hovered ? Theme.scrimDark : Theme.scrimMedium
-                            visible: continueWatchingListLib.contentX > 0
-                            opacity: cwLibHover.hovered ? 1.0 : 0.0
-                            Behavior on opacity { NumberAnimation { duration: 200 } }
-                            Text { anchors.centerIn: parent; text: "❮"; color: cwLibLeftHover.hovered ? root.plexOrange : Theme.textPrimary; font.pixelSize: 32; font.bold: true }
-                            HoverHandler { id: cwLibLeftHover }
-                            MouseArea { anchors.fill: parent; onClicked: continueWatchingListLib.contentX = Math.max(0, continueWatchingListLib.contentX - 880) }
-                        }
-                        Rectangle {
-                            anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom; width: 50
-                            color: cwLibRightHover.hovered ? Theme.scrimDark : Theme.scrimMedium
-                            visible: continueWatchingListLib.contentWidth > continueWatchingListLib.width && continueWatchingListLib.contentX < (continueWatchingListLib.contentWidth - continueWatchingListLib.width)
-                            opacity: cwLibHover.hovered ? 1.0 : 0.0
-                            Behavior on opacity { NumberAnimation { duration: 200 } }
-                            Text { anchors.centerIn: parent; text: "❯"; color: cwLibRightHover.hovered ? root.plexOrange : Theme.textPrimary; font.pixelSize: 32; font.bold: true }
-                            HoverHandler { id: cwLibRightHover }
-                            MouseArea { anchors.fill: parent; onClicked: continueWatchingListLib.contentX = Math.min(continueWatchingListLib.contentWidth - continueWatchingListLib.width, continueWatchingListLib.contentX + 880) }
-                        }
+                        visible: count > 0
+                        listObjectName: "continueWatchingListLib"
+                        model: root.continueWatchingModel
+                        delegate: root.movieDelegate
+                        accentColor: root.plexOrange
+                        forceLayoutOnWidthChange: true
                     }
 
                     Text {
@@ -152,53 +116,17 @@ Item {
                         visible: recentlyAddedListLib.count > 0
                     }
 
-                    Item {
+                    PosterRailList {
+                        id: recentlyAddedListLib
                         Layout.fillWidth: true
                         Layout.preferredHeight: 330
                         Layout.leftMargin: 20
-                        visible: recentlyAddedListLib.count > 0
-
-                        ListView {
-                            id: recentlyAddedListLib
-                            objectName: "recentlyAddedListLib"
-                            anchors.fill: parent
-                            orientation: ListView.Horizontal
-                            spacing: 20
-                            model: root.recentlyAddedModel
-                            delegate: root.movieDelegate
-                            clip: true
-                            interactive: false
-                            Behavior on contentX { NumberAnimation { duration: 300; easing.type: Easing.InOutQuad } }
-                            onWidthChanged: {
-                                if (width > 0 && model) {
-                                    var m = model;
-                                    model = null;
-                                    model = m;
-                                }
-                            }
-                        }
-                        
-                        HoverHandler { id: raLibHover }
-                        Rectangle {
-                            anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom; width: 50
-                            color: raLibLeftHover.hovered ? Theme.scrimDark : Theme.scrimMedium
-                            visible: recentlyAddedListLib.contentX > 0
-                            opacity: raLibHover.hovered ? 1.0 : 0.0
-                            Behavior on opacity { NumberAnimation { duration: 200 } }
-                            Text { anchors.centerIn: parent; text: "❮"; color: raLibLeftHover.hovered ? root.plexOrange : Theme.textPrimary; font.pixelSize: 32; font.bold: true }
-                            HoverHandler { id: raLibLeftHover }
-                            MouseArea { anchors.fill: parent; onClicked: recentlyAddedListLib.contentX = Math.max(0, recentlyAddedListLib.contentX - 880) }
-                        }
-                        Rectangle {
-                            anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom; width: 50
-                            color: raLibRightHover.hovered ? Theme.scrimDark : Theme.scrimMedium
-                            visible: recentlyAddedListLib.contentWidth > recentlyAddedListLib.width && recentlyAddedListLib.contentX < (recentlyAddedListLib.contentWidth - recentlyAddedListLib.width)
-                            opacity: raLibHover.hovered ? 1.0 : 0.0
-                            Behavior on opacity { NumberAnimation { duration: 200 } }
-                            Text { anchors.centerIn: parent; text: "❯"; color: raLibRightHover.hovered ? root.plexOrange : Theme.textPrimary; font.pixelSize: 32; font.bold: true }
-                            HoverHandler { id: raLibRightHover }
-                            MouseArea { anchors.fill: parent; onClicked: recentlyAddedListLib.contentX = Math.min(recentlyAddedListLib.contentWidth - recentlyAddedListLib.width, recentlyAddedListLib.contentX + 880) }
-                        }
+                        visible: count > 0
+                        listObjectName: "recentlyAddedListLib"
+                        model: root.recentlyAddedModel
+                        delegate: root.movieDelegate
+                        accentColor: root.plexOrange
+                        forceLayoutOnWidthChange: true
                     }
                     
                     Item { Layout.preferredHeight: 20 }

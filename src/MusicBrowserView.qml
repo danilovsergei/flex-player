@@ -32,12 +32,12 @@ Item {
         rootApp: root.rootApp
         appCtrl: root.appCtrl
         appSettings: root.appSettings
-        onLoadPlexPlaylistsRequested: root.loadPlexPlaylists()
+        onLoadPlexPlaylistsRequested: playlistQueue.loadPlexPlaylists()
         onRecursivelyAddFolderRequested: function(folderId, insertIndex) {
-            root.recursivelyAddFolder(folderId, insertIndex);
+            playlistQueue.recursivelyAddFolder(folderId, insertIndex);
         }
         onAddPlexPlaylistRequested: function(playlistId, insertIndex) {
-            root.addPlexPlaylist(playlistId, insertIndex);
+            playlistQueue.addPlexPlaylist(playlistId, insertIndex);
         }
     }
 
@@ -49,14 +49,8 @@ Item {
 
     ListModel { id: treeModel }
     property int leftViewMode: 0
-    property alias plexPlaylistsModel: playlistQueue.plexPlaylistsModel
-    property alias treeListView: musicSidebarPanel.treeListView
-    property alias plexPlaylistsListView: musicSidebarPanel.plexPlaylistsListView
-    function loadPlexPlaylists() { playlistQueue.loadPlexPlaylists(); }
-    property alias currentlyPlayingMediaUrl: playlistQueue.currentlyPlayingMediaUrl
-    property alias currentlyPlayingIndex: playlistQueue.currentlyPlayingIndex
-    property alias _isLoadingPlaylist: playlistQueue._isLoadingPlaylist
-    function playTrackAtIndex(idx) { playlistQueue.playTrackAtIndex(idx); }
+    property alias playlistQueue: playlistQueue
+    property alias musicSidebarPanel: musicSidebarPanel
 
     function refreshRecommendedRails() {
         if (musicRecommendedTab && typeof musicRecommendedTab.refreshRails === "function") {
@@ -67,7 +61,7 @@ Item {
     function refreshRealtime(reason) {
         refreshRecommendedRails();
         if (reason === "timeline" || root.leftViewMode === 1) {
-            loadPlexPlaylists();
+            playlistQueue.loadPlexPlaylists();
         }
     }
 
@@ -89,13 +83,10 @@ Item {
         if (root.leftViewMode === 0 && appCtrl && appCtrl.currentLibraryId !== "") {
             loadFolder(appCtrl.currentLibraryId, "", 0, -1, "");
         } else if (root.leftViewMode === 1) {
-            loadPlexPlaylists();
+            playlistQueue.loadPlexPlaylists();
         }
         refreshRecommendedRails();
     }
-    function deleteSelectedItems() { playlistQueue.deleteSelectedItems(); }
-    function triggerShortcut(name) { playlistQueue.triggerShortcut(name); }
-    function recursivelyAddFolder(id, idx) { playlistQueue.recursivelyAddFolder(id, idx); }
 
     function fetchAsync(endpoint, callback) {
         var ep = PlexDetailsHelper.resolveLibraryEndpoint(appCtrl, appSettings);
@@ -240,9 +231,9 @@ Item {
             _expandRetries = 0;
             var node = treeModel.get(foundIdx);
             if (_expandPathIndex === _pathToExpand.length - 1) {
-                treeListView.currentIndex = foundIdx;
-                treeListView.positionViewAtIndex(foundIdx, ListView.Center);
-                treeListView.forceActiveFocus();
+                musicSidebarPanel.treeListView.currentIndex = foundIdx;
+                musicSidebarPanel.treeListView.positionViewAtIndex(foundIdx, ListView.Center);
+                musicSidebarPanel.treeListView.forceActiveFocus();
                 if (root.rootApp) {
                     root.rootApp.currentTab = AppTabs.Music; // Ensure tab is active
                 }
@@ -268,12 +259,6 @@ Item {
             _expandTimer.start();
         }
     }
-    function addPlexPlaylist(id, idx) { playlistQueue.addPlexPlaylist(id, idx); }
-    function getQueueRatingKeys() { return playlistQueue.getQueueRatingKeys(); }
-    function saveQueueAsNewPlaylist(title) { playlistQueue.saveQueueAsNewPlaylist(title); }
-    function replacePlaylistWithQueue(id) { playlistQueue.replacePlaylistWithQueue(id); }
-    function appendQueueToPlaylist(id) { playlistQueue.appendQueueToPlaylist(id); }
-    
     property int _treeLoadGen: 0
     property int _locateGen: 0
     property var _folderLoadGens: ({})
@@ -443,8 +428,8 @@ Item {
             leftViewMode: root.leftViewMode
             onLeftViewModeRequested: function(mode) {
                 root.leftViewMode = mode;
-                if (mode === 1 && plexPlaylistsModel.count === 0) {
-                    root.loadPlexPlaylists();
+                if (mode === 1 && playlistQueue.plexPlaylistsModel.count === 0) {
+                    playlistQueue.loadPlexPlaylists();
                 }
             }
             onFolderToggled: function(rowIndex, expanded, parentId, depth, nodeId) {

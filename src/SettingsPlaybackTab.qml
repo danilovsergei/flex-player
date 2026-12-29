@@ -72,7 +72,7 @@ ColumnLayout {
         TextField {
             id: hdrEnableCommand
             objectName: "hdrEnableCommand"
-            text: root.appSettings ? (root.appSettings.hdrEnableCommand || "kscreen-doctor output.DP-1.hdr.enable") : "kscreen-doctor output.DP-1.hdr.enable"
+            text: root.appSettings ? (root.appSettings.hdrEnableCommand || "kscreen-doctor output.DP-1.hdr.enable output.DP-1.wcg.enable") : "kscreen-doctor output.DP-1.hdr.enable output.DP-1.wcg.enable"
             color: Theme.textPrimary
             font.pixelSize: 16
             Layout.fillWidth: true
@@ -110,7 +110,7 @@ ColumnLayout {
         TextField {
             id: hdrDisableCommand
             objectName: "hdrDisableCommand"
-            text: root.appSettings ? (root.appSettings.hdrDisableCommand || "kscreen-doctor output.DP-1.hdr.disable") : "kscreen-doctor output.DP-1.hdr.disable"
+            text: root.appSettings ? (root.appSettings.hdrDisableCommand || "kscreen-doctor output.DP-1.hdr.disable output.DP-1.wcg.disable") : "kscreen-doctor output.DP-1.hdr.disable output.DP-1.wcg.disable"
             color: Theme.textPrimary
             font.pixelSize: 16
             Layout.fillWidth: true

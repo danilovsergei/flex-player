@@ -30,9 +30,9 @@ FlexMainTestCase {
         mouseClick(folderNode);
         tryVerify(function() { return treeView.count > initialCount; }, 5000, "Tree should expand");
 
-        musicView._isLoadingPlaylist = true;
+        musicView.playlistQueue._isLoadingPlaylist = true;
         playlistModel.clear();
-        musicView._isLoadingPlaylist = false;
+        musicView.playlistQueue._isLoadingPlaylist = false;
 
         tryVerify(function() { return treeView.itemAtIndex(2) !== null; }, 5000, "Track node must exist");
         var trackNode = treeView.itemAtIndex(2);
@@ -86,9 +86,9 @@ FlexMainTestCase {
         mouseClick(folderNode);
         tryVerify(function() { return treeView.count > initialCount; }, 5000, "Tree should expand");
 
-        musicView._isLoadingPlaylist = true;
+        musicView.playlistQueue._isLoadingPlaylist = true;
         playlistModel.clear();
-        musicView._isLoadingPlaylist = false;
+        musicView.playlistQueue._isLoadingPlaylist = false;
 
         tryVerify(function() { return treeView.itemAtIndex(2) !== null; }, 5000, "Track node must exist");
         var trackNode = treeView.itemAtIndex(2);
@@ -196,7 +196,7 @@ FlexMainTestCase {
         verify(musicView !== null, "MusicBrowserView was null");
 
         musicView.leftViewMode = 1;
-        musicView.loadPlexPlaylists();
+        musicView.playlistQueue.loadPlexPlaylists();
 
         var plexPlaylistsView = findChild(musicView, "plexPlaylistsListView");
         var playlistQueueView = findChild(musicView, "playlistQueueView");
@@ -248,7 +248,7 @@ FlexMainTestCase {
         verify(musicView !== null, "MusicBrowserView was null");
 
         musicView.leftViewMode = 1;
-        musicView.loadPlexPlaylists();
+        musicView.playlistQueue.loadPlexPlaylists();
 
         var plexPlaylistsView = findChild(musicView, "plexPlaylistsListView");
         var playlistQueueView = findChild(musicView, "playlistQueueView");
@@ -364,10 +364,10 @@ FlexMainTestCase {
         var treeView = findChild(musicView, "musicTreeView");
         tryVerify(function() { return treeView && treeView.count > 0; }, 5000, "Music tree should load root folders initially");
 
-        musicView._isLoadingPlaylist = true;
+        musicView.playlistQueue._isLoadingPlaylist = true;
         playlistModel.clear();
         playlistModel.append({"title": "Test Track", "mediaUrl": "test", "duration": 100, "isSelected": false, "ratingKey": "603"});
-        musicView._isLoadingPlaylist = false;
+        musicView.playlistQueue._isLoadingPlaylist = false;
 
         tryVerify(function() { return playlistView.itemAtIndex(0) !== null; }, 5000, "track delegate 0 must exist");
         var trackDel = playlistView.itemAtIndex(0);

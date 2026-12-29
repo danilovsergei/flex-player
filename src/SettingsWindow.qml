@@ -77,10 +77,6 @@ Rectangle {
         }
     }
 
-    function isPrivateIpv4(addr) {
-        return PlexUrlHelper.isPrivateIpv4(addr);
-    }
-
     Component.onCompleted: {
         if (settingsWindow._hostAppSettings && settingsWindow._hostAppSettings.token && settingsWindow._hostAppSettings.token !== "") {
             settingsWindow.requestServers(settingsWindow._hostAppSettings.token, false, false);

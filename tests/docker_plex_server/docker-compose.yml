@@ -1,9 +1,9 @@
-version: "3"
 services:
   plex-test:
     image: lscr.io/linuxserver/plex:latest
     container_name: plex-test-server
-    network_mode: host
+    ports:
+      - "32401:32400"
     environment:
       - PUID=1000
       - PGID=1000

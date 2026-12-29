@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Theme.js" as Theme
+import "PlexUrlHelper.js" as PlexUrlHelper
 
 Popup {
     id: matchDialog
@@ -32,8 +33,7 @@ Popup {
         if (s.indexOf("http://") === 0 || s.indexOf("https://") === 0) {
             return s;
         }
-        var sep = s.indexOf("?") === -1 ? "?" : "&";
-        return serverUrl + s + sep + "X-Plex-Token=" + encodeURIComponent(serverToken);
+        return PlexUrlHelper.appendPlexToken(serverUrl + s, serverToken);
     }
 
     function openForMovie(sUrl, sToken, rk, initialTitle, initialYear, initThumb) {

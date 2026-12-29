@@ -2,7 +2,7 @@ import flex.plex 1.0
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import "PlexUrlHelper.js" as PlexUrlHelper
+import "PlexDetailsHelper.js" as PlexDetailsHelper
 import "Theme.js" as Theme
 
 Popup {
@@ -15,17 +15,7 @@ Popup {
     property string loadError: ""
 
     function resolveEndpoint() {
-        if (!root.appCtrl) return null;
-        var cm = root.appCtrl.connectionManager || null;
-        var cmUrl = cm ? cm.activeUrl : "";
-        var primaryUrl = cmUrl !== "" ? cmUrl : (root.appSet ? root.appSet.serverUrl : "");
-        var primaryToken = PlexUrlHelper.resolvePrimaryToken(cm, root.appSet);
-        return PlexUrlHelper.resolveServerEndpoint(
-            root.appCtrl.currentServerUrl,
-            root.appCtrl.currentServerToken,
-            primaryUrl,
-            primaryToken
-        );
+        return PlexDetailsHelper.resolveLibraryEndpoint(root.appCtrl, root.appSet);
     }
 
     function reloadCollections() {

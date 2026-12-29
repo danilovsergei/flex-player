@@ -12,6 +12,7 @@ compile_commands.json
 
 # Flatpak
 .flatpak-builder/
+build-dir/
 repo/
 flex-player.flatpak
 

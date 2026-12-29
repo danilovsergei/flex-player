@@ -197,7 +197,8 @@ TestCase {
         }
         verify(uri !== "", "Shared server must have a connection URI");
         
-        request.open("GET", uri + "/library/sections?X-Plex-Token=" + sharedServer.accessToken, false);
+        request.open("GET", uri + "/library/sections", false);
+        request.setRequestHeader("X-Plex-Token", sharedServer.accessToken);
         request.setRequestHeader("Accept", "application/json");
         request.send();
         
@@ -270,7 +271,7 @@ TestCase {
         var mUrl = (movieData.serverUrl !== undefined && movieData.serverUrl !== "") ? movieData.serverUrl : sharedServer.connections[0].uri;
         var mToken = (movieData.serverToken !== undefined && movieData.serverToken !== "") ? movieData.serverToken : sharedServer.accessToken;
         
-        console.log("Calling fetchItemDetails with URL: " + mUrl + " Token: " + mToken + " ratingKey: " + movieData.ratingKey);
+        console.log("Calling fetchItemDetails with URL: " + mUrl + " ratingKey: " + movieData.ratingKey);
         app.controller.apiClient.fetchItemDetails(mUrl, mToken, movieData.ratingKey)
         app.currentTab = 3
         
@@ -351,7 +352,7 @@ TestCase {
         var mUrl = (movieData.serverUrl !== undefined && movieData.serverUrl !== "") ? movieData.serverUrl : sharedButton.mServerUrl;
         var mToken = (movieData.serverToken !== undefined && movieData.serverToken !== "") ? movieData.serverToken : sharedButton.mServerToken;
         
-        console.log("Calling fetchItemDetails for page test with URL: " + mUrl + " Token: " + mToken + " ratingKey: " + movieData.ratingKey);
+        console.log("Calling fetchItemDetails for page test with URL: " + mUrl + " ratingKey: " + movieData.ratingKey);
         app.controller.apiClient.fetchItemDetails(mUrl, mToken, movieData.ratingKey)
         app.currentTab = 3
         

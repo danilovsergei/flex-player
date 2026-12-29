@@ -21,7 +21,7 @@ FlexMainTestCase {
 
         // 1. Toggle to Playlists
         musicView.leftViewMode = 1;
-        musicView.loadPlexPlaylists();
+        musicView.playlistQueue.loadPlexPlaylists();
 
         var listModel = plexPlaylistsView.model;
         verify(listModel !== null, "Playlists model should not be null");
@@ -43,7 +43,7 @@ FlexMainTestCase {
 
         musicView.leftViewMode = 0;
         musicView.leftViewMode = 1;
-        musicView.loadPlexPlaylists();
+        musicView.playlistQueue.loadPlexPlaylists();
 
         var plexPlaylistsView = findChild(musicView, "plexPlaylistsListView");
         tryVerify(function() { return plexPlaylistsView.model && plexPlaylistsView.model.count > 0; }, 5000, "Playlists should load");
@@ -53,9 +53,9 @@ FlexMainTestCase {
         var playlistView = findChild(playlistQueueView, "musicPlaylistView");
         var playlistModel = playlistView.model;
 
-        musicView._isLoadingPlaylist = true;
+        musicView.playlistQueue._isLoadingPlaylist = true;
         playlistModel.clear();
-        musicView._isLoadingPlaylist = false;
+        musicView.playlistQueue._isLoadingPlaylist = false;
 
         var plItem0 = null;
         tryVerify(function() {
@@ -85,18 +85,18 @@ FlexMainTestCase {
         var playlistModel = playlistView.model;
 
         musicView.leftViewMode = 1;
-        musicView.loadPlexPlaylists();
+        musicView.playlistQueue.loadPlexPlaylists();
 
         var listModel = plexPlaylistsView.model;
         tryVerify(function() { return listModel && listModel.count > 0; }, 5000, "Playlists should load");
 
-        musicView._isLoadingPlaylist = true;
+        musicView.playlistQueue._isLoadingPlaylist = true;
         playlistModel.clear();
-        musicView._isLoadingPlaylist = false;
+        musicView.playlistQueue._isLoadingPlaylist = false;
 
         // Test the DropArea action logic directly (QTest internal drag-and-drop limitation in headless QML)
         var mockDragData = {"title": listModel.get(0).title, "isPlexPlaylist": true, "ratingKey": listModel.get(0).ratingKey};
-        musicView.addPlexPlaylist(mockDragData.ratingKey, playlistModel.count);
+        musicView.playlistQueue.addPlexPlaylist(mockDragData.ratingKey, playlistModel.count);
 
         tryCompare(playlistModel, "count", 2, 5000, "Drag and drop should have added 2 tracks to the main playlist");
         verify(playlistModel.get(0).title === "Playlist Track 1", "First track matched");
@@ -167,11 +167,11 @@ FlexMainTestCase {
         var playlistView = findChild(playlistQueueView, "musicPlaylistView");
         var playlistModel = playlistView.model;
 
-        musicView._isLoadingPlaylist = true;
+        musicView.playlistQueue._isLoadingPlaylist = true;
         playlistModel.clear();
         playlistModel.append({"title": "Test 1", "mediaUrl": "test", "duration": 100, "isSelected": false, "ratingKey": "t1"});
         playlistModel.append({"title": "Test 2", "mediaUrl": "test", "duration": 100, "isSelected": false, "ratingKey": "t2"});
-        musicView._isLoadingPlaylist = false;
+        musicView.playlistQueue._isLoadingPlaylist = false;
         tryCompare(playlistModel, "count", 2, 2000);
 
         var saveQueueBtn = findChild(musicView, "saveQueueBtn");
@@ -181,7 +181,7 @@ FlexMainTestCase {
         var saveQueueDialog = findChild(musicView, "saveQueueDialog");
         verify(saveQueueDialog !== null, "saveQueueDialog must exist");
 
-        musicView.loadPlexPlaylists();
+        musicView.playlistQueue.loadPlexPlaylists();
         saveQueueDialog.open();
         tryCompare(saveQueueDialog, "opened", true, 5000, "Dialog should be open");
 
@@ -189,7 +189,7 @@ FlexMainTestCase {
         verify(playlistNameInput !== null, "playlistNameInput must exist");
 
         playlistNameInput.text = "New UI Test Playlist";
-        musicView.saveQueueAsNewPlaylist(playlistNameInput.text);
+        musicView.playlistQueue.saveQueueAsNewPlaylist(playlistNameInput.text);
         saveQueueDialog.close();
         tryCompare(saveQueueDialog, "opened", false, 5000, "Dialog should close after creating");
 
@@ -239,11 +239,11 @@ FlexMainTestCase {
         var playlistView = findChild(playlistQueueView, "musicPlaylistView");
         var playlistModel = playlistView.model;
 
-        musicView._isLoadingPlaylist = true;
+        musicView.playlistQueue._isLoadingPlaylist = true;
         playlistModel.clear();
         playlistModel.append({"title": "Test 1", "mediaUrl": "test", "duration": 100, "isSelected": false, "ratingKey": "t1"});
         playlistModel.append({"title": "Test 2", "mediaUrl": "test", "duration": 100, "isSelected": false, "ratingKey": "t2"});
-        musicView._isLoadingPlaylist = false;
+        musicView.playlistQueue._isLoadingPlaylist = false;
 
         tryVerify(function() { return playlistView.itemAtIndex(0) !== null; }, 5000, "track delegate 0 must exist");
         var trackDel = playlistView.itemAtIndex(0);
@@ -329,10 +329,10 @@ FlexMainTestCase {
         var playlistView = findChild(playlistQueueView, "musicPlaylistView");
         var playlistModel = playlistView.model;
 
-        musicView._isLoadingPlaylist = true;
+        musicView.playlistQueue._isLoadingPlaylist = true;
         playlistModel.clear();
         playlistModel.append({"title": "Test 1", "mediaUrl": "test", "duration": 100, "isSelected": false, "ratingKey": "t1"});
-        musicView._isLoadingPlaylist = false;
+        musicView.playlistQueue._isLoadingPlaylist = false;
 
         tryVerify(function() { return playlistView.itemAtIndex(0) !== null; }, 5000, "track delegate 0 must exist");
         var trackDel = playlistView.itemAtIndex(0);
