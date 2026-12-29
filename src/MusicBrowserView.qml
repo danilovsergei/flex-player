@@ -633,7 +633,7 @@ Item {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 60
-            color: "#1a1a1a"
+            color: Theme.bgSurface
             
             Row {
                 anchors.verticalCenter: parent.verticalCenter
@@ -694,6 +694,10 @@ Item {
             SplitView {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                handle: Rectangle {
+                    implicitWidth: 1
+                    color: SplitHandle.hovered || SplitHandle.pressed ? Theme.accent : Theme.border
+                }
         
         MusicLibrarySidebarPanel {
             id: musicSidebarPanel
@@ -770,26 +774,35 @@ Item {
     Item {
         id: globalOverlay
         anchors.fill: parent
-        z: 999
+        z: 998
         property var activeDragItem: null
-        
+
+        function syncDragVisualPosition() {
+            if (!globalOverlay.activeDragItem) {
+                globalDragVisual.x = 0;
+                globalDragVisual.y = 0;
+                return;
+            }
+            var pt = globalOverlay.activeDragItem.mapToItem(globalOverlay, 0, 0);
+            globalDragVisual.x = pt.x;
+            globalDragVisual.y = pt.y;
+        }
+
+        onActiveDragItemChanged: syncDragVisualPosition()
+
+        Connections {
+            target: globalOverlay.activeDragItem
+            function onXChanged() { globalOverlay.syncDragVisualPosition() }
+            function onYChanged() { globalOverlay.syncDragVisualPosition() }
+        }
+
         Rectangle {
             id: globalDragVisual
             objectName: "globalDragVisual"
             visible: globalOverlay.activeDragItem !== null && globalOverlay.activeDragItem.Drag.active
             width: globalOverlay.activeDragItem ? globalOverlay.activeDragItem.width : 0
             height: globalOverlay.activeDragItem ? globalOverlay.activeDragItem.height : 0
-            x: {
-                if (!globalOverlay.activeDragItem) return 0;
-                var dummyX = globalOverlay.activeDragItem.x;
-                return globalOverlay.activeDragItem.mapToItem(globalOverlay, 0, 0).x;
-            }
-            y: {
-                if (!globalOverlay.activeDragItem) return 0;
-                var dummyY = globalOverlay.activeDragItem.y;
-                return globalOverlay.activeDragItem.mapToItem(globalOverlay, 0, 0).y;
-            }
-            color: playlistQueue.playlistDropArea.containsDrag ? "#2E8B57" : "#aa0000"
+            color: playlistQueue.playlistDropArea.containsDrag ? Theme.success : Theme.danger
             opacity: 0.9
             radius: 4
             
@@ -798,8 +811,8 @@ Item {
                 anchors.margins: 10
                 
                 Text {
-                    text: globalOverlay.activeDragItem ? globalOverlay.activeDragItem.dragData.title : ""
-                    color: "white"
+                    text: (globalOverlay.activeDragItem && globalOverlay.activeDragItem.dragData) ? globalOverlay.activeDragItem.dragData.title : ""
+                    color: Theme.textOnAccent
                     font.bold: true
                     font.pixelSize: 16
                     Layout.fillWidth: true
@@ -807,7 +820,7 @@ Item {
                 }
                 Text {
                     text: playlistQueue.playlistDropArea.containsDrag ? "➕" : "❌"
-                    color: "white"
+                    color: Theme.textOnAccent
                     font.pixelSize: 20
                     font.bold: true
                 }

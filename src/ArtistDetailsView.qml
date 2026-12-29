@@ -96,7 +96,7 @@ Item {
     Rectangle {
         id: topBar
         height: 60
-        color: "#1A1A1A"
+        color: Theme.bgSurface
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
@@ -198,7 +198,7 @@ Item {
                             }
                             Text {
                                 text: detailsData && detailsData.Country && detailsData.Country.length > 0 ? detailsData.Country[0].tag : ""
-                                color: "#CCCCCC"
+                                color: Theme.textSecondary
                                 font.pixelSize: 16
                                 Layout.fillWidth: true
                                 wrapMode: Text.Wrap
@@ -218,7 +218,7 @@ Item {
                             }
                             Text {
                                 text: detailsData && detailsData.Style ? detailsData.Style.map(function(s){ return s.tag }).join(" • ") : ""
-                                color: "#CCCCCC"
+                                color: Theme.textSecondary
                                 font.pixelSize: 16
                                 Layout.fillWidth: true
                                 wrapMode: Text.Wrap
@@ -248,7 +248,7 @@ Item {
                                 Text {
                                     id: emptyStars
                                     text: "★★★★★"
-                                    color: "#444444"
+                                    color: Theme.border
                                     font.pixelSize: 18
                                 }
                                 Item {
@@ -293,7 +293,7 @@ Item {
                     CopyableText {
                         objectName: "artistDetailsSummary"
                         text: detailsData && detailsData.summary ? detailsData.summary : ""
-                        color: "#CCCCCC"
+                        color: Theme.textSecondary
                         font.pixelSize: 16
                         wrapMode: TextEdit.Wrap
                         Layout.fillWidth: true

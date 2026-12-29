@@ -102,14 +102,15 @@ ColumnLayout {
                 width: posterScrollSpeedSlider.availableWidth
                 height: implicitHeight
                 radius: 3
-                color: "#2e2e2e"
+                color: Theme.bgElevated
                 border.width: 1
-                border.color: posterScrollSpeedSlider.enabled ? "#6B6B6B" : "#4A4A4A"
+                border.color: posterScrollSpeedSlider.enabled ? Theme.textMuted : Theme.border
                 Rectangle {
                     width: posterScrollSpeedSlider.visualPosition * parent.width
                     height: parent.height
                     radius: 3
-                    color: posterScrollSpeedSlider.enabled ? Theme.accent : "#7A6230"
+                    color: Theme.accent
+                    opacity: posterScrollSpeedSlider.enabled ? 1.0 : 0.45
                 }
             }
             handle: Rectangle {
@@ -118,9 +119,10 @@ ColumnLayout {
                 implicitWidth: 18
                 implicitHeight: 18
                 radius: 9
-                color: !posterScrollSpeedSlider.enabled ? "#7A6230" : (posterScrollSpeedSlider.pressed ? "white" : Theme.accent)
+                color: posterScrollSpeedSlider.pressed ? "white" : Theme.accent
+                opacity: posterScrollSpeedSlider.enabled ? 1.0 : 0.45
                 border.width: posterScrollSpeedSlider.visualFocus ? 2 : (posterScrollSpeedSlider.hovered ? 1.5 : 0)
-                border.color: posterScrollSpeedSlider.visualFocus ? "white" : "#F5D07A"
+                border.color: posterScrollSpeedSlider.visualFocus ? "white" : Theme.accentHover
             }
         }
         Text {
@@ -137,7 +139,7 @@ ColumnLayout {
     Text {
         objectName: "posterScrollSpeedHintText"
         text: "Controls mouse wheel speed (" + Math.round(posterScrollSpeedSlider.value * (root.appSettings ? root.appSettings.wheelNotchSeconds : 0.2)) + " px/notch) and touchpad scroll scaling across library, details, and music views, plus Up/Down key hold speed on poster views (default: " + (root.appSettings ? root.appSettings.defaultPosterScrollSpeed : 1200) + " px/s)."
-        color: "#9A9A9A"
+        color: Theme.textMuted
         font.pixelSize: 13
         wrapMode: Text.Wrap
         Layout.fillWidth: true

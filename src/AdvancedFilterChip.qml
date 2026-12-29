@@ -29,7 +29,7 @@ Rectangle {
     width: rowLayout.implicitWidth + 30
     radius: 20
     color: Theme.bgSelected
-    border.color: "#555"
+    border.color: Theme.borderStrong
     border.width: 1
 
     property var stringFields: [
@@ -274,7 +274,7 @@ Rectangle {
                 padding: 0
                 background: Rectangle {
                     color: "black"
-                    border.color: "#555"
+                    border.color: Theme.borderStrong
                     radius: 4
                 }
                 
@@ -332,7 +332,7 @@ Rectangle {
         Rectangle {
             width: 1
             height: 20
-            color: "#666"
+            color: Theme.borderStrong
         }
         // Operator Selector
         Item {
@@ -372,7 +372,7 @@ Rectangle {
                 padding: 0
                 background: Rectangle {
                     color: "black"
-                    border.color: "#555"
+                    border.color: Theme.borderStrong
                     radius: 4
                 }
                 
@@ -417,7 +417,7 @@ Rectangle {
         Rectangle {
             width: 1
             height: 20
-            color: "#666"
+            color: Theme.borderStrong
             visible: !chipRoot.isBoolean
         }
         // Value Input
@@ -449,7 +449,7 @@ Rectangle {
         Rectangle {
             width: 1
             height: 20
-            color: "#666"
+            color: Theme.borderStrong
             visible: isDropdownField(chipRoot.currentField)
         }
 
@@ -512,7 +512,7 @@ Rectangle {
                 padding: 0
                 background: Rectangle {
                     color: "black"
-                    border.color: "#555"
+                    border.color: Theme.borderStrong
                     radius: 4
                 }
 

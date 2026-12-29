@@ -102,7 +102,7 @@ ScrollView {
                 }
                 Text {
                     text: "Please enable some libraries in settings to get started."
-                    color: "#9A9A9A"
+                    color: Theme.textMuted
                     font.pixelSize: 18
                     anchors.horizontalCenter: parent.horizontalCenter
                 }

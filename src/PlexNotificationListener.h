@@ -2,7 +2,6 @@
 
 #include <QByteArray>
 #include <QHash>
-#include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QObject>

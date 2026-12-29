@@ -5,8 +5,10 @@ import flex.plex 1.0
 import "Theme.js" as Theme
 import "PlexUrlHelper.js" as PlexUrlHelper
 
-ColumnLayout {
+Item {
     id: railRoot
+    implicitWidth: contentColumn.implicitWidth
+    implicitHeight: contentColumn.implicitHeight
 
     ServerOfflineOverlay {
         connectionManager: railRoot.rootApp ? railRoot.rootApp.controller.connectionManager : null
@@ -37,8 +39,6 @@ ColumnLayout {
     }
 
     signal railLoaded(bool isLatest)
-
-    spacing: 10
 
     PlexModel {
         id: delegateRecentModel
@@ -142,6 +142,11 @@ ColumnLayout {
         refresh();
     }
 
+    ColumnLayout {
+        id: contentColumn
+        anchors.fill: parent
+        spacing: 10
+
     Text {
         text: customTitle !== "" ? customTitle : "Recently Added in " + libraryTitle
         color: "white"
@@ -224,5 +229,6 @@ ColumnLayout {
                 onClicked: delegateRecentList.contentX = Math.min(delegateRecentList.contentWidth - delegateRecentList.width, delegateRecentList.contentX + 880)
             }
         }
+    }
     }
 }

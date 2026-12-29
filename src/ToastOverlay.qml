@@ -73,7 +73,7 @@ Item {
             width: Math.min(maxToastWidth, actionErrorToastRow.implicitWidth + 28)
             height: Math.max(40, actionErrorToastRow.implicitHeight + 14)
             radius: 8
-            color: "#1a1a1a"
+            color: Theme.bgSurface
             border.color: Theme.danger
             border.width: 1
             Accessible.role: Accessible.AlertMessage
@@ -97,7 +97,7 @@ Item {
                     width: Math.min(implicitWidth, 520)
                 }
                 background: Rectangle {
-                    color: "#1a1a1a"
+                    color: Theme.bgSurface
                     border.color: Theme.borderStrong
                     border.width: 1
                     radius: 4
@@ -181,7 +181,7 @@ Item {
                             font.pixelSize: 12
                         }
                         background: Rectangle {
-                            color: "#1a1a1a"
+                            color: Theme.bgSurface
                             border.color: Theme.borderStrong
                             border.width: 1
                             radius: 4
@@ -199,7 +199,7 @@ Item {
             width: copyToastRow.implicitWidth + 28
             height: 38
             radius: 8
-            color: "#1a1a1a"
+            color: Theme.bgSurface
             border.color: Theme.borderStrong
             border.width: 1
             Accessible.role: Accessible.StaticText

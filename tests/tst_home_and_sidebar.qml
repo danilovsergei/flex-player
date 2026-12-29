@@ -433,7 +433,6 @@ FlexMainTestCase {
             "remote1_100": { "id": "1", "type": "movie", "title": "Remote Movies", "serverName": "Remote Server", "serverUrl": "" }
         };
         
-        mainWindow.isTestMode = false; // Force REAL network requests
         mainWindow.controller.connectionManager.setIsTestMode(false);
         
         mainWindow.appSettings.token = "mocktoken";
@@ -463,21 +462,20 @@ FlexMainTestCase {
             return movieCheckbox !== null;
         }, 3000, "Settings checkboxes should dynamically populate from the external remote IP");
         
-        // Restore test mode
-        mainWindow.isTestMode = true;
+        // Restore mock connection manager mode
         mainWindow.controller.connectionManager.setIsTestMode(true);
     }
 
     function test_91_shared_library_restrictions() {
         console.log("Setting app settings for Shared Library Restrictions test...")
-        mainWindow.testAppSettings.enabledLibraries = JSON.stringify({
+        mainWindow.appSettings.enabledLibraries = JSON.stringify({
             "Shared_Server_1": { "id": "1", "title": "Shared Movies", "type": "movie", "serverName": "Shared Server", "serverUrl": "https://127.0.0.1:32400", "serverToken": "shared_token_123" }
         })
-        mainWindow.testAppSettings.serverUrl = "https://127.0.0.1:32400"
+        mainWindow.appSettings.serverUrl = "https://127.0.0.1:32400"
             mainWindow.controller.connectionManager.setIsTestMode(true)
             mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:32400", true)
             mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:9999", false)
-        mainWindow.testAppSettings.token = "test_token" // Global token doesn't match shared_token_123
+        mainWindow.appSettings.token = "test_token" // Global token doesn't match shared_token_123
         
         mainWindow.startupLogic()
         mainWindow.loadLibraryContent("1", "Shared Movies", "movie", "https://127.0.0.1:32400", "Shared_Server_1", "shared_token_123")

@@ -175,9 +175,8 @@ FlexMainTestCase {
         verify(component.status === Component.Ready, "MoviePosterDelegate.qml should load");
         
         var poster = component.createObject(mainWindow, {
-            "width": 180, 
-            "height": 250,
-            "isTestMode": true // Force button visibility (bypass hover requirement)
+            "width": 180,
+            "height": 250
         });
         verify(poster !== null, "Should create poster delegate");
         

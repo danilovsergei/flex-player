@@ -12,17 +12,17 @@ import "Theme.js" as Theme
 CheckBox {
     id: control
 
-    readonly property color uncheckedFillColor: "#262626"
-    readonly property color uncheckedHoverFillColor: "#363636"
+    readonly property color uncheckedFillColor: Theme.bgElevated
+    readonly property color uncheckedHoverFillColor: Theme.bgHover
     readonly property color uncheckedPressedFillColor: Theme.bgSurface
-    readonly property color uncheckedBorderColor: "#888888"
+    readonly property color uncheckedBorderColor: Theme.textMuted
     readonly property color checkedFillColor: Theme.accent
     readonly property color checkedHoverFillColor: Theme.accentHover
     readonly property color checkedPressedFillColor: Theme.accentPressed
     readonly property color accentBorderColor: Theme.accent
     readonly property color checkedMarkColor: "black"
     readonly property color disabledFillColor: Theme.bgSurface
-    readonly property color disabledCheckedFillColor: "#3A3A3A"
+    readonly property color disabledCheckedFillColor: Theme.bgHover
     readonly property color disabledBorderColor: Theme.border
     readonly property color disabledTextColor: Theme.textDisabled
 

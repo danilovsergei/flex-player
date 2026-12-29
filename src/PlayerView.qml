@@ -224,7 +224,7 @@ Item {
     Timer {
         id: hideControlsTimer
         objectName: "hideControlsTimer"
-        interval: !!(rootApp && rootApp.isTestMode) ? 2000 : 5000
+        interval: 5000
         running: playerView.isFullScreenMode && playerView.visible && !mpvObject.paused && !playerView.hasPlaybackError
         onTriggered: {
             playerView.fullScreenControlsVisible = false
@@ -284,7 +284,7 @@ Item {
                 revealTimer.stop();
                 videoBlackout.visible = true;
                 playerView.hasPlaybackError = true;
-                if (playerView.rootApp && !playerView.rootApp.authTokenExpired && !playerView.rootApp.isTestMode && typeof playerView.rootApp.recheckAuthToken === "function") {
+                if (playerView.rootApp && !playerView.rootApp.authTokenExpired && typeof playerView.rootApp.recheckAuthToken === "function") {
                     playerView.rootApp.recheckAuthToken();
                 }
                 if (playerView._isAudioPlayback && !playerView.visible && playerView.rootApp && !playerView.rootApp.authTokenExpired && typeof playerView.rootApp.showActionErrorToast === "function") {
@@ -370,7 +370,7 @@ Item {
         width: Math.min(Math.max(0, parent.width - 80), 560)
         implicitHeight: errorCol.implicitHeight + 48
         radius: 10
-        color: "#1A1A1A"
+        color: Theme.bgSurface
         border.width: 1
         border.color: Theme.danger
         Accessible.role: Accessible.AlertMessage
@@ -505,8 +505,8 @@ Item {
         anchors.right: parent.right
         anchors.top: parent.top
         height: 60
-        color: "#B3000000"
-        visible: playerView.hasPlaybackError || mpvObject.paused || (!!(rootApp && rootApp.isTestMode) ? playerView.fullScreenControlsVisible : (playerView.isFullScreenMode ? playerView.fullScreenControlsVisible : playerHover.hovered))
+        color: Theme.scrimDark
+        visible: playerView.hasPlaybackError || mpvObject.paused || (playerView.isFullScreenMode ? playerView.fullScreenControlsVisible : playerHover.hovered)
 
         MouseArea {
             objectName: "topControlShield"

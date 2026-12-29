@@ -8,8 +8,10 @@ import "Theme.js" as Theme
 import "AppTabs.js" as AppTabs
 import "LibraryFilterHelper.js" as LibraryFilterHelper
 
-ColumnLayout {
+Item {
     id: root
+    implicitWidth: contentColumn.implicitWidth
+    implicitHeight: contentColumn.implicitHeight
 
     ServerOfflineOverlay {
         connectionManager: root.appCtrl ? root.appCtrl.connectionManager : null
@@ -27,7 +29,7 @@ ColumnLayout {
     property bool unwatchedFilterActive: false
     property bool advancedMatchAny: false
     property bool hdrFilterActive: false
-    property alias testAdvancedFiltersModel: advancedFiltersModel
+    property alias advancedFiltersModel: advancedFiltersModel
     property alias scrollGrid: browserGrid
 
     FlexWheelHandler {
@@ -139,7 +141,10 @@ ColumnLayout {
         }
     }
 
-    spacing: 15
+    ColumnLayout {
+        id: contentColumn
+        anchors.fill: parent
+        spacing: 15
 
     // Top Filter Bar
     Rectangle {
@@ -209,7 +214,7 @@ ColumnLayout {
                     width: addFilterRow.width + 30
                     radius: 16
                     color: "transparent"
-                    border.color: "#555"
+                    border.color: Theme.borderStrong
                     border.width: 1
                     
                     RowLayout {
@@ -243,7 +248,7 @@ ColumnLayout {
                         padding: 0
                         background: Rectangle {
                             color: Theme.bgElevated
-                            border.color: "#555"
+                            border.color: Theme.borderStrong
                             radius: 8
                         }
                         
@@ -298,7 +303,7 @@ ColumnLayout {
                     width: addAdvancedFilterRow.implicitWidth + 30
                     radius: 16
                     color: "transparent"
-                    border.color: "#555"
+                    border.color: Theme.borderStrong
                     border.width: 1
                     
                     RowLayout {
@@ -588,9 +593,10 @@ ColumnLayout {
             contentItem: Rectangle {
                 implicitWidth: 6
                 radius: 3
-                color: parent.active ? "#80ffffff" : "#40ffffff"
+                color: parent.active ? Theme.overlayMedium : Theme.overlaySubtle
             }
         }
+    }
     }
 
     

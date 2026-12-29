@@ -17,12 +17,10 @@ Rectangle {
     readonly property bool isIdle: barRoot.mpvObject ? barRoot.mpvObject.idleActive : true
 
     height: 80
-    color: "#B3000000"
+    color: Theme.scrimDark
     visible: !!(barRoot.hostPlayer && !barRoot.hostPlayer.hasPlaybackError
         && (barRoot.isPaused
-            || (barRoot.rootApp && barRoot.rootApp.isTestMode
-                ? barRoot.hostPlayer.fullScreenControlsVisible
-                : (barRoot.hostPlayer.isFullScreenMode ? barRoot.hostPlayer.fullScreenControlsVisible : barRoot.controlsHovered))))
+            || (barRoot.hostPlayer.isFullScreenMode ? barRoot.hostPlayer.fullScreenControlsVisible : barRoot.controlsHovered)))
 
     MouseArea {
         objectName: "bottomControlShield"
@@ -324,7 +322,7 @@ Rectangle {
                     width: 12
                     height: 12
                     radius: 6
-                    color: volumeSlider.pressed ? "#FFA000" : "white"
+                    color: volumeSlider.pressed ? Theme.accent : "white"
                 }
             }
 

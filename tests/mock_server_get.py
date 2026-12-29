@@ -257,6 +257,28 @@ def handle_special_get(handler, path, query):
         })
         return True
 
+    if path == "/api/v2/resources":
+        tok = handler.headers.get("X-Plex-Token", "") if getattr(handler, "headers", None) else ""
+        if not tok or tok == "expired_test_token":
+            state.send_json(handler, 401, {"error": "Unauthorized"})
+        else:
+            state.send_json(handler, 200, [{
+                "name": "Mock Server",
+                "product": "Plex Media Server",
+                "provides": "server",
+                "accessToken": tok,
+                "owned": True,
+                "sourceTitle": "",
+                "connections": [{
+                    "address": "127.0.0.1",
+                    "port": 32400,
+                    "local": True,
+                    "protocol": "https",
+                    "uri": "https://127.0.0.1:32400",
+                }],
+            }])
+        return True
+
     if path == "/:/timeline":
         state.send_json(handler, 200, b"{}")
         return True

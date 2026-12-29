@@ -125,6 +125,35 @@ class MockServerUnmatchTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(state.PLAYLIST_ITEMS["p1"], [])
 
+    def test_api_v2_resources_auth_and_payload(self):
+        status, body = self._call("GET", "/api/v2/resources")
+        self.assertEqual(status, 401)
+        self.assertIn("error", body)
+
+        handler = self.handler_cls.__new__(self.handler_cls)
+        handler.path = "/api/v2/resources?includeHttps=1"
+        handler.command = "GET"
+        handler.headers = {"X-Plex-Token": "expired_test_token"}
+        handler.wfile = io.BytesIO()
+        handler.status = None
+        handler.send_response = lambda code, message=None: setattr(handler, "status", code)
+        handler.send_header = lambda k, v: None
+        handler.end_headers = lambda: None
+        handler.log_message = lambda fmt, *args: None
+        with mock.patch.object(state, "log_request"), mock.patch("builtins.print"):
+            handler.do_GET()
+        self.assertEqual(handler.status, 401)
+
+        handler.headers = {"X-Plex-Token": "valid-tok"}
+        handler.wfile = io.BytesIO()
+        handler.status = None
+        with mock.patch.object(state, "log_request"), mock.patch("builtins.print"):
+            handler.do_GET()
+        self.assertEqual(handler.status, 200)
+        servers = json.loads(handler.wfile.getvalue().decode("utf-8"))
+        self.assertEqual(len(servers), 1)
+        self.assertEqual(servers[0]["accessToken"], "valid-tok")
+
     def test_unmatch_returns_500_for_error_key(self):
         status, body = self._call("PUT", "/library/metadata/998/unmatch")
         self.assertEqual(status, 500)

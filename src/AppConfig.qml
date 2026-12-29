@@ -5,7 +5,7 @@ Item {
     id: root
     visible: false
     
-    property bool isTestMode: false
+    property string configFilePath: StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/flex-player/config.ini"
     readonly property int minPosterScrollSpeed: 300
     readonly property int maxPosterScrollSpeed: 4000
     readonly property int defaultPosterScrollSpeed: 1200
@@ -48,7 +48,7 @@ Item {
     Settings {
         id: loginSettings
         category: "Login"
-        location: root.isTestMode ? StandardPaths.writableLocation(StandardPaths.TempLocation) + "/flex-player-test/config.ini" : StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/flex-player/config.ini"
+        location: root.configFilePath
         property string serverUrl: ""
         property string token: ""
         property string localServerUrl: ""
@@ -60,14 +60,14 @@ Item {
     Settings {
         id: librarySettings
         category: "Libraries"
-        location: root.isTestMode ? StandardPaths.writableLocation(StandardPaths.TempLocation) + "/flex-player-test/config.ini" : StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/flex-player/config.ini"
+        location: root.configFilePath
         property string enabledLibraries: "{}"
     }
 
     Settings {
         id: hotkeySettings
         category: "Hotkeys"
-        location: root.isTestMode ? StandardPaths.writableLocation(StandardPaths.TempLocation) + "/flex-player-test/config.ini" : StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/flex-player/config.ini"
+        location: root.configFilePath
         property string fullscreenHotkey: "f"
         property string playPauseHotkey: "Space"
         property string volumeUpHotkey: "Up"
@@ -88,7 +88,7 @@ Item {
     Settings {
         id: playbackSettings
         category: "Playback"
-        location: root.isTestMode ? StandardPaths.writableLocation(StandardPaths.TempLocation) + "/flex-player-test/config.ini" : StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/flex-player/config.ini"
+        location: root.configFilePath
         property bool autoToggleHdr: false
         property bool minimizeSidebarOnMusic: false
         property int albumLayoutMode: 0
@@ -101,7 +101,7 @@ Item {
     Settings {
         id: musicSettings
         category: "Music"
-        location: root.isTestMode ? StandardPaths.writableLocation(StandardPaths.TempLocation) + "/flex-player-test/config.ini" : StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/flex-player/config.ini"
+        location: root.configFilePath
         property string defaultPlaylist: "[]"
         property int musicRepeatMode: 0
     }

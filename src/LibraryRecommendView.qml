@@ -56,7 +56,7 @@ Item {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 60
-            color: "#1a1a1a"
+            color: Theme.bgSurface
             
             Row {
                 anchors.verticalCenter: parent.verticalCenter
@@ -292,7 +292,7 @@ Item {
                     contentItem: Rectangle {
                         implicitWidth: 6
                         radius: 3
-                        color: parent.active ? "#80ffffff" : "#40ffffff"
+                        color: parent.active ? Theme.overlayMedium : Theme.overlaySubtle
                     }
                 }
             }

@@ -556,7 +556,7 @@ Item {
             Rectangle {
                 Layout.fillWidth: true
                 height: 1
-                color: "#222222"
+                color: Theme.border
                 Layout.leftMargin: 10
                 Layout.rightMargin: 10
             }
@@ -577,7 +577,7 @@ Item {
                     contentItem: Rectangle {
                         implicitWidth: 6
                         radius: 3
-                        color: parent.active ? "#80ffffff" : "#40ffffff"
+                        color: parent.active ? Theme.overlayMedium : Theme.overlaySubtle
                     }
                 }
                 

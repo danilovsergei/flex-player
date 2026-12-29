@@ -1,4 +1,5 @@
 import QtQuick
+import QtCore
 import QtTest
 import flex.plex 1.0
 import "../src"
@@ -12,7 +13,7 @@ TestCase {
     Component {
         id: appComponent
         Main {
-            isTestMode: true
+            configFilePath: StandardPaths.writableLocation(StandardPaths.TempLocation) + "/flex-player-test/config.ini"
         }
     }
 

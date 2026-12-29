@@ -1,4 +1,5 @@
 import QtQuick
+import QtCore
 import QtTest
 import flex.plex 1.0
 import "../src"
@@ -11,10 +12,9 @@ TestCase {
 
     Item {
         id: rootApp 
-        property bool isTestMode: true
         property var appSettings: AppConfig { 
             id: appCfg
-            isTestMode: true 
+            configFilePath: StandardPaths.writableLocation(StandardPaths.TempLocation) + "/flex-player-test/config.ini" 
             connectionVersion: 5
         }
         property var connectionManager: PlexConnectionManager { 

@@ -1,7 +1,6 @@
 #pragma once
 #include <QByteArray>
 #include <QObject>
-#include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QPointer>
 #include <QTimer>
@@ -15,6 +14,7 @@ class PlexAuth : public QObject {
     Q_PROPERTY(QString pinCode READ pinCode NOTIFY pinCodeChanged)
     Q_PROPERTY(bool isPolling READ isPolling NOTIFY isPollingChanged)
     Q_PROPERTY(QString clientId READ clientId CONSTANT)
+    Q_PROPERTY(QString apiBaseUrl READ apiBaseUrl WRITE setApiBaseUrl NOTIFY apiBaseUrlChanged)
 
 public:
     explicit PlexAuth(QObject *parent = nullptr);
@@ -22,6 +22,8 @@ public:
     QString pinCode() const;
     bool isPolling() const;
     QString clientId() const { return m_clientId; }
+    QString apiBaseUrl() const { return m_apiBaseUrl; }
+    void setApiBaseUrl(const QString &url);
 
     Q_INVOKABLE void requestPin();
     Q_INVOKABLE void cancelLogin();
@@ -34,6 +36,7 @@ public:
 signals:
     void pinCodeChanged();
     void isPollingChanged();
+    void apiBaseUrlChanged();
     void tokenReceived(const QString &token);
     void serversReceived(const QVariantList &servers);
     void authTokenExpired(const QString &errorMsg);
@@ -53,6 +56,7 @@ private:
     QString m_pinId;
     QString m_pinCode;
     QString m_clientId;
+    QString m_apiBaseUrl;
     bool m_isPolling;
     int m_pollAttempts = 0;
     quint64 m_loginGen = 0;

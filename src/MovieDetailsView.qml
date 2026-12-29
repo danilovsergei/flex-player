@@ -176,7 +176,9 @@ Item {
                 Rectangle {
                     Layout.preferredWidth: 300
                     Layout.preferredHeight: 450
-                    color: "#2e2e2e"
+                    color: Theme.bgElevated
+                    border.width: 1
+                    border.color: Theme.borderSubtle
                     radius: 8
                     clip: true
 
@@ -201,7 +203,7 @@ Item {
                         radius: 15
                         color: Theme.accent
                         border.width: 1
-                        border.color: "#33000000"
+                        border.color: Theme.scrimLight
                         visible: root.isWatched
                         Accessible.role: Accessible.Indicator
                         Accessible.name: "Watched"

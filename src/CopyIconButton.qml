@@ -37,7 +37,7 @@ Button {
         color: {
             if (!control.enabled) return Theme.bgSurface;
             if (control.pressed) return Theme.bgSurface;
-            return control.hovered ? "#363636" : "#262626";
+            return control.hovered ? Theme.bgHover : Theme.bgElevated;
         }
         border.width: control.visualFocus ? 2 : 1
         border.color: {
@@ -101,7 +101,7 @@ Button {
             font.bold: true
         }
         background: Rectangle {
-            color: "#1a1a1a"
+            color: Theme.bgSurface
             radius: 4
             border.color: Theme.borderStrong
             border.width: 1

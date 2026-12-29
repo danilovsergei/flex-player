@@ -3,11 +3,7 @@ import QtQuick.Controls.Basic
 import "Theme.js" as Theme
 
 Item {
-    // When true, UI elements sensitive to mouse hover (like the Three-Dots button)
-    // are forced to be visible. This is essential for headless testing where
-    // mouse movements are not always reliably processed by the compositor.
     property var rootApp: null
-    property bool isTestMode: false
     property bool mIsWatched: (typeof model !== "undefined" && model !== null && model.isWatched !== undefined) ? model.isWatched : ((typeof isWatched !== "undefined") ? isWatched : false)
     property int mLeafCount: (typeof model !== "undefined" && model !== null && model.leafCount !== undefined) ? model.leafCount : ((typeof leafCount !== "undefined") ? leafCount : 0)
     property int mViewedLeafCount: (typeof model !== "undefined" && model !== null && model.viewedLeafCount !== undefined) ? model.viewedLeafCount : ((typeof viewedLeafCount !== "undefined") ? viewedLeafCount : 0)
@@ -15,6 +11,14 @@ Item {
     readonly property string mRatingKey: (typeof model !== "undefined" && model !== null && model.ratingKey !== undefined && model.ratingKey !== null) ? model.ratingKey.toString() : ((typeof ratingKey !== "undefined" && ratingKey !== null) ? ratingKey.toString() : "")
     readonly property string mGuid: (typeof model !== "undefined" && model !== null && model.guid !== undefined && model.guid !== null) ? model.guid.toString() : ((typeof guid !== "undefined" && guid !== null) ? guid.toString() : "")
     readonly property string mTitle: (typeof model !== "undefined" && model !== null && model.title !== undefined && model.title !== null) ? model.title.toString() : ((typeof title !== "undefined" && title !== null) ? title.toString() : "")
+    readonly property string mMediaUrl: (typeof model !== "undefined" && model !== null && model.mediaUrl !== undefined && model.mediaUrl !== null) ? model.mediaUrl.toString() : ((typeof mediaUrl !== "undefined" && mediaUrl !== null) ? mediaUrl.toString() : "")
+    readonly property real mViewOffset: (typeof model !== "undefined" && model !== null && model.viewOffset !== undefined && model.viewOffset !== null) ? model.viewOffset : ((typeof viewOffset !== "undefined" && viewOffset !== null) ? viewOffset : 0)
+    readonly property real mDuration: (typeof model !== "undefined" && model !== null && model.duration !== undefined && model.duration !== null) ? model.duration : ((typeof duration !== "undefined" && duration !== null) ? duration : 0)
+    readonly property string mParentTitle: (typeof model !== "undefined" && model !== null && model.parentTitle !== undefined && model.parentTitle !== null) ? model.parentTitle.toString() : ""
+    readonly property string mGrandparentTitle: (typeof model !== "undefined" && model !== null && model.grandparentTitle !== undefined && model.grandparentTitle !== null) ? model.grandparentTitle.toString() : ""
+    readonly property int mParentIndex: (typeof model !== "undefined" && model !== null && model.parentIndex !== undefined && model.parentIndex !== null) ? model.parentIndex : 0
+    readonly property int mIndex: (typeof model !== "undefined" && model !== null && model.index !== undefined && model.index !== null) ? model.index : 0
+    readonly property int mChildCount: (typeof model !== "undefined" && model !== null && model.childCount !== undefined && model.childCount !== null) ? model.childCount : 0
     readonly property string mYear: (typeof model !== "undefined" && model !== null && model.year !== undefined && model.year > 0) ? model.year.toString() : ((typeof year !== "undefined" && year > 0) ? year.toString() : "")
     readonly property string mServerUrl: (typeof model !== "undefined" && model !== null && model.serverUrl !== undefined && model.serverUrl !== null) ? model.serverUrl.toString() : ((typeof serverUrl !== "undefined" && serverUrl !== null) ? serverUrl.toString() : "")
     readonly property string mServerToken: (typeof model !== "undefined" && model !== null && model.serverToken !== undefined && model.serverToken !== null) ? model.serverToken.toString() : ((typeof serverToken !== "undefined" && serverToken !== null) ? serverToken.toString() : "")
@@ -54,7 +58,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: "#2e2e2e"
+        color: Theme.bgElevated
         radius: 8
         clip: true
 
@@ -78,7 +82,7 @@ Item {
             anchors.centerIn: parent
             visible: root.mIsMutating
             z: 5
-            color: "#CC141414"
+            color: Theme.scrimDark
             border.color: Theme.borderStrong
             border.width: 1
             radius: 8
@@ -155,26 +159,20 @@ Item {
                     objectName: "posterTitle"
                     width: parent.width
                     text: {
-                        var mType = root.mType
-                        var mTitle = root.mTitle
-                        if (mType === "episode" && (typeof model !== "undefined" && model.grandparentTitle)) {
-                            return (typeof model !== "undefined" && model.grandparentTitle) + " - S" + (typeof model !== "undefined" && model.parentIndex)
+                        if (root.mType === "episode" && root.mGrandparentTitle !== "") {
+                            return root.mGrandparentTitle + " - S" + root.mParentIndex
                         }
-                        if (mType === "album") {
-                            var mParentTitle = (typeof model !== "undefined" && model.parentTitle !== undefined) ? model.parentTitle : ""
-                            return mParentTitle !== "" ? mParentTitle : mTitle
+                        if (root.mType === "album") {
+                            return root.mParentTitle !== "" ? root.mParentTitle : root.mTitle
                         }
-                        if (mType === "playlist") {
-                            var mDuration = (typeof model !== "undefined" && model.duration !== undefined) ? model.duration : ((typeof duration !== "undefined") ? duration : 0)
-                            if (mDuration > 0) {
-                                var totalMinutes = Math.floor(mDuration / 60000);
-                                var hours = Math.floor(totalMinutes / 60);
-                                var minutes = totalMinutes % 60;
-                                var durStr = hours > 0 ? (hours + "h" + minutes + "min") : (minutes + "min");
-                                return mTitle + " - " + durStr;
-                            }
+                        if (root.mType === "playlist" && root.mDuration > 0) {
+                            var totalMinutes = Math.floor(root.mDuration / 60000);
+                            var hours = Math.floor(totalMinutes / 60);
+                            var minutes = totalMinutes % 60;
+                            var durStr = hours > 0 ? (hours + "h" + minutes + "min") : (minutes + "min");
+                            return root.mTitle + " - " + durStr;
                         }
-                        return mType === "season" && (typeof model !== "undefined" && model.parentTitle) ? (typeof model !== "undefined" && model.parentTitle) : mTitle
+                        return (root.mType === "season" && root.mParentTitle !== "") ? root.mParentTitle : root.mTitle
                     }
                     color: "white"
                     font.pixelSize: 14
@@ -188,24 +186,20 @@ Item {
                     objectName: "posterSubTitle"
                     width: parent.width
                     text: {
-                        var mType = root.mType
-                        var mTitle = root.mTitle
-                        if (mType === "episode") {
-                            return mTitle + " - E" + (typeof model !== "undefined" && model.index)
+                        if (root.mType === "episode") {
+                            return root.mTitle + " - E" + root.mIndex
                         }
-                        if (mType === "album") {
-                            var mParentTitle = (typeof model !== "undefined" && model.parentTitle !== undefined) ? model.parentTitle : ""
-                            var mYear = (typeof model !== "undefined" && model.year !== undefined) ? model.year : 0
-                            var line2 = mParentTitle !== "" ? mTitle : ""
-                            if (line2 !== "" && mYear > 0) {
-                                line2 += " (" + mYear + ")"
-                            } else if (line2 === "" && mYear > 0) {
-                                line2 = mTitle + " (" + mYear + ")"
+                        if (root.mType === "album") {
+                            var yearNum = root.mYear !== "" ? Number(root.mYear) : 0
+                            var line2 = root.mParentTitle !== "" ? root.mTitle : ""
+                            if (line2 !== "" && yearNum > 0) {
+                                line2 += " (" + yearNum + ")"
+                            } else if (line2 === "" && yearNum > 0) {
+                                line2 = root.mTitle + " (" + yearNum + ")"
                             }
                             return line2
                         }
-                        var mChildCount = (typeof model !== "undefined" && model !== null && model.childCount !== undefined) ? model.childCount : 0
-                        return mType === "season" ? mTitle : (mType === "show" ? mChildCount + " Season" + (mChildCount !== 1 ? "s" : "") : "")
+                        return root.mType === "season" ? root.mTitle : (root.mType === "show" ? root.mChildCount + " Season" + (root.mChildCount !== 1 ? "s" : "") : "")
                     }
                     color: "gray"
                     font.pixelSize: 12
@@ -220,7 +214,7 @@ Item {
                 anchors.bottom: parent.bottom
                 anchors.left: parent.left
                 height: 4
-                width: ((typeof model !== "undefined" && model.duration) > 0 && (typeof model !== "undefined" && model.viewOffset) > 0) ? ((typeof model !== "undefined" && model.viewOffset) / (typeof model !== "undefined" && model.duration)) * parent.width : 0
+                width: (root.mDuration > 0 && root.mViewOffset > 0) ? (root.mViewOffset / root.mDuration) * parent.width : 0
                 color: plexOrange
                 visible: width > 0
             }
@@ -233,7 +227,7 @@ Item {
             width: episodeCountText.width + 12
             height: 24
             radius: 4
-            color: "#b3000000"
+            color: Theme.scrimDark
             visible: (root.mType === "show" || root.mType === "season" || root.mType === "playlist") && root.mLeafCount > 0
 
             Text {
@@ -445,33 +439,13 @@ Item {
             root.posterClicked()
             
             try {
-                var mType = ""
-                if (typeof model !== "undefined" && (typeof model !== "undefined" && model.type !== undefined)) mType = model.type
-                else if (typeof type !== "undefined") mType = type
-                
-                var mRatingKey = ""
-                if (typeof model !== "undefined" && (typeof model !== "undefined" && model.ratingKey) !== undefined) mRatingKey = (typeof model !== "undefined" && model.ratingKey)
-                else if (typeof ratingKey !== "undefined") mRatingKey = ratingKey
-                
-                var mTitle = ""
-                if (typeof model !== "undefined" && (typeof model !== "undefined" && model.title !== undefined)) mTitle = model.title
-                else if (typeof title !== "undefined") mTitle = title
-                
-                var mMediaUrl = ""
-                if (typeof model !== "undefined" && model.mediaUrl !== undefined) mMediaUrl = model.mediaUrl
-                else if (typeof mediaUrl !== "undefined") mMediaUrl = mediaUrl
-                
-                var mViewOffset = 0
-                if (typeof model !== "undefined" && (typeof model !== "undefined" && model.viewOffset) !== undefined) mViewOffset = (typeof model !== "undefined" && model.viewOffset)
-                else if (typeof viewOffset !== "undefined") mViewOffset = viewOffset
-                
-                var mServerUrl = ""
-                if (typeof model !== "undefined" && model.serverUrl !== undefined) mServerUrl = model.serverUrl
-                else if (typeof serverUrl !== "undefined") mServerUrl = serverUrl
-                
-                var mServerToken = ""
-                if (typeof model !== "undefined" && model.serverToken !== undefined) mServerToken = model.serverToken
-                else if (typeof serverToken !== "undefined") mServerToken = serverToken
+                var mType = root.mType
+                var mRatingKey = root.mRatingKey
+                var mTitle = root.mTitle
+                var mMediaUrl = root.mMediaUrl
+                var mViewOffset = root.mViewOffset
+                var mServerUrl = root.mServerUrl
+                var mServerToken = root.mServerToken
                 
                 
                 if (mType === "collection") {
@@ -502,9 +476,9 @@ Item {
         width: 32
         height: 32
         radius: 16
-        color: "#88000000"
+        color: Theme.scrimMedium
         border.color: "transparent"
-        visible: isTestMode ? true : (posterMouseArea.containsMouse || contextMenu.opened || threeDotsMouseArea.containsMouse)
+        visible: posterMouseArea.containsMouse || contextMenu.opened || threeDotsMouseArea.containsMouse
         
         Text {
             anchors.centerIn: parent
@@ -521,7 +495,7 @@ Item {
             anchors.fill: parent
             hoverEnabled: true
             onEntered: parent.color = Theme.accent
-            onExited: parent.color = "#88000000"
+            onExited: parent.color = Theme.scrimMedium
             onClicked: function(mouse) {
                 contextMenu.popup(threeDotsButton, 0, threeDotsButton.height)
             }

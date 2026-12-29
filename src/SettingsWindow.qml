@@ -8,7 +8,6 @@ import "PlexUrlHelper.js" as PlexUrlHelper
 Rectangle {
     id: settingsWindow
     property var rootApp: null
-    property bool isTestEnvironment: !!(settingsWindow.rootApp && settingsWindow.rootApp.isTestMode)
     objectName: "settingsWindow"
     anchors.fill: parent
     color: Theme.bgSurface
@@ -33,9 +32,7 @@ Rectangle {
         if (!preview) {
             settingsWindow._refreshPendingStartup = !!forceStartup || (sameSavedToken && settingsWindow._refreshPendingStartup)
         }
-        if (!settingsWindow.isTestEnvironment) {
-            plexAuth.fetchServers(token)
-        }
+        plexAuth.fetchServers(token)
     }
 
     function resumePendingSavedRefreshIfNeeded() {
@@ -45,7 +42,7 @@ Rectangle {
     }
 
     function recheckAuthToken() {
-        if (!settingsWindow.isTestEnvironment && _hostAppSettings && _hostAppSettings.token && _hostAppSettings.token !== "") {
+        if (_hostAppSettings && _hostAppSettings.token && _hostAppSettings.token !== "") {
             settingsWindow.requestServers(_hostAppSettings.token, false, false);
         }
     }
@@ -77,13 +74,7 @@ Rectangle {
 
     Component.onCompleted: {
         if (settingsWindow._hostAppSettings && settingsWindow._hostAppSettings.token && settingsWindow._hostAppSettings.token !== "") {
-            if (!settingsWindow.isTestEnvironment) {
-                settingsWindow.requestServers(settingsWindow._hostAppSettings.token, false, false);
-            } else {
-                if (settingsWindow._hostAppSettings.token === "fake_test_token_for_auto_fetch") {
-                    settingsWindow.connectionState = -1;
-                }
-            }
+            settingsWindow.requestServers(settingsWindow._hostAppSettings.token, false, false);
         }
     }
 
@@ -113,14 +104,8 @@ Rectangle {
         visible = true
 
         if (settingsWindow._hostAppSettings && settingsWindow._hostAppSettings.token && settingsWindow._hostAppSettings.token !== "") {
-            if (!settingsWindow.isTestEnvironment) {
-                if (!settingsWindow.authTokenExpired) {
-                    settingsWindow.requestServers(settingsWindow._hostAppSettings.token, false, false);
-                }
-            } else {
-                if (settingsWindow._hostAppSettings.token === "fake_test_token_for_auto_fetch") {
-                    settingsWindow.connectionState = -1;
-                }
+            if (!settingsWindow.authTokenExpired) {
+                settingsWindow.requestServers(settingsWindow._hostAppSettings.token, false, false);
             }
         }
     }
@@ -382,7 +367,7 @@ Rectangle {
                 console.warn("[Settings] Failed to refresh defaultPlaylist tokens:", e)
             }
             var shouldRunStartup = wasExpired || serverTokensChanged || libsChanged || forceStartup
-            if (!settingsWindow.isTestEnvironment && shouldRunStartup && settingsWindow.rootApp && typeof settingsWindow.rootApp.startupLogic === "function") {
+            if (shouldRunStartup && settingsWindow.rootApp && typeof settingsWindow.rootApp.startupLogic === "function") {
                 settingsWindow.rootApp.startupLogic()
                 if (settingsWindow.visible && enabledServers.length > 0 && settingsWindow._hostConnectionManager) {
                     var activeNode = settingsWindow._hostConnectionManager.getServer(enabledServers[0].name)
@@ -398,7 +383,7 @@ Rectangle {
                     }
                 }
             } else {
-                if (settingsWindow.isTestEnvironment && settingsWindow._hostConnectionManager && settingsWindow._hostAppSettings && typeof settingsWindow._hostConnectionManager.syncServers === "function") {
+                if (settingsWindow._hostConnectionManager && settingsWindow._hostAppSettings && typeof settingsWindow._hostConnectionManager.syncServers === "function") {
                     settingsWindow._hostConnectionManager.syncServers(settingsWindow._hostAppSettings.serverList, settingsWindow._hostAppSettings.token)
                 }
                 if (settingsWindow.visible && enabledServers.length > 0) {
@@ -449,7 +434,7 @@ Rectangle {
         Rectangle {
             Layout.preferredWidth: 250
             Layout.fillHeight: true
-            color: "#151515"
+            color: Theme.bgBase
 
             ColumnLayout {
                 id: settingsSidebarColumn; objectName: "settingsSidebarColumn"
@@ -539,18 +524,16 @@ Rectangle {
                         var trimmedToken = result.trimmedToken
                         var tokenChanged = result.tokenChanged
                         closeSettings()
-                        if (!isTestEnvironment) {
-                            if (tokenChanged && trimmedToken !== "") {
-                                settingsWindow.requestServers(trimmedToken, false, true)
-                            } else {
-                                if (tokenChanged) {
-                                    settingsWindow.requestServers("", false, false)
-                                }
-                                if (trimmedToken !== "" && settingsWindow.rootApp && typeof settingsWindow.rootApp.startupLogic === "function") {
-                                    settingsWindow.rootApp.startupLogic()
-                                } else if (trimmedToken === "" && settingsWindow.rootApp && settingsWindow.rootApp.controller && typeof settingsWindow.rootApp.controller.openSettings === "function") {
-                                    settingsWindow.rootApp.controller.openSettings()
-                                }
+                        if (tokenChanged && trimmedToken !== "") {
+                            settingsWindow.requestServers(trimmedToken, false, true)
+                        } else {
+                            if (tokenChanged) {
+                                settingsWindow.requestServers("", false, false)
+                            }
+                            if (trimmedToken !== "" && settingsWindow.rootApp && typeof settingsWindow.rootApp.startupLogic === "function") {
+                                settingsWindow.rootApp.startupLogic()
+                            } else if (trimmedToken === "" && settingsWindow.rootApp && settingsWindow.rootApp.controller && typeof settingsWindow.rootApp.controller.openSettings === "function") {
+                                settingsWindow.rootApp.controller.openSettings()
                             }
                         }
                     }
@@ -567,7 +550,7 @@ Rectangle {
                     onCloseRequested: closeSettings()
                     onApplyLibrariesRequested: {
                         closeSettings()
-                        if (!isTestEnvironment && settingsWindow.rootApp && typeof settingsWindow.rootApp.startupLogic === "function") {
+                        if (settingsWindow.rootApp && typeof settingsWindow.rootApp.startupLogic === "function") {
                             settingsWindow.rootApp.startupLogic()
                         }
                     }
@@ -607,7 +590,7 @@ Rectangle {
         id: pinOverlay
         objectName: "pinOverlay"
         anchors.fill: parent
-        color: "#E6000000"
+        color: Theme.scrimHeavy
         z: 100
         visible: plexAuth.isPolling
         MouseArea { anchors.fill: parent }
@@ -646,7 +629,7 @@ Rectangle {
         id: hotkeyOverlay
         objectName: "hotkeyOverlay"
         anchors.fill: parent
-        color: "#E6000000"
+        color: Theme.scrimHeavy
         visible: false
         z: 200
         property string actionToBind: ""

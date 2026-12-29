@@ -11,7 +11,7 @@ Rectangle {
 
     Layout.fillWidth: true
     Layout.preferredHeight: visible ? Math.max(48, authBannerRow.implicitHeight + 16) : 0
-    color: "#2A1414"
+    color: Theme.dangerBg
     Accessible.role: Accessible.AlertMessage
     Accessible.name: visible ? authBannerText.text : ""
 

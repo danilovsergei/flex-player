@@ -15,7 +15,7 @@ Rectangle {
     width: rowLayout.width + 30
     radius: 16
     color: active ? activeColor : "transparent"
-    border.color: active ? "transparent" : "#555"
+    border.color: active ? "transparent" : Theme.borderStrong
     border.width: 1
 
     RowLayout {

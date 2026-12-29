@@ -556,10 +556,8 @@ Item {
             console.log("[Migration] Connection logic version mismatch. Performing factory reset of server list.");
             appSettings.serverList = "[]";
             appSettings.connectionVersion = 4;
-            if (!(typeof mainWindow !== "undefined" && mainWindow && mainWindow.isTestMode)) {
-                clearActiveSession(false);
-                openSettings();
-            }
+            clearActiveSession(false);
+            openSettings();
             return;
         }
         

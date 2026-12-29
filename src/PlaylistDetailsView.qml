@@ -86,7 +86,7 @@ Item {
     Rectangle {
         id: topBar
         height: 60
-        color: "#1A1A1A"
+        color: Theme.bgSurface
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right

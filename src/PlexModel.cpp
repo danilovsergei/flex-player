@@ -387,25 +387,3 @@ void PlexModel::onReplyFinished(QNetworkReply *reply) {
 
     reply->deleteLater();
 }
-
-void PlexModel::loadMockData(const QStringList &mockPaths, const QString &type, qint64 mockViewOffset, qint64 mockDuration, bool mockIsWatched) {
-    beginResetModel();
-    m_movies.clear();
-    int i = 1;
-    for (const QString &path : mockPaths) {
-        Movie movie;
-        movie.title = QString("Mock %1 %2").arg(type).arg(i);
-        movie.thumbUrl = "";
-        movie.mediaUrl = path;
-        movie.ratingKey = QString::number(i);
-        movie.serverUrl = "http://127.0.0.1:32400";
-        movie.type = type;
-        movie.viewOffset = mockViewOffset;
-        movie.duration = mockDuration;
-        movie.isWatched = mockIsWatched;
-        m_movies.append(movie);
-        i++;
-    }
-    endResetModel();
-    if (!m_movies.isEmpty()) emit moviesLoaded(m_movies.first().mediaUrl, m_movies.first().title);
-}

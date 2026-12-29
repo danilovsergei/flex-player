@@ -21,13 +21,13 @@ ApplicationWindow {
 
     palette.text: Theme.accent
     palette.windowText: Theme.accent
-    palette.highlightedText: "#000000"
+    palette.highlightedText: Theme.textOnAccent
     palette.highlight: Theme.accent
     palette.buttonText: Theme.accent
     palette.base: Theme.bgBase
     palette.window: Theme.bgBase
 
-    property bool isTestMode: false
+    property string configFilePath: ""
     property int previousTab: AppTabs.Home
     property var tabHistory: []
 
@@ -80,7 +80,9 @@ ApplicationWindow {
 
     AppConfig {
         id: appSettings
-        isTestMode: mainWindow.isTestMode
+        configFilePath: mainWindow.configFilePath !== ""
+            ? mainWindow.configFilePath
+            : (StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/flex-player/config.ini")
     }
 
 
@@ -154,7 +156,17 @@ ApplicationWindow {
 
     // Virtual property to allow headless tests to spoof fullscreen states
     property bool manualFullScreen: false
+    property bool _wasWindowFullScreen: false
     property bool isFullScreenMode: manualFullScreen || mainWindow.visibility === Window.FullScreen || mainWindow.visibility === Window.AutomaticVisibility
+
+    onVisibilityChanged: function(visibility) {
+        if (visibility === Window.FullScreen) {
+            _wasWindowFullScreen = true;
+        } else if (_wasWindowFullScreen) {
+            _wasWindowFullScreen = false;
+            manualFullScreen = false;
+        }
+    }
 
     readonly property color plexOrange: Theme.accent
     readonly property bool authTokenExpired: settingsWindow.authTokenExpired
@@ -429,14 +441,16 @@ ApplicationWindow {
     }
 
     function toggleFullScreen() {
-        if (isTestMode) {
-            manualFullScreen = !manualFullScreen;
-            return;
-        }
         if (mainWindow.visibility === Window.FullScreen) {
-            mainWindow.showNormal()
+            mainWindow.showNormal();
+            manualFullScreen = false;
+        } else if (manualFullScreen) {
+            manualFullScreen = false;
         } else {
-            mainWindow.showFullScreen()
+            mainWindow.showFullScreen();
+            if (mainWindow.visibility !== Window.FullScreen) {
+                manualFullScreen = true;
+            }
         }
     }
     Shortcut {
@@ -514,11 +528,7 @@ ApplicationWindow {
 
 
 
-    property var testLibraryDeckModel: controller.libraryDeckModel
-    property var testCollectionsModel: controller.collectionsModel
-    property var testCollectionMoviesModel: controller.collectionMoviesModel
-    property var testAllLibrariesModel: controller.allLibrariesModel
-    property var testAppSettings: appSettings
+
 
 
     Component {

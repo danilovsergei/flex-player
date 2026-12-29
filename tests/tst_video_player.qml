@@ -79,11 +79,10 @@ FlexMainTestCase {
         wait(100);
         verify(mainWindow.isFullScreenMode === true, "Should detect full screen mode");
         mainWindow.toggleFullScreen();
-        wait(100);
-        verify(mainWindow.manualFullScreen === false, "toggleFullScreen should toggle manualFullScreen");
+        tryVerify(function() { return mainWindow.isFullScreenMode === false; }, 2000, "toggleFullScreen should exit full screen mode");
         mainWindow.toggleFullScreen();
-        wait(100);
-        verify(mainWindow.manualFullScreen === true, "Hotkey simulation via direct call should toggle");
+        tryVerify(function() { return mainWindow.isFullScreenMode === true; }, 2000, "Hotkey simulation via direct call should toggle full screen on");
+        if (mainWindow.isFullScreenMode) mainWindow.toggleFullScreen();
         mainWindow.manualFullScreen = false;
     }
 
@@ -106,13 +105,20 @@ FlexMainTestCase {
         tryCompare(mpvObject, "paused", true, 15000);
         tryCompare(topControls, "visible", true, 15000);
         
-        // PLAY -> Controls must eventually auto-hide (timer is 2s in test mode)
-        mpvObject.paused = false;
-        tryCompare(mpvObject, "paused", false, 15000);
-        tryCompare(topControls, "visible", false, 15000);
-        
-        pv.isFullScreenMode = false;
-        pv.stopPlayback();
+        // PLAY -> Controls must auto-hide once hideControlsTimer fires
+        var hideTimer = findChild(pv, "hideControlsTimer");
+        verify(hideTimer !== null, "hideControlsTimer should exist");
+        var origInterval = hideTimer.interval;
+        try {
+            hideTimer.interval = 200;
+            mpvObject.paused = false;
+            tryCompare(mpvObject, "paused", false, 15000);
+            tryCompare(topControls, "visible", false, 5000);
+        } finally {
+            hideTimer.interval = origInterval;
+            pv.isFullScreenMode = false;
+            pv.stopPlayback();
+        }
     }
 
         function test_22_end_to_end_playback() {
@@ -472,6 +478,7 @@ FlexMainTestCase {
             "height": 600,
             "visible": true,
             "rootApp": mainWindow,
+            "isFullScreenMode": true,
             "fullScreenControlsVisible": true
         });
         try {
@@ -505,6 +512,7 @@ FlexMainTestCase {
             "height": 600,
             "visible": true,
             "rootApp": mainWindow,
+            "isFullScreenMode": true,
             "fullScreenControlsVisible": true
         });
         try {
@@ -600,6 +608,8 @@ FlexMainTestCase {
         spy.signalName = "playbackStopped";
         
         var backButton = findChild(playerView, "backButton")
+        mpvObject.paused = true
+        tryCompare(backButton, "visible", true, 2000, "Back button should be visible when paused")
         mouseClick(backButton)
         
         spy.wait(2000);
@@ -646,6 +656,8 @@ FlexMainTestCase {
         
         // Click back button to stop playback
         var backButton = findChild(playerView, "backButton");
+        mpvObject.paused = true;
+        tryCompare(backButton, "visible", true, 2000, "Back button should be visible when paused");
         mouseClick(backButton);
         
         // Verify signal was emitted

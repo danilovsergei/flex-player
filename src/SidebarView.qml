@@ -9,7 +9,7 @@ Rectangle {
                 property var mainWindow
                                 Layout.preferredWidth: mainWindow.sidebarCollapsed ? 60 : 260
                 Layout.fillHeight: true
-                color: "#151515"
+                color: Theme.bgBase
                 objectName: "sidebar"
                 
                 Behavior on Layout.preferredWidth {
@@ -58,7 +58,7 @@ Rectangle {
                             horizontalAlignment: mainWindow.sidebarCollapsed ? Text.AlignHCenter : Text.AlignLeft
                         }
                         background: Rectangle {
-                            color: homeTabButton.hovered || homeTabButton.pressed ? "#2e2e2e" : "transparent"
+                            color: homeTabButton.hovered || homeTabButton.pressed ? Theme.bgElevated : "transparent"
                             border.width: homeTabButton.visualFocus ? 1.5 : 0
                             border.color: mainWindow.plexOrange
                             radius: 4
@@ -80,20 +80,29 @@ Rectangle {
                             visible: true
                             Layout.preferredHeight: 40
                             
-                            text: {
-                                var sName = (typeof modelData !== 'undefined' && modelData.serverName) ? " (" + modelData.serverName + ")" : ((typeof model !== 'undefined' && model.serverName) ? " (" + model.serverName + ")" : "");
-                                var mType = (typeof modelData !== 'undefined' && modelData.type) ? modelData.type : model.type;
-                                var mTitle = (typeof modelData !== 'undefined' && modelData.title) ? modelData.title : model.title;
-                                return mainWindow.sidebarCollapsed ? mainWindow.getLibraryIcon(mType) : mainWindow.getLibraryIcon(mType) + " " + mTitle + sName;
+                            function itemProp(name, fallback) {
+                                if (typeof modelData !== "undefined" && modelData !== null && modelData[name] !== undefined && modelData[name] !== null && modelData[name] !== "") {
+                                    return modelData[name];
+                                }
+                                if (typeof model !== "undefined" && model !== null && model[name] !== undefined && model[name] !== null && model[name] !== "") {
+                                    return model[name];
+                                }
+                                return fallback;
                             }
-                            
-                            property string mUniqueId: (typeof modelData !== 'undefined' && modelData.uniqueId) ? modelData.uniqueId : ((typeof modelData !== 'undefined' && modelData.id) ? modelData.id : model.ratingKey)
-                            property string mId: (typeof modelData !== 'undefined' && modelData.id) ? modelData.id : model.ratingKey
-                            property string mType: (typeof modelData !== 'undefined' && modelData.type) ? modelData.type : model.type
-                            property string mTitle: (typeof modelData !== 'undefined' && modelData.title) ? modelData.title : model.title
-                            property string mServerUrl: (typeof modelData !== 'undefined' && modelData.serverUrl) ? modelData.serverUrl : ((typeof model !== 'undefined' && model.serverUrl) ? model.serverUrl : "")
-                            property string mServerToken: (typeof modelData !== 'undefined' && modelData.serverToken) ? modelData.serverToken : ((typeof model !== 'undefined' && model.serverToken) ? model.serverToken : "")
-                            property string mServerName: (typeof modelData !== 'undefined' && modelData.serverName) ? modelData.serverName : ((typeof model !== 'undefined' && model.serverName) ? model.serverName : "")
+
+                            text: {
+                                var sName = itemProp("serverName", "");
+                                var suffix = sName ? " (" + sName + ")" : "";
+                                return mainWindow.sidebarCollapsed ? mainWindow.getLibraryIcon(mType) : mainWindow.getLibraryIcon(mType) + " " + mTitle + suffix;
+                            }
+
+                            property string mUniqueId: String(itemProp("uniqueId", itemProp("id", itemProp("ratingKey", ""))))
+                            property string mId: String(itemProp("id", itemProp("ratingKey", "")))
+                            property string mType: String(itemProp("type", ""))
+                            property string mTitle: String(itemProp("title", ""))
+                            property string mServerUrl: String(itemProp("serverUrl", ""))
+                            property string mServerToken: String(itemProp("serverToken", ""))
+                            property string mServerName: String(itemProp("serverName", ""))
                             
                             property var serverNode: null
                             property bool isOffline: serverNode ? !serverNode.isOnline : false

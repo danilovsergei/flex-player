@@ -1,4 +1,5 @@
 import QtQuick
+import QtCore
 import QtQuick.Controls
 import QtTest
 import "../../src"
@@ -11,7 +12,7 @@ TestCase {
 
     Main {
         id: app
-        isTestMode: true
+        configFilePath: StandardPaths.writableLocation(StandardPaths.TempLocation) + "/flex-player-test/config.ini"
         width: 1280
         height: 720
     }

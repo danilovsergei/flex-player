@@ -5,8 +5,10 @@ import flex.plex 1.0
 import "Theme.js" as Theme
 import "PlexUrlHelper.js" as PlexUrlHelper
 
-ColumnLayout {
+Item {
     id: cwRoot
+    implicitWidth: contentColumn.implicitWidth
+    implicitHeight: contentColumn.implicitHeight
 
     ServerOfflineOverlay {
         connectionManager: cwRoot.rootApp ? cwRoot.rootApp.controller.connectionManager : null
@@ -30,8 +32,6 @@ ColumnLayout {
     }
 
     signal railLoaded(bool isLatest)
-
-    spacing: 10
 
     PlexModel {
         id: delegateCwModel
@@ -118,6 +118,11 @@ ColumnLayout {
         _initialized = true;
         refresh();
     }
+
+    ColumnLayout {
+        id: contentColumn
+        anchors.fill: parent
+        spacing: 10
 
     Text {
         text: "Continue Watching" + (serverName !== "" ? " (" + serverName + ")" : "")
@@ -207,5 +212,6 @@ ColumnLayout {
                 onClicked: delegateCwList.contentX = Math.min(delegateCwList.contentWidth - delegateCwList.width, delegateCwList.contentX + 880)
             }
         }
+    }
     }
 }

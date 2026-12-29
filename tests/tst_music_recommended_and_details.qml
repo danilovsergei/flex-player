@@ -225,17 +225,17 @@ FlexMainTestCase {
 
     function test_105_home_recently_added_music() {
         var oldLibs = mainWindow.appSettings.enabledLibraries;
-        var oldServerUrl = mainWindow.testAppSettings.serverUrl;
+        var oldServerUrl = mainWindow.appSettings.serverUrl;
         var oldServerList = mainWindow.appSettings.serverList;
         var oldHeight = mainWindow.height;
 
         try {
-            mainWindow.testAppSettings.enabledLibraries = JSON.stringify({
+            mainWindow.appSettings.enabledLibraries = JSON.stringify({
                 "server1_1": { "id": "1", "type": "movie", "title": "Movies S1", "serverName": "Server 1", "serverUrl": "https://127.0.0.1:32400" },
                 "server1_2": { "id": "2", "type": "show", "title": "Series S1", "serverName": "Server 1", "serverUrl": "https://127.0.0.1:32400" },
                 "server1_3": { "id": "3", "type": "artist", "title": "Music S1", "serverName": "Server 1", "serverUrl": "https://127.0.0.1:32400" }
             });
-            mainWindow.testAppSettings.serverUrl = "https://127.0.0.1:32400";
+            mainWindow.appSettings.serverUrl = "https://127.0.0.1:32400";
             mainWindow.appSettings.serverList = JSON.stringify([{name: "Server 1", enabled: true, connections: [{address: "127.0.0.1", port: 32400, local: true}]}]);
             mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:32400", true);
 
@@ -271,22 +271,22 @@ FlexMainTestCase {
             tryVerify(function() { return mainWindow.currentTab !== 0; }, 5000, "Should navigate away from home when an item is clicked");
         } finally {
             mainWindow.height = oldHeight;
-            mainWindow.testAppSettings.enabledLibraries = oldLibs;
-            mainWindow.testAppSettings.serverUrl = oldServerUrl;
+            mainWindow.appSettings.enabledLibraries = oldLibs;
+            mainWindow.appSettings.serverUrl = oldServerUrl;
             mainWindow.appSettings.serverList = oldServerList;
         }
     }
 
     function test_106_music_recommended_recently_played_artists() {
         var oldLibs = mainWindow.appSettings.enabledLibraries;
-        var oldServerUrl = mainWindow.testAppSettings.serverUrl;
+        var oldServerUrl = mainWindow.appSettings.serverUrl;
         var oldServerList = mainWindow.appSettings.serverList;
 
         try {
-            mainWindow.testAppSettings.enabledLibraries = JSON.stringify({
+            mainWindow.appSettings.enabledLibraries = JSON.stringify({
                 "server1_3": { "id": "3", "type": "artist", "title": "Music S1", "serverName": "Server 1", "serverUrl": "https://127.0.0.1:32400" }
             });
-            mainWindow.testAppSettings.serverUrl = "https://127.0.0.1:32400";
+            mainWindow.appSettings.serverUrl = "https://127.0.0.1:32400";
             mainWindow.appSettings.serverList = JSON.stringify([{name: "Server 1", enabled: true, connections: [{address: "127.0.0.1", port: 32400, local: true}]}]);
             mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:32400", true);
 
@@ -343,22 +343,23 @@ FlexMainTestCase {
             }, 5000, "Should navigate back to MusicBrowserView (tab 7)");
             verify(musicView.libraryTab === 1, "Should remain on Recommended tab");
         } finally {
-            mainWindow.testAppSettings.enabledLibraries = oldLibs;
-            mainWindow.testAppSettings.serverUrl = oldServerUrl;
+            mainWindow.appSettings.enabledLibraries = oldLibs;
+            mainWindow.appSettings.serverUrl = oldServerUrl;
             mainWindow.appSettings.serverList = oldServerList;
         }
     }
 
     function test_107_music_recommended_recently_added_albums() {
         var oldLibs = mainWindow.appSettings.enabledLibraries;
-        var oldServerUrl = mainWindow.testAppSettings.serverUrl;
+        var oldServerUrl = mainWindow.appSettings.serverUrl;
         var oldServerList = mainWindow.appSettings.serverList;
+        var oldHeight = mainWindow.height;
 
         try {
-            mainWindow.testAppSettings.enabledLibraries = JSON.stringify({
+            mainWindow.appSettings.enabledLibraries = JSON.stringify({
                 "server1_3": { "id": "3", "type": "artist", "title": "Music S1", "serverName": "Server 1", "serverUrl": "https://127.0.0.1:32400" }
             });
-            mainWindow.testAppSettings.serverUrl = "https://127.0.0.1:32400";
+            mainWindow.appSettings.serverUrl = "https://127.0.0.1:32400";
             mainWindow.appSettings.serverList = JSON.stringify([{name: "Server 1", enabled: true, connections: [{address: "127.0.0.1", port: 32400, local: true}]}]);
             mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:32400", true);
 
@@ -397,6 +398,7 @@ FlexMainTestCase {
             tryVerify(function() { return albumList.count > 0; }, 5000, "Album rail should fetch items");
 
             mainWindow.height = 1500;
+            waitForRendering(mainWindow.contentItem);
             tryVerify(function() { return albumList.itemAtIndex(0) !== null; }, 5000, "Delegate should instantiate");
             var albumPoster = albumList.itemAtIndex(0);
             var posterMouseArea = findChild(albumPoster, "posterMouseArea");
@@ -416,22 +418,23 @@ FlexMainTestCase {
             }, 5000, "Should navigate back to MusicBrowserView (tab 7)");
             verify(musicView.libraryTab === 1, "Should remain on Recommended tab");
         } finally {
-            mainWindow.testAppSettings.enabledLibraries = oldLibs;
-            mainWindow.testAppSettings.serverUrl = oldServerUrl;
+            mainWindow.height = oldHeight;
+            mainWindow.appSettings.enabledLibraries = oldLibs;
+            mainWindow.appSettings.serverUrl = oldServerUrl;
             mainWindow.appSettings.serverList = oldServerList;
         }
     }
 
     function test_108_music_recommended_recently_played_playlists() {
         var oldLibs = mainWindow.appSettings.enabledLibraries;
-        var oldServerUrl = mainWindow.testAppSettings.serverUrl;
+        var oldServerUrl = mainWindow.appSettings.serverUrl;
         var oldServerList = mainWindow.appSettings.serverList;
 
         try {
-            mainWindow.testAppSettings.enabledLibraries = JSON.stringify({
+            mainWindow.appSettings.enabledLibraries = JSON.stringify({
                 "server1_3": { "id": "3", "type": "artist", "title": "Music S1", "serverName": "Server 1", "serverUrl": "https://127.0.0.1:32400" }
             });
-            mainWindow.testAppSettings.serverUrl = "https://127.0.0.1:32400";
+            mainWindow.appSettings.serverUrl = "https://127.0.0.1:32400";
             mainWindow.appSettings.serverList = JSON.stringify([{name: "Server 1", enabled: true, connections: [{address: "127.0.0.1", port: 32400, local: true}]}]);
             mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:32400", true);
 
@@ -495,8 +498,8 @@ FlexMainTestCase {
             }, 5000, "Should navigate back to MusicBrowserView (tab 7)");
             verify(musicView.libraryTab === 1, "Should remain on Recommended tab");
         } finally {
-            mainWindow.testAppSettings.enabledLibraries = oldLibs;
-            mainWindow.testAppSettings.serverUrl = oldServerUrl;
+            mainWindow.appSettings.enabledLibraries = oldLibs;
+            mainWindow.appSettings.serverUrl = oldServerUrl;
             mainWindow.appSettings.serverList = oldServerList;
         }
     }

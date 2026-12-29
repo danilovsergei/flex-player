@@ -27,14 +27,14 @@ Button {
     readonly property color primaryColor: Theme.accent
     readonly property color primaryHoverColor: Theme.accentHover
     readonly property color primaryPressedColor: Theme.accentPressed
-    readonly property color primaryDisabledColor: "#3A3A3A"
+    readonly property color primaryDisabledColor: Theme.bgHover
     readonly property color primaryTextColor: "black"
 
-    readonly property color secondaryColor: "#262626"
-    readonly property color secondaryHoverColor: "#363636"
+    readonly property color secondaryColor: Theme.bgElevated
+    readonly property color secondaryHoverColor: Theme.bgHover
     readonly property color secondaryPressedColor: Theme.bgSurface
     readonly property color secondaryDisabledColor: Theme.bgSurface
-    readonly property color secondaryBorderColor: "#666666"
+    readonly property color secondaryBorderColor: Theme.borderStrong
     readonly property color secondaryHoverBorderColor: Theme.accent
     readonly property color secondaryDisabledBorderColor: Theme.borderSubtle
     readonly property color secondaryTextColor: "white"
@@ -67,7 +67,7 @@ Button {
 
     readonly property color resolvedBorderColor: {
         if (control.visualFocus)
-            return control.isPrimary ? "#FFFFFF" : Theme.accent
+            return control.isPrimary ? Theme.textPrimary : Theme.accent
         if (control.isPrimary)
             return "transparent"
         if (!control.enabled)

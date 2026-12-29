@@ -30,7 +30,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Text {
             text: "Flatpak permission required to enable automatic HDR. Run this command and restart the application:"
-            color: "#FF5252"
+            color: Theme.danger
             font.pixelSize: 13
             font.bold: true
         }
@@ -42,12 +42,12 @@ ColumnLayout {
             font.family: "Monospace"
             font.pixelSize: 12
             background: Rectangle {
-                color: "#000000"
+                color: Theme.bgBase
                 radius: 4
-                border.color: "#FF5252"
+                border.color: Theme.danger
                 border.width: 1
             }
-            color: "#00FF00"
+            color: Theme.success
             topPadding: 8
             bottomPadding: 8
             leftPadding: 10
@@ -64,7 +64,7 @@ ColumnLayout {
         }
     }
 
-    Text { text: "HDR Enable Command"; color: "#9A9A9A"; font.pixelSize: 14; Layout.topMargin: 10 }
+    Text { text: "HDR Enable Command"; color: Theme.textMuted; font.pixelSize: 14; Layout.topMargin: 10 }
     RowLayout {
         Layout.fillWidth: true
         Layout.maximumWidth: 780
@@ -81,10 +81,10 @@ ColumnLayout {
             topPadding: 8
             bottomPadding: 8
             background: Rectangle {
-                color: "#2e2e2e"
+                color: Theme.bgElevated
                 radius: 6
                 border.width: 1
-                border.color: hdrEnableCommand.activeFocus ? Theme.accent : "#666666"
+                border.color: hdrEnableCommand.activeFocus ? Theme.accent : Theme.borderStrong
             }
             onTextChanged: {
                 if (root.appSettings) root.appSettings.hdrEnableCommand = text
@@ -102,7 +102,7 @@ ColumnLayout {
         }
     }
 
-    Text { text: "HDR Disable Command"; color: "#9A9A9A"; font.pixelSize: 14; Layout.topMargin: 10 }
+    Text { text: "HDR Disable Command"; color: Theme.textMuted; font.pixelSize: 14; Layout.topMargin: 10 }
     RowLayout {
         Layout.fillWidth: true
         Layout.maximumWidth: 780
@@ -119,10 +119,10 @@ ColumnLayout {
             topPadding: 8
             bottomPadding: 8
             background: Rectangle {
-                color: "#2e2e2e"
+                color: Theme.bgElevated
                 radius: 6
                 border.width: 1
-                border.color: hdrDisableCommand.activeFocus ? Theme.accent : "#666666"
+                border.color: hdrDisableCommand.activeFocus ? Theme.accent : Theme.borderStrong
             }
             onTextChanged: {
                 if (root.appSettings) root.appSettings.hdrDisableCommand = text

@@ -51,7 +51,7 @@ Item {
         y: (listView && listView.hoveredDropIndex === rowIndex) ? 40 : 0
         color: rowRoot.isRowHighlighted
             ? Theme.bgSelected
-            : (isPlayingTrack ? "#3d2200" : (rowIndex % 2 === 0 ? Theme.bgElevated : Theme.bgSurface))
+            : (isPlayingTrack ? Theme.accentBg : (rowIndex % 2 === 0 ? Theme.bgElevated : Theme.bgSurface))
         Behavior on y { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
     }
 

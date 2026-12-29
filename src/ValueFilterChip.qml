@@ -30,7 +30,7 @@ Rectangle {
     width: rowLayout.width + 30
     radius: 16
     color: active ? activeColor : "transparent"
-    border.color: active ? "transparent" : "#555"
+    border.color: active ? "transparent" : Theme.borderStrong
     border.width: 1
 
     PlexModel {
@@ -125,7 +125,7 @@ Rectangle {
         padding: 0
         background: Rectangle {
             color: Theme.bgElevated
-            border.color: "#555"
+            border.color: Theme.borderStrong
             radius: 8
         }
         

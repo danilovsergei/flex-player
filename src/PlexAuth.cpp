@@ -14,6 +14,19 @@
 #include <cmath>
 #include <utility>
 
+namespace {
+QString normalizeApiBaseUrl(const QString &url) {
+    QString normalized = normalizeServerUrl(url);
+    if (normalized.isEmpty()) return QString();
+    const QUrl parsed(normalized);
+    const QString scheme = parsed.scheme().toLower();
+    if (!parsed.isValid() || parsed.host().isEmpty() || (scheme != QLatin1String("http") && scheme != QLatin1String("https"))) {
+        return QString();
+    }
+    return normalized;
+}
+} // namespace
+
 PlexAuth::PlexAuth(QObject *parent) : QObject(parent), m_isPolling(false) {
     const QString envVal = qEnvironmentVariable("FLEX_PLAYER_TEST_MODE");
     const bool isTest = (!envVal.isEmpty() && envVal != QStringLiteral("0"))
@@ -28,6 +41,18 @@ PlexAuth::PlexAuth(QObject *parent) : QObject(parent), m_isPolling(false) {
         settings.setValue(QStringLiteral("Auth/clientId"), m_clientId);
     }
     connect(&m_pollTimer, &QTimer::timeout, this, &PlexAuth::pollPlex);
+    const QString envBase = qEnvironmentVariableIsSet("PLEX_API_BASE_URL")
+        ? qEnvironmentVariable("PLEX_API_BASE_URL")
+        : QStringLiteral("https://plex.tv");
+    m_apiBaseUrl = normalizeApiBaseUrl(envBase);
+}
+
+void PlexAuth::setApiBaseUrl(const QString &url) {
+    const QString normalized = normalizeApiBaseUrl(url);
+    if (m_apiBaseUrl != normalized) {
+        m_apiBaseUrl = normalized;
+        emit apiBaseUrlChanged();
+    }
 }
 
 QString PlexAuth::pinCode() const { return m_pinCode; }
@@ -49,7 +74,8 @@ void PlexAuth::setIsPolling(bool polling) {
 
 void PlexAuth::requestPin() {
     cancelLogin();
-    QUrl url("https://plex.tv/api/v2/pins");
+    if (m_apiBaseUrl.isEmpty()) return;
+    QUrl url(m_apiBaseUrl + QStringLiteral("/api/v2/pins"));
     QUrlQuery query;
     query.addQueryItem("strong", "true");
     query.addQueryItem("X-Plex-Product", "Flex Player");
@@ -118,7 +144,8 @@ void PlexAuth::pollPlex() {
         return;
     }
 
-    QUrl url("https://plex.tv/api/v2/pins/" + m_pinId);
+    if (m_apiBaseUrl.isEmpty()) return;
+    QUrl url(m_apiBaseUrl + QStringLiteral("/api/v2/pins/") + m_pinId);
     QUrlQuery query;
     query.addQueryItem("X-Plex-Client-Identifier", m_clientId);
     url.setQuery(query);
@@ -176,9 +203,9 @@ void PlexAuth::fetchServers(const QString &token) {
         m_activeServersReply->abort();
         m_activeServersReply.clear();
     }
-    if (token.isEmpty()) return;
+    if (token.isEmpty() || m_apiBaseUrl.isEmpty()) return;
 
-    QUrl url("https://plex.tv/api/v2/resources");
+    QUrl url(m_apiBaseUrl + QStringLiteral("/api/v2/resources"));
     QUrlQuery query;
     query.addQueryItem("includeHttps", "1");
     url.setQuery(query);

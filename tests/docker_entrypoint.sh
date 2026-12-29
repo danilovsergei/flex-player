@@ -28,8 +28,8 @@ if [ ! -S "$XDG_RUNTIME_DIR/wayland-0" ]; then
     exit 1
 fi
 
-# Create mock config.ini
-mkdir -p ~/.config/flex-player
+# Create mock config.ini (default ConfigLocation and TempLocation used by tests)
+mkdir -p ~/.config/flex-player /tmp/flex-player-test
 cat << 'EOF' > ~/.config/flex-player/config.ini
 [Login]
 serverList="[{\"connections\":[{\"local\":true,\"uri\":\"https://127.0.0.1:32400\"}],\"enabled\":true,\"name\":\"mockserver\",\"product\":\"Plex Media Server\"}]"
@@ -39,12 +39,16 @@ token=mocktoken
 [Libraries]
 enabledLibraries={}
 EOF
+cp ~/.config/flex-player/config.ini /tmp/flex-player-test/config.ini
 
+: > /app/tests/mock_server_requests.log
 python3 /app/tests/mock_server.py 32400 &
 MOCK_SERVER_PID=$!
 python3 /app/tests/mock_server.py 32401 &
 MOCK_SERVER_PID2=$!
 sleep 1
+
+export PLEX_API_BASE_URL=""
 
 cd /app/build_container
 

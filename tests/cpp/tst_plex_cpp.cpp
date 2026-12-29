@@ -55,6 +55,30 @@ private slots:
         QVERIFY(doc.isNull());
     }
 
+    void plexAuth_apiBaseUrlDefaultAndNormalization() {
+        PlexAuth auth;
+        QSignalSpy spy(&auth, &PlexAuth::apiBaseUrlChanged);
+        const QString expectedDefault = qEnvironmentVariableIsSet("PLEX_API_BASE_URL")
+            ? normalizeServerUrl(qEnvironmentVariable("PLEX_API_BASE_URL"))
+            : QStringLiteral("https://plex.tv");
+        QCOMPARE(auth.apiBaseUrl(), expectedDefault);
+
+        auth.setApiBaseUrl(QStringLiteral("  https://127.0.0.1:32400/// "));
+        QCOMPARE(auth.apiBaseUrl(), QStringLiteral("https://127.0.0.1:32400"));
+        QCOMPARE(spy.count(), 1);
+
+        auth.setApiBaseUrl(QStringLiteral("https://127.0.0.1:32400/"));
+        QCOMPARE(spy.count(), 1);
+
+        auth.setApiBaseUrl(QString());
+        QCOMPARE(auth.apiBaseUrl(), QString());
+        QCOMPARE(spy.count(), 2);
+
+        auth.setApiBaseUrl(QStringLiteral("ftp://example.com"));
+        QCOMPARE(auth.apiBaseUrl(), QString());
+        QCOMPARE(spy.count(), 2);
+    }
+
     void plexAuth_parseServersResponse_validAndOwnedVariants() {
         const QByteArray raw =
             "["

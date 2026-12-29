@@ -136,7 +136,7 @@ Popup {
     }
 
     Overlay.modal: Rectangle {
-        color: "#B3000000"
+        color: Theme.scrimDark
     }
 
     ColumnLayout {
@@ -175,7 +175,7 @@ Popup {
                         onPaint: {
                             var ctx = getContext("2d")
                             ctx.reset()
-                            ctx.strokeStyle = (closeBtn.hovered || closeBtn.visualFocus) ? Theme.accent : "#cccccc"
+                            ctx.strokeStyle = (closeBtn.hovered || closeBtn.visualFocus) ? Theme.accent : Theme.textSecondary
                             ctx.lineWidth = 2
                             ctx.lineCap = "round"
                             ctx.beginPath()
@@ -227,7 +227,7 @@ Popup {
 
                     Text {
                         text: "Title"
-                        color: "#9A9A9A"
+                        color: Theme.textSecondary
                         font.pixelSize: 14
                         visible: parent.text === ""
                         anchors.verticalCenter: parent.verticalCenter
@@ -255,7 +255,7 @@ Popup {
 
                     Text {
                         text: "Year"
-                        color: "#9A9A9A"
+                        color: Theme.textSecondary
                         font.pixelSize: 14
                         visible: parent.text === ""
                         anchors.verticalCenter: parent.verticalCenter
@@ -302,7 +302,7 @@ Popup {
                 padding: 8
 
                 background: Rectangle {
-                    color: parent.hovered ? Theme.bgHover : "#1b1b1b"
+                    color: parent.hovered ? Theme.bgHover : Theme.bgSurface
                     border.color: parent.hovered ? Theme.accent : Theme.borderSubtle
                     radius: 6
                 }
@@ -313,7 +313,7 @@ Popup {
                     Rectangle {
                         Layout.preferredWidth: 52
                         Layout.preferredHeight: 76
-                        color: "#2a2a2a"
+                        color: Theme.bgElevated
                         radius: 4
                         clip: true
 

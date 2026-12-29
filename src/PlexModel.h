@@ -83,13 +83,11 @@ public:
     QHash<int, QByteArray> roleNames() const override;
 
     Q_INVOKABLE void fetchEndpoint(const QString &serverUrl, const QString &token, const QString &endpoint);
-    Q_INVOKABLE void loadMockData(const QStringList &mockPaths, const QString &type = "movie", qint64 mockViewOffset = 0, qint64 mockDuration = 0, bool mockIsWatched = false);
     Q_INVOKABLE QVariantMap get(int index) const;
     Q_INVOKABLE void clear();
     Q_INVOKABLE void resetSession();
 
 signals:
-    void moviesLoaded(const QString &firstMediaUrl, const QString &firstTitle);
     void endpointLoaded(bool isLatest);
     void requestFailed(const QString &operation, int statusCode, const QString &errorMessage);
     void connectionManagerChanged();

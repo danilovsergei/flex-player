@@ -37,7 +37,7 @@ ColumnLayout {
 
     ColumnLayout {
         spacing: 8
-        Text { text: "Plex API Token"; color: "#9A9A9A"; font.pixelSize: 14 }
+        Text { text: "Plex API Token"; color: Theme.textMuted; font.pixelSize: 14 }
         RowLayout {
             spacing: 15
             TextField {
@@ -45,15 +45,15 @@ ColumnLayout {
                 objectName: "tokenField"
                 Layout.preferredWidth: 450
                 placeholderText: "Paste your Plex token here"
-                placeholderTextColor: "#9A9A9A"
+                placeholderTextColor: Theme.textSecondary
                 text: root.appSettings ? root.appSettings.token : ""
                 color: "white"
                 font.pixelSize: 16
                 background: Rectangle {
-                    color: "#2e2e2e"
+                    color: Theme.bgElevated
                     radius: 8
                     border.width: 1
-                    border.color: tokenField.activeFocus ? Theme.accent : (root.authTokenExpired ? Theme.danger : "#666666")
+                    border.color: tokenField.activeFocus ? Theme.accent : (root.authTokenExpired ? Theme.danger : Theme.borderStrong)
                 }
                 leftPadding: 15
                 rightPadding: 15

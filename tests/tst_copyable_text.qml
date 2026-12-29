@@ -1,4 +1,5 @@
 import QtQuick
+import QtCore
 import QtQuick.Controls
 import QtTest
 import "../src"
@@ -9,7 +10,7 @@ Item {
 
     Main {
         id: app
-        isTestMode: true
+        configFilePath: StandardPaths.writableLocation(StandardPaths.TempLocation) + "/flex-player-test/config.ini"
         width: 1280
         height: 720
     }
@@ -581,11 +582,13 @@ Item {
             var plList = findChild(musicView, "plexPlaylistsListView")
             verify(trackMenu !== null && folderMenu !== null && plMenu !== null && treeList !== null && plList !== null)
 
+            var queueView = findChild(musicView, "playlistQueueView")
             var origTreeModelCount = treeList.model.count
             var origPlModelCount = plList.model.count
             app.currentTab = 7
             musicView.libraryTab = 0
             musicView.leftViewMode = 0
+            if (queueView) queueView._playlistsGen++
             treeList.model.clear()
             treeList.model.append({
                 title: "TranceNova Mixes",
@@ -671,7 +674,6 @@ Item {
             }
 
             // 3. PlaylistQueueView context menu via real right-click on first track
-            var queueView = findChild(musicView, "playlistQueueView")
             var queueList = findChild(musicView, "musicPlaylistView")
             verify(queueView !== null && queueList !== null)
             queueView.playlistModel.clear()

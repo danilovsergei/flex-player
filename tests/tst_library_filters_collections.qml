@@ -7,14 +7,14 @@ FlexMainTestCase {
     name: "LibraryFiltersCollectionsTest"
 
     function openMovieLibraryTab(tabName) {
-        mainWindow.testAppSettings.enabledLibraries = JSON.stringify({
+        mainWindow.appSettings.enabledLibraries = JSON.stringify({
             "Mock Server_1": { "id": "1", "title": "Test Movies", "type": "movie", "serverName": "Mock Server", "serverUrl": "https://127.0.0.1:32400" }
         })
-        mainWindow.testAppSettings.serverUrl = "https://127.0.0.1:32400"
+        mainWindow.appSettings.serverUrl = "https://127.0.0.1:32400"
         mainWindow.controller.connectionManager.setIsTestMode(true)
         mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:32400", true)
         mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:9999", false)
-        mainWindow.testAppSettings.token = "test_token"
+        mainWindow.appSettings.token = "test_token"
 
         mainWindow.startupLogic()
         mainWindow.loadLibraryContent("1", "Test Movies", "movie", "https://127.0.0.1:32400", "Mock Server_1")

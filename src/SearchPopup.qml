@@ -19,7 +19,7 @@ Popup {
     signal moreResultsClicked(string query)
 
     background: Rectangle {
-        color: "#2e2e2e"
+        color: Theme.bgElevated
         radius: 10
         border.color: Theme.border
         border.width: 1

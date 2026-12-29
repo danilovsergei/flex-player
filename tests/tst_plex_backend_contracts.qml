@@ -700,7 +700,8 @@ TestCase {
 
         try {
             ctrl.startupLogic()
-            ctrl.libraryAllModel.loadMockData(["/tmp/movie.mkv"])
+            ctrl.libraryAllModel.fetchEndpoint("https://127.0.0.1:32400", "mocktoken", "/library/sections")
+            tryVerify(function() { return ctrl.libraryAllModel.rowCount() > 0 }, 5000, "libraryAllModel should load sections before logout reset")
             ctrl.searchResultsModel.append({ title: "Stale Search Result" })
             ctrl.currentServerToken = "server-override-tok"
             ctrl.currentLibraryId = "1"
@@ -753,7 +754,7 @@ TestCase {
         var fakeCtrl = Qt.createQmlObject('import QtQuick; QtObject { property var onOpen: null; property var onClear: null; function openSettings() { if (onOpen) onOpen() } function clearActiveSession(p) { if (onClear) onClear(p) } }', testRoot, "swCtrl")
         fakeCtrl.onOpen = function() { openCalls++ }
         fakeCtrl.onClear = function(p) { if (p) clearCalls++ }
-        var fakeRoot = Qt.createQmlObject('import QtQuick; QtObject { property bool isTestMode: false; property var appSettings: null; property var connectionManager: null; property var controller: null }', testRoot, "swRoot")
+        var fakeRoot = Qt.createQmlObject('import QtQuick; QtObject { property var appSettings: null; property var connectionManager: null; property var controller: null }', testRoot, "swRoot")
         fakeRoot.appSettings = fakeSettings
         fakeRoot.controller = fakeCtrl
 

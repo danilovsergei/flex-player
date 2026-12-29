@@ -1,4 +1,5 @@
 import QtQuick
+import QtCore
 import QtTest
 import flex.plex 1.0
 import "../src"
@@ -15,7 +16,7 @@ TestCase {
     Component {
         id: appComponent
         Main {
-            isTestMode: true
+            configFilePath: StandardPaths.writableLocation(StandardPaths.TempLocation) + "/flex-player-test/config.ini"
         }
     }
 
@@ -27,6 +28,8 @@ TestCase {
         app.appSettings.serverUrl = "";
         app.appSettings.serverList = "[]";
         app.appSettings.enabledLibraries = "{}";
+        var settingsWin = findChild(app, "settingsWindow");
+        if (settingsWin) settingsWin.closeSettings();
         return app;
     }
 

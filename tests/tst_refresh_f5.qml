@@ -31,7 +31,8 @@ FlexMainTestCase {
         mainWindow.currentTab = 0;
         var rm = null;
         tryVerify(function() {
-            var rail = findChild(mainWindow, "libraryRail_1");
+            var homeView = findChild(mainWindow, "homeView");
+            var rail = homeView ? findChild(homeView, "libraryRail_1") : null;
             rm = rail ? findChild(rail, "delegateRecentModel") : null;
             return rm !== null && rm.rowCount() > 0;
         }, 5000, "Home initial data loaded");

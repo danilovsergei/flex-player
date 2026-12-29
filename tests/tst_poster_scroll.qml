@@ -1,4 +1,5 @@
 import QtQuick
+import QtCore
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtTest
@@ -10,7 +11,7 @@ Item {
 
     Main {
         id: app
-        isTestMode: true
+        configFilePath: StandardPaths.writableLocation(StandardPaths.TempLocation) + "/flex-player-test/config.ini"
         width: 1280
         height: 720
     }
@@ -112,7 +113,7 @@ Item {
     Component {
         id: appConfigComponent
         AppConfig {
-            isTestMode: true
+            configFilePath: StandardPaths.writableLocation(StandardPaths.TempLocation) + "/flex-player-test/config.ini"
         }
     }
 

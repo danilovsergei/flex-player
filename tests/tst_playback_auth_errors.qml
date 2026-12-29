@@ -1,4 +1,5 @@
 import QtQuick
+import QtCore
 import QtTest
 import flex.plex 1.0
 import "../src"
@@ -13,7 +14,7 @@ TestCase {
     Component {
         id: appComponent
         Main {
-            isTestMode: true
+            configFilePath: StandardPaths.writableLocation(StandardPaths.TempLocation) + "/flex-player-test/config.ini"
         }
     }
 
@@ -35,12 +36,12 @@ TestCase {
         }]);
         var settingsWin = findChild(app, "settingsWindow");
         verify(settingsWin !== null, "settingsWindow should exist");
-        compare(settingsWin.isTestEnvironment, true);
         var cm = findChild(app, "connectionManager");
         if (cm) {
             cm.setIsTestMode(true);
             cm.setMockResponse("https://127.0.0.1:32400", true);
         }
+        settingsWin.closeSettings();
         return app;
     }
 

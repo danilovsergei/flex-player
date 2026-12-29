@@ -97,7 +97,7 @@ Popup {
                 contentItem: Rectangle {
                     implicitWidth: 6
                     radius: 3
-                    color: parent.active ? "#80ffffff" : "#40ffffff"
+                    color: parent.active ? Theme.overlayMedium : Theme.overlaySubtle
                 }
             }
 

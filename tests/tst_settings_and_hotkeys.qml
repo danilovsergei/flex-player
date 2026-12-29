@@ -228,23 +228,22 @@ FlexMainTestCase {
     function test_67_auto_fetch_servers_on_start() {
         var settingsWin = findChild(mainWindow, "settingsWindow");
         verify(settingsWin !== null, "settingsWindow should exist");
-        
-        // Ensure clean state
-        settingsWin.connectionState = 0;
-        
-        // Set a fake token which should trigger an auto-fetch and subsequently an auth error
-        mainWindow.appSettings.token = "fake_test_token_for_auto_fetch";
-        
-        // Re-open tab to simulate user visiting the settings or startup
-        settingsWin.openTab(1, "", "");
-        
-        // Since we didn't explicitly click 'Refresh', connectionState will remain 0 IF auto-fetch is broken.
-        // If auto-fetch works, it will hit plex.tv with a fake token, fail, and set connectionState to -1.
-        tryVerify(function() { return settingsWin.connectionState === -1; }, 15000, "Settings window should auto-fetch servers and process the response (auth error in this case due to fake token)");
-        
-        settingsWin.visible = false;
-        mainWindow.appSettings.token = ""; // Cleanup
-        settingsWin.connectionState = 0;
+        var plexAuth = findChild(settingsWin, "plexAuth");
+        verify(plexAuth !== null, "plexAuth should exist");
+
+        var prevBaseUrl = plexAuth.apiBaseUrl;
+        try {
+            plexAuth.apiBaseUrl = "https://127.0.0.1:32400";
+            settingsWin.connectionState = 0;
+            mainWindow.appSettings.token = "expired_test_token";
+            settingsWin.openTab(1, "", "");
+            tryVerify(function() { return settingsWin.connectionState === -1; }, 10000, "Settings window should auto-fetch servers from mock /api/v2/resources and handle 401 auth error");
+        } finally {
+            plexAuth.apiBaseUrl = prevBaseUrl;
+            settingsWin.visible = false;
+            mainWindow.appSettings.token = "";
+            settingsWin.connectionState = 0;
+        }
     }
 
 }

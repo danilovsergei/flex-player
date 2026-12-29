@@ -130,7 +130,7 @@ Item {
                         text: modelData
                         objectName: "filterBtn_" + modelData.replace(" ", "")
                         background: Rectangle {
-                            color: root.currentFilter === modelData ? rootApp.plexOrange : (parent.hovered ? Theme.bgSelected : "#2e2e2e")
+                            color: root.currentFilter === modelData ? rootApp.plexOrange : (parent.hovered ? Theme.bgSelected : Theme.bgElevated)
                             radius: 15
                         }
                         contentItem: Text {
@@ -180,7 +180,7 @@ Item {
                 contentItem: Rectangle {
                     implicitWidth: 6
                     radius: 3
-                    color: parent.active ? "#80ffffff" : "#40ffffff"
+                    color: parent.active ? Theme.overlayMedium : Theme.overlaySubtle
                 }
             }
         }

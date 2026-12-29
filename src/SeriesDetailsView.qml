@@ -262,7 +262,7 @@ Item {
                             width: seasonCountText.width + 12
                             height: 20
                             radius: 4
-                            color: "#b3000000"
+                            color: Theme.scrimDark
                             visible: modelData.leafCount !== undefined && modelData.leafCount > 0
                             
                             Text {

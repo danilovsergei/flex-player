@@ -18,12 +18,13 @@
  *    strict verify() or wait().
  * 
  * 4. Mouse Hover: Compositors in headless mode sometimes miss mouseMove 
- *    events. 
- *    STRATEGY: Add 'isTestMode' properties to components to force visibility 
- *    of hover-sensitive elements during tests.
+ *    events.
+ *    STRATEGY: Use waitForRendering() and tryCompare() with explicit
+ *    hover/focus coordinates or signal verification instead of test flags.
  ****************************************************************************/
 
 import QtQuick
+import QtCore
 import QtQuick.Window
 import QtTest
 import flex_player_test_module 1.0
@@ -71,23 +72,24 @@ TestCase {
     function initTestCase() {
         try {
             console.log("Creating main window...")
-            mainWindow = mainComponent.createObject(container, {isTestMode: true})
+            mainWindow = mainComponent.createObject(container, {configFilePath: StandardPaths.writableLocation(StandardPaths.TempLocation) + "/flex-player-test/config.ini"})
             verify(mainWindow !== null, "Main window should be created")
             
 
             
             console.log("Setting app settings...")
-            mainWindow.testAppSettings.enabledLibraries = JSON.stringify({
+            mainWindow.appSettings.enabledLibraries = JSON.stringify({
                 "Mock Server_1": { "id": "1", "title": "Test Movies", "type": "movie", "serverName": "Mock Server", "serverUrl": "https://127.0.0.1:32400" },
                 "Mock Server_2": { "id": "2", "title": "Test Series", "type": "show", "serverName": "Mock Server", "serverUrl": "https://127.0.0.1:32400" }
             })
-            mainWindow.testAppSettings.serverUrl = "https://127.0.0.1:32400"
+            mainWindow.appSettings.serverUrl = "https://127.0.0.1:32400"
+            mainWindow.controller.connectionManager.clearSession()
             mainWindow.controller.connectionManager.setIsTestMode(true)
             mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:32400", true)
             mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:9999", false)
-            mainWindow.testAppSettings.token = "test_token"
-            mainWindow.testAppSettings.connectionVersion = 4;
-            mainWindow.testAppSettings.serverList = JSON.stringify([
+            mainWindow.appSettings.token = "test_token"
+            mainWindow.appSettings.connectionVersion = 4;
+            mainWindow.appSettings.serverList = JSON.stringify([
                 {
                     "name": "Mock Server",
                     "clientIdentifier": "mock_machine",
@@ -100,12 +102,15 @@ TestCase {
             
             console.log("Calling startupLogic...")
             mainWindow.startupLogic()
+            var sw = findChild(mainWindow, "settingsWindow")
+            if (sw) sw.closeSettings()
             
             // In case startup logic aborted, fetch manually
-            mainWindow.testAllLibrariesModel.fetchEndpoint("https://127.0.0.1:32400", "test_token", "/library/sections")
+            mainWindow.controller.allLibrariesModel.fetchEndpoint("https://127.0.0.1:32400", "test_token", "/library/sections")
 
             tryVerify(function() {
-                var rail = findChild(mainWindow, "libraryRail_1")
+                var homeView = findChild(mainWindow, "homeView")
+                var rail = homeView ? findChild(homeView, "libraryRail_1") : null
                 var m = rail ? findChild(rail, "delegateRecentModel") : null
                 return m !== null && m.rowCount() > 0
             }, 10000, "Wait for Home library rail to load")

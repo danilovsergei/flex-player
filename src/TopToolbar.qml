@@ -35,7 +35,7 @@ Rectangle {
             hoverEnabled: true
             HoverHandler { cursorShape: Qt.PointingHandCursor }
             background: Rectangle {
-                color: hamburgerButton.hovered ? "#2e2e2e" : "transparent"
+                color: hamburgerButton.hovered ? Theme.bgElevated : "transparent"
                 border.width: hamburgerButton.visualFocus ? 1.5 : 0
                 border.color: root.plexOrange
                 radius: 4
@@ -78,14 +78,14 @@ Rectangle {
             id: searchField
             objectName: "searchField"
             placeholderText: "Search..."
-            placeholderTextColor: "#9A9A9A"
+            placeholderTextColor: Theme.textSecondary
             Layout.preferredWidth: 300
             color: "white"
             background: Rectangle {
-                color: "#2e2e2e"
+                color: Theme.bgElevated
                 radius: 15
                 border.width: 1
-                border.color: searchField.activeFocus ? Theme.accent : "#666666"
+                border.color: searchField.activeFocus ? Theme.accent : Theme.borderStrong
             }
             leftPadding: 15
             rightPadding: 15
