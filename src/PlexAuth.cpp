@@ -6,10 +6,6 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonArray>
-#include <QSettings>
-#include <QCoreApplication>
-#include <QDir>
-#include <QStandardPaths>
 #include <QDebug>
 #include <cmath>
 #include <utility>
@@ -28,18 +24,7 @@ QString normalizeApiBaseUrl(const QString &url) {
 } // namespace
 
 PlexAuth::PlexAuth(QObject *parent) : QObject(parent), m_isPolling(false) {
-    const QString envVal = qEnvironmentVariable("FLEX_PLAYER_TEST_MODE");
-    const bool isTest = (!envVal.isEmpty() && envVal != QStringLiteral("0"))
-        || QCoreApplication::applicationName() == QStringLiteral("flex-player-test");
-    const QString configDir = QStandardPaths::writableLocation(isTest ? QStandardPaths::TempLocation : QStandardPaths::ConfigLocation)
-        + (isTest ? QStringLiteral("/flex-player-test") : QStringLiteral("/flex-player"));
-    QDir().mkpath(configDir);
-    QSettings settings(configDir + QStringLiteral("/config.ini"), QSettings::IniFormat);
-    m_clientId = settings.value(QStringLiteral("Auth/clientId")).toString();
-    if (m_clientId.isEmpty()) {
-        m_clientId = QUuid::createUuid().toString(QUuid::WithoutBraces);
-        settings.setValue(QStringLiteral("Auth/clientId"), m_clientId);
-    }
+    m_clientId = plexClientIdentifier();
     connect(&m_pollTimer, &QTimer::timeout, this, &PlexAuth::pollPlex);
     const QString envBase = qEnvironmentVariableIsSet("PLEX_API_BASE_URL")
         ? qEnvironmentVariable("PLEX_API_BASE_URL")
@@ -82,10 +67,7 @@ void PlexAuth::requestPin() {
     query.addQueryItem("X-Plex-Client-Identifier", m_clientId);
     url.setQuery(query);
 
-    QNetworkRequest request(url);
-    request.setRawHeader("Accept", "application/json");
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
-    request.setTransferTimeout(15000);
+    QNetworkRequest request = buildPlexRequest(url);
 
     QNetworkReply *reply = sharedPlexNetworkManager()->post(request, QByteArray());
     reply->setProperty("loginGen", m_loginGen);
@@ -150,10 +132,7 @@ void PlexAuth::pollPlex() {
     query.addQueryItem("X-Plex-Client-Identifier", m_clientId);
     url.setQuery(query);
 
-    QNetworkRequest request(url);
-    request.setRawHeader("Accept", "application/json");
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
-    request.setTransferTimeout(15000);
+    QNetworkRequest request = buildPlexRequest(url);
 
     QNetworkReply *reply = sharedPlexNetworkManager()->get(request);
     reply->setProperty("loginGen", m_loginGen);
@@ -210,13 +189,9 @@ void PlexAuth::fetchServers(const QString &token) {
     query.addQueryItem("includeHttps", "1");
     url.setQuery(query);
 
-    QNetworkRequest request(url);
+    QNetworkRequest request = buildPlexRequest(url, token);
     request.setRawHeader("X-Plex-Product", "Flex Player");
     request.setRawHeader("X-Plex-Client-Identifier", m_clientId.toUtf8());
-    request.setRawHeader("X-Plex-Token", token.toUtf8());
-    request.setRawHeader("Accept", "application/json");
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
-    request.setTransferTimeout(15000);
 
     QNetworkReply *reply = sharedPlexNetworkManager()->get(request);
     reply->setProperty("fetchServersGen", gen);

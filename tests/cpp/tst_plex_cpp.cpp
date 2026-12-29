@@ -1,7 +1,11 @@
 #include <QtTest/QtTest>
+#include <QHostAddress>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QSignalSpy>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QUuid>
 
 #include "PlexApiClient.h"
 #include "PlexAuth.h"
@@ -229,6 +233,95 @@ private slots:
         QCOMPARE(model.rowCount(), 0);
         QVERIFY(model.currentServerUrl().isEmpty());
         QVERIFY(model.currentServerToken().isEmpty());
+    }
+
+    void buildPlexRequest_headersPolicyAndTimeout() {
+        const QUrl url(QStringLiteral("https://127.0.0.1:32400/library/sections"));
+
+        const QNetworkRequest noTokenGet = buildPlexRequest(url);
+        QVERIFY(!noTokenGet.hasRawHeader("X-Plex-Token"));
+        QCOMPARE(noTokenGet.rawHeader("Accept"), QByteArray("application/json"));
+        QCOMPARE(noTokenGet.attribute(QNetworkRequest::RedirectPolicyAttribute).toInt(),
+                 static_cast<int>(QNetworkRequest::ManualRedirectPolicy));
+        QCOMPARE(noTokenGet.transferTimeout(), 15000);
+        QVERIFY(!noTokenGet.hasRawHeader("Content-Type"));
+
+        const QNetworkRequest tokenPost = buildPlexRequest(url, QStringLiteral("tok-123"), true);
+        QCOMPARE(tokenPost.rawHeader("X-Plex-Token"), QByteArray("tok-123"));
+        QCOMPARE(tokenPost.rawHeader("Content-Type"), QByteArray("application/x-www-form-urlencoded"));
+        QCOMPARE(tokenPost.rawHeader("Accept"), QByteArray("application/json"));
+        QCOMPARE(tokenPost.attribute(QNetworkRequest::RedirectPolicyAttribute).toInt(),
+                 static_cast<int>(QNetworkRequest::ManualRedirectPolicy));
+        QCOMPARE(tokenPost.transferTimeout(), 15000);
+    }
+
+    void plexClientIdentifier_persistsAndMatchesPlexAuth() {
+        const QString id1 = plexClientIdentifier();
+        const QString id2 = plexClientIdentifier();
+        QVERIFY(!id1.isEmpty());
+        QVERIFY(!QUuid(id1).isNull());
+        QCOMPARE(id1, id2);
+
+        PlexAuth auth;
+        QCOMPARE(auth.clientId(), id1);
+    }
+
+    void plexApiClient_fetchItemDetailsDoesNotHijackMutations() {
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+        int requestCount = 0;
+        connect(&server, &QTcpServer::newConnection, &server, [&server, &requestCount]() {
+            while (server.hasPendingConnections()) {
+                QTcpSocket *socket = server.nextPendingConnection();
+                ++requestCount;
+                connect(socket, &QTcpSocket::readyRead, socket, [socket]() {
+                    const QByteArray buf = socket->peek(socket->bytesAvailable());
+                    if (!buf.contains("\r\n\r\n")) {
+                        return;
+                    }
+                    socket->readAll();
+                    const QByteArray body = "{\"MediaContainer\":{\"size\":1,\"Metadata\":[{\"ratingKey\":\"101\",\"title\":\"Sample\"}]}}";
+                    const QByteArray response =
+                        "HTTP/1.1 200 OK\r\n"
+                        "Content-Type: application/json\r\n"
+                        "Content-Length: " + QByteArray::number(body.size()) + "\r\n"
+                        "Connection: close\r\n\r\n" + body;
+                    socket->write(response);
+                    socket->disconnectFromHost();
+                });
+                connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+            }
+        });
+
+        const QString baseUrl = QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort());
+        PlexApiClient api;
+        QSignalSpy loaded(&api, &PlexApiClient::itemDetailsLoaded);
+        QSignalSpy reqFailed(&api, &PlexApiClient::requestFailed);
+        QSignalSpy unmatched(&api, &PlexApiClient::itemUnmatched);
+
+        api.fetchItemDetails(baseUrl, QStringLiteral("secondary-tok"), QStringLiteral("101"));
+        QTRY_COMPARE_WITH_TIMEOUT(loaded.count(), 1, 5000);
+        QCOMPARE(requestCount, 1);
+        QCOMPARE(api.currentServerUrl(), baseUrl);
+        QCOMPARE(api.currentServerToken(), QStringLiteral("secondary-tok"));
+
+        // Empty-URL mutation must NOT fall back to m_detailsServerUrl.
+        api.putEndpoint(QString(), QStringLiteral("primary-tok"), QStringLiteral("/noop"));
+        QTRY_COMPARE(reqFailed.count(), 1);
+        QCOMPARE(reqFailed[0][0].toString(), QStringLiteral("putEndpoint"));
+        QCOMPARE(reqFailed[0][1].toInt(), 0);
+        QCOMPARE(reqFailed[0][2].toString(), QStringLiteral("Missing server URL"));
+        QCOMPARE(requestCount, 1);
+
+        // Empty-token mutation targeting the details server must NOT reuse m_detailsToken.
+        api.unmatchItem(baseUrl, QString(), QStringLiteral("101"));
+        QCOMPARE(unmatched.count(), 1);
+        QCOMPARE(unmatched[0][3].toBool(), false);
+        QCOMPARE(requestCount, 1);
+
+        api.resetSession();
+        QVERIFY(api.currentServerUrl().isEmpty());
+        QVERIFY(api.currentServerToken().isEmpty());
     }
 };
 

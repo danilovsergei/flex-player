@@ -676,16 +676,7 @@ void PlexConnectionManager::requestJson(const QString &method, const QString &ur
         return;
     }
 
-    QNetworkRequest request(qurl);
-    request.setRawHeader("Accept", "application/json");
-    if (!token.isEmpty()) {
-        request.setRawHeader("X-Plex-Token", token.toUtf8());
-    }
-    if (verb == QLatin1String("POST")) {
-        request.setRawHeader("Content-Type", "application/x-www-form-urlencoded");
-    }
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
-    request.setTransferTimeout(15000);
+    QNetworkRequest request = buildPlexRequest(qurl, token, verb == QLatin1String("POST"));
 
     QNetworkReply *reply = nullptr;
     QNetworkAccessManager *nam = sharedPlexNetworkManager();

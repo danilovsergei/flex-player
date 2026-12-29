@@ -31,8 +31,8 @@ void PlexApiClient::setConnectionManager(PlexConnectionManager *cm) {
 }
 
 QString PlexApiClient::currentServerUrl() const {
-    if (!m_serverUrl.isEmpty()) {
-        return m_serverUrl;
+    if (!m_detailsServerUrl.isEmpty()) {
+        return m_detailsServerUrl;
     }
     if (m_connectionManager && !m_connectionManager->activeUrl().isEmpty()) {
         return m_connectionManager->activeUrl();
@@ -42,13 +42,9 @@ QString PlexApiClient::currentServerUrl() const {
 
 QString PlexApiClient::resolveUrl(const QString &requestedUrl) const {
     if (!requestedUrl.isEmpty()) return normalizeServerUrl(requestedUrl);
-    return normalizeServerUrl(currentServerUrl());
-}
-
-QString PlexApiClient::resolveToken(const QString &effectiveUrl, const QString &requestedToken) const {
-    if (!requestedToken.isEmpty()) return requestedToken;
-    const QString normUrl = normalizeServerUrl(effectiveUrl);
-    if (!normUrl.isEmpty() && normUrl == normalizeServerUrl(m_effectiveServerUrl)) return m_token;
+    if (m_connectionManager && !m_connectionManager->activeUrl().isEmpty()) {
+        return normalizeServerUrl(m_connectionManager->activeUrl());
+    }
     return QString();
 }
 
@@ -70,10 +66,9 @@ void PlexApiClient::abortActiveReplies() {
 
 void PlexApiClient::resetSession() {
     abortActiveReplies();
-    const bool hadServer = (!m_serverUrl.isEmpty() || !m_effectiveServerUrl.isEmpty() || !m_token.isEmpty());
-    m_serverUrl.clear();
-    m_effectiveServerUrl.clear();
-    m_token.clear();
+    const bool hadServer = (!m_detailsServerUrl.isEmpty() || !m_detailsToken.isEmpty());
+    m_detailsServerUrl.clear();
+    m_detailsToken.clear();
     if (hadServer) {
         emit currentServerUrlChanged();
     }
@@ -167,7 +162,7 @@ void PlexApiClient::sendSimpleMutation(const QByteArray &verb,
                                        const QString &endpoint,
                                        const QString &operationName) {
     const QString effectiveUrl = resolveUrl(serverUrl);
-    const QString effectiveToken = resolveToken(effectiveUrl, token);
+    const QString &effectiveToken = token;
     if (effectiveUrl.isEmpty()) {
         emitQueuedRequestFailed(operationName, QStringLiteral("Missing server URL"));
         return;
@@ -216,7 +211,7 @@ void PlexApiClient::deleteEndpoint(const QString &serverUrl, const QString &toke
 
 void PlexApiClient::addToCollection(const QString &serverUrl, const QString &token, const QString &collectionId, const QString &ids) {
     const QString effectiveUrl = resolveUrl(serverUrl);
-    const QString effectiveToken = resolveToken(effectiveUrl, token);
+    const QString &effectiveToken = token;
     if (effectiveUrl.isEmpty() || collectionId.isEmpty() || collectionId == QLatin1String(".") || collectionId == QLatin1String("..") || ids.isEmpty()) {
         emitQueuedRequestFailed(QStringLiteral("addToCollection"), QStringLiteral("Invalid server URL, collection ID, or item IDs"));
         return;
@@ -255,7 +250,7 @@ void PlexApiClient::addToCollection(const QString &serverUrl, const QString &tok
 
 void PlexApiClient::createSmartCollection(const QString &serverUrl, const QString &token, const QString &title, const QString &typeStr, const QString &sectionId, const QString &queryString) {
     const QString effectiveUrl = resolveUrl(serverUrl);
-    const QString effectiveToken = resolveToken(effectiveUrl, token);
+    const QString &effectiveToken = token;
     if (effectiveUrl.isEmpty() || sectionId.isEmpty() || sectionId == QLatin1String(".") || sectionId == QLatin1String("..")) {
         emitQueuedRequestFailed(QStringLiteral("createSmartCollection"), QStringLiteral("Invalid server URL or section ID"));
         return;
@@ -297,7 +292,7 @@ void PlexApiClient::createSmartCollection(const QString &serverUrl, const QStrin
 
 void PlexApiClient::updateSmartCollection(const QString &serverUrl, const QString &token, const QString &collectionId, const QString &sectionId, const QString &queryString) {
     const QString effectiveUrl = resolveUrl(serverUrl);
-    const QString effectiveToken = resolveToken(effectiveUrl, token);
+    const QString &effectiveToken = token;
     if (effectiveUrl.isEmpty() || collectionId.isEmpty() || collectionId == QLatin1String(".") || collectionId == QLatin1String("..") || sectionId.isEmpty() || sectionId == QLatin1String(".") || sectionId == QLatin1String("..")) {
         emitQueuedRequestFailed(QStringLiteral("updateSmartCollection"), QStringLiteral("Invalid server URL, collection ID, or section ID"));
         return;
@@ -339,7 +334,7 @@ void PlexApiClient::updateSmartCollection(const QString &serverUrl, const QStrin
 quint64 PlexApiClient::createAudioPlaylist(const QString &serverUrl, const QString &token, const QString &title, const QString &keysStr) {
     const quint64 requestId = ++m_nextPlaylistMutationId;
     const QString effectiveUrl = resolveUrl(serverUrl);
-    const QString effectiveToken = resolveToken(effectiveUrl, token);
+    const QString &effectiveToken = token;
     if (effectiveUrl.isEmpty() || effectiveToken.isEmpty() || title.isEmpty() || keysStr.isEmpty()) {
         emitQueuedPlaylistError(requestId, QStringLiteral("Missing server URL, token, title, or track keys"));
         return requestId;
@@ -370,7 +365,7 @@ quint64 PlexApiClient::createAudioPlaylist(const QString &serverUrl, const QStri
 quint64 PlexApiClient::replacePlaylistItems(const QString &serverUrl, const QString &token, const QString &playlistId, const QString &keysStr) {
     const quint64 requestId = ++m_nextPlaylistMutationId;
     const QString effectiveUrl = resolveUrl(serverUrl);
-    const QString effectiveToken = resolveToken(effectiveUrl, token);
+    const QString &effectiveToken = token;
     if (effectiveUrl.isEmpty() || effectiveToken.isEmpty() || playlistId.isEmpty() || playlistId == QLatin1String(".") || playlistId == QLatin1String("..") || keysStr.isEmpty()) {
         emitQueuedPlaylistError(requestId, QStringLiteral("Missing server URL, token, playlistId, or track keys"));
         return requestId;
@@ -417,7 +412,7 @@ quint64 PlexApiClient::replacePlaylistItems(const QString &serverUrl, const QStr
 quint64 PlexApiClient::appendPlaylistItems(const QString &serverUrl, const QString &token, const QString &playlistId, const QString &keysStr) {
     const quint64 requestId = ++m_nextPlaylistMutationId;
     const QString effectiveUrl = resolveUrl(serverUrl);
-    const QString effectiveToken = resolveToken(effectiveUrl, token);
+    const QString &effectiveToken = token;
     if (effectiveUrl.isEmpty() || effectiveToken.isEmpty() || playlistId.isEmpty() || playlistId == QLatin1String(".") || playlistId == QLatin1String("..") || keysStr.isEmpty()) {
         emitQueuedPlaylistError(requestId, QStringLiteral("Missing server URL, token, playlistId, or track keys"));
         return requestId;
@@ -448,7 +443,7 @@ quint64 PlexApiClient::appendPlaylistItems(const QString &serverUrl, const QStri
 quint64 PlexApiClient::deletePlaylist(const QString &serverUrl, const QString &token, const QString &playlistId) {
     const quint64 requestId = ++m_nextPlaylistMutationId;
     const QString effectiveUrl = resolveUrl(serverUrl);
-    const QString effectiveToken = resolveToken(effectiveUrl, token);
+    const QString &effectiveToken = token;
     if (effectiveUrl.isEmpty() || effectiveToken.isEmpty() || playlistId.isEmpty() || playlistId == QLatin1String(".") || playlistId == QLatin1String("..")) {
         emitQueuedPlaylistError(requestId, QStringLiteral("Missing server URL, token, or playlistId"));
         return requestId;
@@ -478,7 +473,7 @@ void PlexApiClient::updateTimeline(const QString &serverUrl, const QString &toke
     query.addQueryItem(QStringLiteral("state"), state);
     query.addQueryItem(QStringLiteral("time"), QString::number(timeMs));
     query.addQueryItem(QStringLiteral("duration"), QString::number(durationMs));
-    query.addQueryItem(QStringLiteral("X-Plex-Client-Identifier"), QStringLiteral("flex-player-desktop"));
+    query.addQueryItem(QStringLiteral("X-Plex-Client-Identifier"), plexClientIdentifier());
     url.setQuery(query);
     QNetworkReply *reply = sharedPlexNetworkManager()->get(buildPlexRequest(url, token));
     attachReplyHandlers(reply);
@@ -501,10 +496,9 @@ void PlexApiClient::fetchItemDetails(const QString &serverUrl, const QString &to
         const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const bool statusOk = (httpStatus >= 200 && httpStatus < 300);
         if (reply->error() == QNetworkReply::NoError && statusOk) {
-            if (m_serverUrl != serverUrl || m_token != token || m_effectiveServerUrl != effectiveUrl) {
-                m_serverUrl = serverUrl;
-                m_token = token;
-                m_effectiveServerUrl = effectiveUrl;
+            if (m_detailsServerUrl != serverUrl || m_detailsToken != token) {
+                m_detailsServerUrl = serverUrl;
+                m_detailsToken = token;
                 emit currentServerUrlChanged();
             }
             emit itemDetailsLoaded(QString::fromUtf8(reply->readAll()));
@@ -547,7 +541,7 @@ void PlexApiClient::sendMetadataPut(const QUrl &url, const QString &effectiveUrl
 
 void PlexApiClient::unmatchItem(const QString &serverUrl, const QString &token, const QString &ratingKey) {
     QString effectiveUrl = resolveUrl(serverUrl);
-    QString effectiveToken = resolveToken(effectiveUrl, token);
+    const QString &effectiveToken = token;
     if (effectiveUrl.isEmpty() || effectiveToken.isEmpty() || ratingKey.isEmpty()) {
         emit itemUnmatched(effectiveUrl, effectiveToken, ratingKey, false, QStringLiteral("Missing server URL, token, or ratingKey"));
         return;
@@ -560,7 +554,7 @@ void PlexApiClient::unmatchItem(const QString &serverUrl, const QString &token, 
 
 void PlexApiClient::matchItem(const QString &serverUrl, const QString &token, const QString &ratingKey, const QString &guid, const QString &name, const QString &year) {
     QString effectiveUrl = resolveUrl(serverUrl);
-    QString effectiveToken = resolveToken(effectiveUrl, token);
+    const QString &effectiveToken = token;
     if (effectiveUrl.isEmpty() || effectiveToken.isEmpty() || ratingKey.isEmpty() || guid.isEmpty()) {
         emit itemMatched(effectiveUrl, effectiveToken, ratingKey, false, QStringLiteral("Missing server URL, token, ratingKey, or guid"));
         return;
@@ -582,7 +576,7 @@ void PlexApiClient::matchItem(const QString &serverUrl, const QString &token, co
 
 void PlexApiClient::setWatchedState(const QString &serverUrl, const QString &token, const QString &ratingKey, bool watched) {
     QString effectiveUrl = resolveUrl(serverUrl);
-    QString effectiveToken = resolveToken(effectiveUrl, token);
+    const QString &effectiveToken = token;
     if (effectiveUrl.isEmpty() || effectiveToken.isEmpty() || ratingKey.isEmpty()) {
         emit itemWatchedStateChanged(effectiveUrl, effectiveToken, ratingKey, watched, false, QStringLiteral("Missing server URL, token, or ratingKey"));
         return;

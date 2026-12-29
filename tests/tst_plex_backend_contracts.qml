@@ -77,11 +77,18 @@ TestCase {
             testApiClient.fetchItemDetails("https://127.0.0.1:32400/", "mocktoken", "100")
             tryVerify(function() { return loadSpy.count >= 1 }, 5000, "Initial trailing-slash fetchItemDetails should complete")
             compare(testApiClient.currentServerToken, "mocktoken")
-            // Empty token with same host minus trailing slash should reuse mocktoken
-            var reqId = testApiClient.deletePlaylist("https://127.0.0.1:32400", "", "p_norm_test")
-            tryVerify(function() { return spy.count === 1 }, 5000, "Normalized host should reuse token and succeed")
-            compare(spy.signalArguments[0][0], reqId)
-            compare(spy.signalArguments[0][1], true, "Normalized deletePlaylist should not fail validation: " + spy.signalArguments[0][2])
+
+            // Empty token must NOT silently inherit m_detailsToken from fetchItemDetails
+            var emptyTokReqId = testApiClient.deletePlaylist("https://127.0.0.1:32400", "", "p_norm_test")
+            tryVerify(function() { return spy.count === 1 }, 5000, "Empty-token deletePlaylist should fail validation")
+            compare(spy.signalArguments[0][0], emptyTokReqId)
+            compare(spy.signalArguments[0][1], false, "Empty-token deletePlaylist must not inherit fetchItemDetails token")
+
+            // Explicit token with trailing slash must normalize URL and succeed (no double-slash 404)
+            var reqId = testApiClient.deletePlaylist("https://127.0.0.1:32400/", "mocktoken", "p_norm_test")
+            tryVerify(function() { return spy.count === 2 }, 5000, "Normalized trailing-slash deletePlaylist should succeed")
+            compare(spy.signalArguments[1][0], reqId)
+            compare(spy.signalArguments[1][1], true, "Normalized deletePlaylist should succeed: " + spy.signalArguments[1][2])
         } finally {
             loadSpy.destroy()
             spy.destroy()

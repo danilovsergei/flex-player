@@ -26,7 +26,7 @@ public:
     void setConnectionManager(PlexConnectionManager *cm);
 
     QString currentServerUrl() const;
-    QString currentServerToken() const { return m_token; }
+    QString currentServerToken() const { return m_detailsToken; }
 
     Q_INVOKABLE void putEndpoint(const QString &serverUrl, const QString &token, const QString &endpoint);
     Q_INVOKABLE void postEndpoint(const QString &serverUrl, const QString &token, const QString &endpoint);
@@ -62,7 +62,6 @@ private slots:
 
 private:
     QString resolveUrl(const QString &requestedUrl) const;
-    QString resolveToken(const QString &effectiveUrl, const QString &requestedToken) const;
     void attachReplyHandlers(QNetworkReply *reply);
     void abortActiveReplies();
     void sendSimpleMutation(const QByteArray &verb, const QString &serverUrl, const QString &token, const QString &endpoint, const QString &operationName);
@@ -72,9 +71,8 @@ private:
     void emitPlaylistMutationResult(quint64 requestId, QNetworkReply *reply, const char *actionName, const QString &errorPrefix = QString());
     void sendMetadataPut(const QUrl &url, const QString &effectiveUrl, const QString &effectiveToken, const QString &ratingKey, const char *actionName, bool isMatch);
 
-    QString m_serverUrl;
-    QString m_effectiveServerUrl;
-    QString m_token;
+    QString m_detailsServerUrl;
+    QString m_detailsToken;
     PlexConnectionManager *m_connectionManager = nullptr;
     QList<QPointer<QNetworkReply>> m_activeReplies;
     int m_detailsSeq = 0;

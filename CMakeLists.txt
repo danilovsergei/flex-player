@@ -54,7 +54,7 @@ qt_add_qml_module(flex_mpv
     VERSION 1.0
     OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/flex/mpv
     SOURCES
-        src/MpvItem.h
+        src/MpvItem.cpp src/MpvItem.h
 )
 target_include_directories(flex_mpv PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src ${MPV_INCLUDE_DIRS})
 target_link_libraries(flex_mpv PUBLIC Qt6::Quick Qt6::OpenGL MpvQt::MpvQt ${MPV_LIBRARIES})

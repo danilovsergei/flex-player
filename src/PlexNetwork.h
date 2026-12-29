@@ -12,8 +12,10 @@ QNetworkAccessManager *sharedPlexNetworkManager();
 
 QString normalizeServerUrl(const QString &url);
 
+QString plexClientIdentifier();
+
 QNetworkRequest buildPlexRequest(const QUrl &url,
-                                 const QString &token,
+                                 const QString &token = QString(),
                                  bool isFormPost = false);
 
 QString formatReplyError(const QNetworkReply *reply);

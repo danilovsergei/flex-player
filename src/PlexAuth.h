@@ -6,7 +6,6 @@
 #include <QTimer>
 #include <QVariantList>
 #include <QtQml/qqml.h>
-#include <QUuid>
 
 class PlexAuth : public QObject {
     Q_OBJECT
