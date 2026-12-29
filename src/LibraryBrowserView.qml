@@ -354,6 +354,7 @@ Item {
 
             Flow {
                 id: advancedFilterRow
+                objectName: "advancedFilterRow"
                 width: parent.width
                 property bool hasValidAdvancedFilter: false
                 function requestApply() { 

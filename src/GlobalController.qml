@@ -423,6 +423,8 @@ Item {
         m_notificationListener.connectToServer("", "");
         homeLibrariesList = [];
         activeServersList = [];
+        currentLibraryId = "";
+        currentLibraryUniqueId = "";
         currentServerUrl = "";
         currentServerToken = "";
         currentServerName = "";
@@ -434,8 +436,6 @@ Item {
             }
         }
         root.sessionCleared();
-        currentLibraryId = "";
-        currentLibraryUniqueId = "";
         currentSearchId++;
         isSearching = false;
         lastSearchQuery = "";

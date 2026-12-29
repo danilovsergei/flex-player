@@ -300,7 +300,13 @@ private slots:
         QSignalSpy unmatched(&api, &PlexApiClient::itemUnmatched);
 
         api.fetchItemDetails(baseUrl, QStringLiteral("secondary-tok"), QStringLiteral("101"));
+        // Invalid whitespace/slash URLs must return before bumping m_detailsSeq or issuing requests.
+        api.fetchItemDetails(QStringLiteral("   "), QStringLiteral("tok"), QStringLiteral("1"));
+        api.fetchItemDetails(QStringLiteral("///"), QStringLiteral("tok"), QStringLiteral("1"));
+        api.updateTimeline(QStringLiteral("   "), QStringLiteral("tok"), QStringLiteral("1"), QStringLiteral("playing"), 0, 1000);
+        api.updateTimeline(QStringLiteral("///"), QStringLiteral("tok"), QStringLiteral("1"), QStringLiteral("playing"), 0, 1000);
         QTRY_COMPARE_WITH_TIMEOUT(loaded.count(), 1, 5000);
+        QVERIFY(!reqFailed.wait(100));
         QCOMPARE(requestCount, 1);
         QCOMPARE(api.currentServerUrl(), baseUrl);
         QCOMPARE(api.currentServerToken(), QStringLiteral("secondary-tok"));

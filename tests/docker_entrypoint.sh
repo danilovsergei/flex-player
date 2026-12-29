@@ -1,7 +1,7 @@
 #!/bin/bash
 export XDG_RUNTIME_DIR=/tmp/runtime-root
-mkdir -p $XDG_RUNTIME_DIR
-chmod 0700 $XDG_RUNTIME_DIR
+mkdir -p "$XDG_RUNTIME_DIR"
+chmod 0700 "$XDG_RUNTIME_DIR"
 
 export WAYLAND_DISPLAY=wayland-0
 export QT_QPA_PLATFORM=wayland

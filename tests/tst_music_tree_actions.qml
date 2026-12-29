@@ -45,6 +45,16 @@ FlexMainTestCase {
         try {
             mouseClick(trackNode);
             tryVerify(function() { return playlistView.count === 1; }, 5000, "Single click should add to playlist when setting is true");
+
+            musicView.playlistQueue._isLoadingPlaylist = true;
+            playlistModel.clear();
+            musicView.playlistQueue._isLoadingPlaylist = false;
+            tryCompare(playlistView, "count", 0, 2000);
+
+            mouseDoubleClickSequence(trackNode);
+            tryCompare(playlistView, "count", 1, 5000, "Double click should enqueue track once when singleClickToPlaylist is true");
+            wait(150);
+            compare(playlistView.count, 1, "Double click must not enqueue a duplicate track when singleClickToPlaylist is true");
         } finally {
             mainWindow.appSettings.singleClickToPlaylist = false;
             mainWindow.appSettings.enabledLibraries = "{}";

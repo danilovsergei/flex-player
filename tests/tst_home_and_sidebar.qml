@@ -504,6 +504,9 @@ FlexMainTestCase {
             return valInput !== null
         }, 5000)
         valInput.text = "Matrix"
+        var advancedFilterRow = findChild(browserView, "advancedFilterRow")
+        verify(advancedFilterRow !== null, "advancedFilterRow should exist in the DOM")
+        tryCompare(advancedFilterRow, "hasValidAdvancedFilter", true, 2000, "Advanced filter must be valid before asserting Save As visibility")
         
         var saveAsBtn = findChild(recommendView, "saveAsBtn")
         verify(saveAsBtn !== null, "saveAsBtn should exist in the DOM")

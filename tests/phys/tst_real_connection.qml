@@ -407,8 +407,7 @@ TestCase {
         }
         
         if (musicBtn === null) {
-            console.log("SKIP: No Music (artist) library found on the real server to test.")
-            return;
+            skip("No Music (artist) library found on the real server to test.");
         }
         
         // Click to open music browser
@@ -569,7 +568,6 @@ TestCase {
         console.log("Found Shared button, forcing library load: " + sharedButton.mServerUrl)
         app.loadLibraryContent(sharedButton.mId, sharedButton.mTitle, sharedButton.mType, sharedButton.mServerUrl, sharedButton.mUniqueId, sharedButton.mServerToken)
         tryVerify(function() { return findChild(recommendView, "libraryTab") !== null; }, 5000, "libraryTab should exist")
-        var libraryTab = findChild(recommendView, "libraryTab")
         
         // Ensure we are on the Library tab
         app.currentTab = 1
@@ -578,15 +576,28 @@ TestCase {
         verify(browserView !== null, "libraryBrowserView should exist")
         tryCompare(recommendView, "libraryTab", 2, 2000)
         
-        browserView.unwatchedFilterActive = true;
-        browserView.applyFilters()
-        waitForRendering(browserView)
+        var addAdvMouse = null
+        tryVerify(function() {
+            addAdvMouse = findChild(recommendView, "addAdvancedFilterMouse")
+            return addAdvMouse !== null && addAdvMouse.visible
+        }, 5000, "addAdvancedFilterMouse should be visible")
+        waitForRendering(addAdvMouse)
+        mouseClick(addAdvMouse)
+        var valInput = null
+        tryVerify(function() {
+            valInput = findChild(recommendView, "advValueInput")
+            return valInput !== null
+        }, 5000, "advValueInput should appear after clicking Add Filter")
+        valInput.text = "Matrix"
+        var advancedFilterRow = findChild(browserView, "advancedFilterRow")
+        verify(advancedFilterRow !== null, "advancedFilterRow should exist in the DOM")
+        tryCompare(advancedFilterRow, "hasValidAdvancedFilter", true, 2000, "Advanced filter must be valid before asserting Save As visibility")
         
         var saveAsBtn = findChild(browserView, "saveAsBtn")
         verify(saveAsBtn !== null, "saveAsBtn should exist in the DOM")
         
         // Verify that the Save button is explicitly hidden for shared libraries to prevent 403 Forbidden errors
-        verify(!saveAsBtn.visible, "Save As button MUST be hidden for shared libraries, as Plex API blocks creation (403 Forbidden) on unowned libraries!")
+        tryCompare(saveAsBtn, "visible", false, 2000, "Save As button MUST be hidden for shared libraries, as Plex API blocks creation (403 Forbidden) on unowned libraries!")
         
         console.log("Successfully verified that Smart Collection creation is safely disabled for shared libraries.")
     }
@@ -613,9 +624,7 @@ TestCase {
             var cw = findChild(recommendView, "continueWatchingListLib")
             return cw !== null && cw.count > 0 && app.controller.libraryDeckModel.rowCount() > 0
         }, 10000, "Continue Watching should load items")
-        var cwList = findChild(recommendView, "continueWatchingListLib")
         
-        var firstCW = cwList.contentItem.children[0]
         var movieDataCW = app.controller.libraryDeckModel.get(0)
         verify(movieDataCW.viewOffset > 0, "First CW item should have viewOffset > 0")
         
@@ -647,7 +656,6 @@ TestCase {
         tryCompare(app, "currentTab", 1, 2000)
         
         // 2. Play something WITHOUT an offset (from Recently Added)
-        var raList = findChild(recommendView, "recentlyAddedListLib")
         var movieDataRA = null;
         for (var k = 0; k < app.controller.libraryRecentModel.rowCount(); k++) {
             var item = app.controller.libraryRecentModel.get(k);

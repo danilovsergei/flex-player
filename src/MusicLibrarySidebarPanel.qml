@@ -196,7 +196,7 @@ Rectangle {
                             }
 
                             onDoubleClicked: function(mouse) {
-                                if (mouse.button !== Qt.RightButton && !model.isFolder) {
+                                if (mouse.button !== Qt.RightButton && !model.isFolder && !(sidebarRoot.appSettings && sidebarRoot.appSettings.singleClickToPlaylist)) {
                                     sidebarRoot.trackDoubleClicked(snapshotNode());
                                 }
                             }

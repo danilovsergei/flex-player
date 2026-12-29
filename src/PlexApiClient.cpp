@@ -456,8 +456,8 @@ quint64 PlexApiClient::deletePlaylist(const QString &serverUrl, const QString &t
 }
 
 void PlexApiClient::updateTimeline(const QString &serverUrl, const QString &token, const QString &ratingKey, const QString &state, qint64 timeMs, qint64 durationMs) {
-    if (serverUrl.isEmpty() || token.isEmpty() || ratingKey.isEmpty()) return;
-    QString effectiveUrl = resolveUrl(serverUrl);
+    const QString effectiveUrl = normalizeServerUrl(serverUrl);
+    if (effectiveUrl.isEmpty() || token.trimmed().isEmpty() || ratingKey.trimmed().isEmpty()) return;
     QUrl url(effectiveUrl + QStringLiteral("/:/timeline"));
     QUrlQuery query;
     query.addQueryItem(QStringLiteral("ratingKey"), ratingKey);
@@ -473,9 +473,9 @@ void PlexApiClient::updateTimeline(const QString &serverUrl, const QString &toke
 }
 
 void PlexApiClient::fetchItemDetails(const QString &serverUrl, const QString &token, const QString &ratingKey) {
-    if (serverUrl.isEmpty() || token.isEmpty() || ratingKey.isEmpty()) return;
+    const QString effectiveUrl = normalizeServerUrl(serverUrl);
+    if (effectiveUrl.isEmpty() || token.trimmed().isEmpty() || ratingKey.trimmed().isEmpty()) return;
     const int seq = ++m_detailsSeq;
-    const QString effectiveUrl = resolveUrl(serverUrl);
     const QString encodedKey = QString::fromUtf8(QUrl::toPercentEncoding(ratingKey));
     const QUrl url(effectiveUrl + QStringLiteral("/library/metadata/") + encodedKey);
     QNetworkReply *reply = sharedPlexNetworkManager()->get(buildPlexRequest(url, token));
