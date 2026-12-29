@@ -12,6 +12,7 @@ StackLayout {
     required property var playerView
     required property var rootLayout
     required property var posterMutationTracker
+    required property var sseCoordinator
     required property var matchMovieDialog
     required property Component movieDelegate
 
@@ -136,6 +137,7 @@ StackLayout {
     MovieDetailsView {
         id: movieDetailsView
         rootApp: stackRoot.mainWindow
+        posterMutationTracker: stackRoot.posterMutationTracker
         onBackRequested: stackRoot.mainWindow.navigateBack()
         onPlayMediaRequested: function(title, mediaUrl, viewOffset, ratingKey, duration, audioId, subId, streams) {
             stackRoot.playInPlayer(mediaUrl, viewOffset, ratingKey, duration, audioId, subId, streams);
@@ -161,7 +163,7 @@ StackLayout {
         onOpenSeasonRequested: function(ratingKey) {
             var ep = PlexDetailsHelper.resolveDetailsEndpoint(stackRoot.mainWindow);
             if (!ep) return;
-            stackRoot.mainWindow.clearPendingSseDetailsRefresh();
+            if (stackRoot.sseCoordinator) stackRoot.sseCoordinator.clearPendingSseDetailsRefresh();
             seasonDetailsView.seriesData = seriesDetailsView.detailsData;
             stackRoot.controller.apiClient.fetchItemDetails(ep.url, ep.token, ratingKey);
         }
@@ -209,7 +211,7 @@ StackLayout {
     Connections {
         target: stackRoot.controller.apiClient
         function onItemDetailsLoaded(jsonString) {
-            stackRoot.mainWindow.clearPendingSseDetailsRefresh();
+            if (stackRoot.sseCoordinator) stackRoot.sseCoordinator.clearPendingSseDetailsRefresh();
             try {
                 var parsed = JSON.parse(jsonString);
                 var metaList = (parsed && parsed.MediaContainer && Array.isArray(parsed.MediaContainer.Metadata))
@@ -223,7 +225,7 @@ StackLayout {
                 var type = meta.type;
 
                 if (meta.ratingKey) {
-                    stackRoot.mainWindow.clearSupersededSseRefresh();
+                    if (stackRoot.sseCoordinator) stackRoot.sseCoordinator.clearSupersededSseRefresh();
                     stackRoot.posterMutationTracker.clearAwaitingRefreshForKey(stackRoot.mainWindow.resolveDetailsServerUrl(), meta.ratingKey);
                     if (stackRoot.posterMutationTracker.observeDetailsMetadata(stackRoot.mainWindow.resolveDetailsServerUrl(), meta)) {
                         movieDetailsView.mediaRefreshNonce++;
@@ -283,21 +285,21 @@ StackLayout {
         }
 
         function onItemUnmatched(serverUrl, token, ratingKey, success, errorMessage) {
-            stackRoot.mainWindow.handleMetadataMutation(serverUrl, token, ratingKey, success, errorMessage, "unmatch", "");
+            stackRoot.posterMutationTracker.handleMetadataMutation(serverUrl, token, ratingKey, success, errorMessage, "unmatch", "");
         }
 
         function onItemMatched(serverUrl, token, ratingKey, success, errorMessage) {
             var preThumb = stackRoot.posterMutationTracker.consumeMatchPreThumb(serverUrl, ratingKey);
-            stackRoot.mainWindow.handleMetadataMutation(serverUrl, token, ratingKey, success, errorMessage, "match", preThumb);
+            stackRoot.posterMutationTracker.handleMetadataMutation(serverUrl, token, ratingKey, success, errorMessage, "match", preThumb);
         }
 
         function onItemWatchedStateChanged(serverUrl, token, ratingKey, watched, success, errorMessage) {
-            stackRoot.mainWindow.handleWatchedMutation(serverUrl, token, ratingKey, watched, success, errorMessage);
+            stackRoot.posterMutationTracker.handleWatchedMutation(serverUrl, token, ratingKey, watched, success, errorMessage);
         }
 
         function onRequestFailed(op, status, err) {
-            if (op === "fetchItemDetails") {
-                stackRoot.mainWindow.clearPendingSseDetailsRefresh();
+            if (op === "fetchItemDetails" && stackRoot.sseCoordinator) {
+                stackRoot.sseCoordinator.clearPendingSseDetailsRefresh();
             }
         }
     }

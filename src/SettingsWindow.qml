@@ -61,8 +61,8 @@ Rectangle {
     readonly property var _hostConnectionManager: settingsWindow.connectionManager ? settingsWindow.connectionManager : ((_hostController && _hostController.connectionManager) ? _hostController.connectionManager : null)
 
     function _runHostStartup() {
-        if (settingsWindow.rootApp && typeof settingsWindow.rootApp.startupLogic === "function") {
-            settingsWindow.rootApp.startupLogic();
+        if (settingsWindow._hostController && typeof settingsWindow._hostController.startupLogic === "function") {
+            settingsWindow._hostController.startupLogic();
             return true;
         }
         return false;
@@ -572,8 +572,8 @@ Rectangle {
                     appSettings: settingsWindow._hostAppSettings
                     systemIntegration: settingsWindow.systemIntegration
                     onRunHdrCommandRequested: function(command) {
-                        if (settingsWindow.rootApp && typeof settingsWindow.rootApp.runHdrCommand === "function") {
-                            settingsWindow.rootApp.runHdrCommand(command)
+                        if (settingsWindow._hostController && typeof settingsWindow._hostController.runHdrCommand === "function") {
+                            settingsWindow._hostController.runHdrCommand(command)
                         }
                     }
                 }

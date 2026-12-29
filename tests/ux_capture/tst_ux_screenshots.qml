@@ -215,7 +215,7 @@ TestCase {
         app.currentTab = 2
         collectionGrid.forceLayout()
         waitForRendering(collectionGrid)
-        app.setMutationPending("https://127.0.0.1:32400", "u3", "unmatch")
+        app.posterMutationTracker.setMutationPending("https://127.0.0.1:32400", "u3", "unmatch")
         var firstPoster = collectionGrid.itemAtIndex(0)
         verify(firstPoster !== null)
         var firstMenu = findChild(firstPoster, "contextMenu")
@@ -225,7 +225,7 @@ TestCase {
         captureMain("13_poster_context_menu.png")
         firstMenu.close()
         tryVerify(function() { return !firstMenu.opened }, 5000)
-        app.setMutationPending("https://127.0.0.1:32400", "u3", "")
+        app.posterMutationTracker.setMutationPending("https://127.0.0.1:32400", "u3", "")
         collectionView.collectionMoviesModel = origCollectionModel
         samplePostersModel.destroy()
 

@@ -240,7 +240,7 @@ TestCase {
                 serverToken: "expired-token-000"
             }
         });
-        app.startupLogic();
+        app.controller.startupLogic();
 
         compare(app.controller.homeLibrariesList.length, 1);
         compare(app.controller.homeLibrariesList[0].serverToken, "fresh-token-999");

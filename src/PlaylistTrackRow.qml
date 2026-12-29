@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Theme.js" as Theme
+import "PlexDetailsHelper.js" as PlexDetailsHelper
 
 Item {
     id: rowRoot
@@ -88,7 +89,7 @@ Item {
             elide: Text.ElideRight
         }
         Text {
-            text: (rootApp && rowModel && rowModel.duration) ? rootApp.formatTime(rowModel.duration / 1000) : "00:00"
+            text: (rowModel && rowModel.duration) ? PlexDetailsHelper.formatTime(rowModel.duration / 1000) : "00:00"
             color: rowRoot.isRowHighlighted ? Theme.textPrimary : Theme.textSecondary
             Layout.preferredWidth: columnContainer ? columnContainer.width * columnContainer.colTimeWidth : 60
             font.pixelSize: 14

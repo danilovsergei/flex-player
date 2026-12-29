@@ -1,10 +1,12 @@
 import QtQuick
 import "AppTabs.js" as AppTabs
 import "PlexUrlHelper.js" as PlexUrlHelper
+import "PlexDetailsHelper.js" as PlexDetailsHelper
 
 Item {
     id: trackerRoot
     property var hostWindow: null
+    property var sseCoordinator: null
     property var movieDetailsView: null
     property var appController: null
     property var appSettings: null
@@ -71,9 +73,9 @@ Item {
             return;
         }
         trackerRoot.markMutationAwaitingRefresh(serverUrl, ratingKey);
-        if (hw) hw.clearSupersededSseRefresh();
+        if (trackerRoot.sseCoordinator) trackerRoot.sseCoordinator.clearSupersededSseRefresh();
         if (isCurrentItem) {
-            if (hw) hw.clearPendingSseDetailsRefresh();
+            if (trackerRoot.sseCoordinator) trackerRoot.sseCoordinator.clearPendingSseDetailsRefresh();
             if (trackerRoot.appController && trackerRoot.appController.apiClient) {
                 trackerRoot.appController.apiClient.fetchItemDetails(serverUrl, token, ratingKey);
             }
@@ -105,9 +107,9 @@ Item {
             return;
         }
         trackerRoot.markMutationAwaitingRefresh(serverUrl, ratingKey);
-        if (hw) hw.clearSupersededSseRefresh();
+        if (trackerRoot.sseCoordinator) trackerRoot.sseCoordinator.clearSupersededSseRefresh();
         if (isCurrentItem) {
-            if (hw) hw.clearPendingSseDetailsRefresh();
+            if (trackerRoot.sseCoordinator) trackerRoot.sseCoordinator.clearPendingSseDetailsRefresh();
             if (trackerRoot.appController && trackerRoot.appController.apiClient) {
                 trackerRoot.appController.apiClient.fetchItemDetails(serverUrl, token, ratingKey);
             }
@@ -118,11 +120,7 @@ Item {
     }
 
     function isUnmatchedGuid(guid) {
-        return typeof guid === "string" && (
-            guid.indexOf("local://") === 0 ||
-            guid.indexOf("tv.plex.agents.none://") === 0 ||
-            guid.indexOf("com.plexapp.agents.none://") === 0
-        );
+        return PlexDetailsHelper.isUnmatchedGuid(guid);
     }
 
     function resolveActionEndpoint(itemServerUrl, itemServerToken) {

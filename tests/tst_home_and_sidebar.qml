@@ -294,7 +294,7 @@ FlexMainTestCase {
 
     function test_67_multi_library_home_rails() {
         mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:32400", true);
-        mainWindow.startupLogic();
+        mainWindow.controller.startupLogic();
         mainWindow.currentTab = 0;
         
         var homeView = findChild(mainWindow, "homeView");
@@ -357,7 +357,7 @@ FlexMainTestCase {
         var fakeServers = [{name: "omv", enabled: true}, {name: "gentoo", enabled: true}];
         mainWindow.appSettings.serverList = JSON.stringify(fakeServers);
         
-        mainWindow.startupLogic();
+        mainWindow.controller.startupLogic();
         
         var sidebar = findChild(mainWindow, "sidebarView");
         verify(sidebar !== null, "Sidebar should exist");
@@ -392,7 +392,7 @@ FlexMainTestCase {
         };
         mainWindow.appSettings.enabledLibraries = JSON.stringify(fakeEnabled);
         mainWindow.appSettings.serverList = JSON.stringify([{name: "Server 1", enabled: true, connections: [{address: "127.0.0.1", port: 32400, local: true}]}, {name: "Server 2", enabled: true, connections: [{address: "127.0.0.1", port: 32401, local: true}]}]);
-        mainWindow.startupLogic();
+        mainWindow.controller.startupLogic();
 
         var sidebar = findChild(mainWindow, "sidebarView");
         verify(sidebar !== null, "Sidebar should exist");
@@ -439,7 +439,7 @@ FlexMainTestCase {
         mainWindow.appSettings.serverList = JSON.stringify(fakeServers);
         mainWindow.appSettings.enabledLibraries = JSON.stringify(fakeEnabled);
         
-        mainWindow.startupLogic();
+        mainWindow.controller.startupLogic();
         
         // Wait for connection manager to ping 127.0.0.1:9999 (fail) and mock-remote.test:32400 (succeed)
         tryVerify(function() { 
@@ -477,7 +477,7 @@ FlexMainTestCase {
             mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:9999", false)
         mainWindow.appSettings.token = "test_token" // Global token doesn't match shared_token_123
         
-        mainWindow.startupLogic()
+        mainWindow.controller.startupLogic()
         mainWindow.loadLibraryContent("1", "Shared Movies", "movie", "https://127.0.0.1:32400", "Shared_Server_1", "shared_token_123")
         mainWindow.currentTab = 1 // Library Recommend View
         
@@ -533,7 +533,7 @@ FlexMainTestCase {
         mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:32400", true);
         mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:9999", false); // Force offline
         
-        mainWindow.startupLogic();
+        mainWindow.controller.startupLogic();
         
         // 2. Verify Sidebar UI states
         var sidebar = findChild(mainWindow, "sidebarView");

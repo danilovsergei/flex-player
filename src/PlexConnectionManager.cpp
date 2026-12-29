@@ -479,7 +479,11 @@ PlexConnectionManager::~PlexConnectionManager() {
     repliesToAbort.swap(m_activeJsonReplies);
     for (QNetworkReply *reply : repliesToAbort) {
         if (reply) {
-            reply->abort();
+            reply->disconnect(this);
+            if (reply->isRunning()) {
+                reply->abort();
+            }
+            reply->deleteLater();
         }
     }
     if (m_primaryNode) {
@@ -620,7 +624,11 @@ void PlexConnectionManager::clearSession() {
     repliesToAbort.swap(m_activeJsonReplies);
     for (QNetworkReply *reply : repliesToAbort) {
         if (reply) {
-            reply->abort();
+            reply->disconnect(this);
+            if (reply->isRunning()) {
+                reply->abort();
+            }
+            reply->deleteLater();
         }
     }
     {

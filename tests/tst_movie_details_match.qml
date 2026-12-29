@@ -48,7 +48,7 @@ TestCase {
         cm.setIsTestMode(true)
         cm.setMockResponse("https://127.0.0.1:32400", true)
 
-        app.startupLogic()
+        app.controller.startupLogic()
         tryVerify(function() { return app.controller.connectionManager.activeUrl !== ""; }, 5000, "Connection manager should resolve")
     }
 
@@ -372,11 +372,11 @@ TestCase {
         // Concurrent pending pre-thumbs must be keyed per server|ratingKey
         var pollTimer = findChild(app, "unmatchThumbPollTimer")
         verify(pollTimer !== null)
-        app._pendingMatchPreThumbs["https://127.0.0.1:32400|101"] = "/thumb/a"
-        app._pendingMatchPreThumbs["https://127.0.0.1:32400|102"] = "/thumb/b"
+        app.posterMutationTracker._pendingMatchPreThumbs["https://127.0.0.1:32400|101"] = "/thumb/a"
+        app.posterMutationTracker._pendingMatchPreThumbs["https://127.0.0.1:32400|102"] = "/thumb/b"
         app.controller.apiClient.itemMatched("https://127.0.0.1:32400", "mocktoken", "102", true, "")
         compare(pollTimer.baselineThumb, "/thumb/b", "Completing 102 should consume 102's pre-thumb")
-        compare(app._pendingMatchPreThumbs["https://127.0.0.1:32400|101"], "/thumb/a", "101's pre-thumb must remain intact")
+        compare(app.posterMutationTracker._pendingMatchPreThumbs["https://127.0.0.1:32400|101"], "/thumb/a", "101's pre-thumb must remain intact")
         pollTimer.stopPolling()
     }
 }

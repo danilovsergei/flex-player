@@ -36,7 +36,6 @@ FlexMainTestCase {
             rm = rail ? findChild(rail, "delegateRecentModel") : null;
             return rm !== null && rm.rowCount() > 0;
         }, 5000, "Home initial data loaded");
-        wait(200); // Let concurrent startup Home requests settle before toggling mock refresh mode
 
         var spy = Qt.createQmlObject('import QtTest 1.0; SignalSpy { target: mainWindow; signalName: "globalRefreshTriggered" }', mainWindow, "refreshSpy");
         try {

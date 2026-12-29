@@ -84,7 +84,7 @@ TestCase {
         saveBtn.clicked()
         console.log("After save: " + app.appSettings.enabledLibraries)
         
-        app.startupLogic()
+        app.controller.startupLogic()
         tryVerify(function() { return app.appSettings.enabledLibraries !== "{}"; }, 5000, "enabledLibraries should be updated")
         
         console.log("Checking if movies are loaded...")
@@ -231,7 +231,7 @@ TestCase {
         saveBtn.clicked()
         
         console.log("Saved shared library to appSettings")
-        app.startupLogic()
+        app.controller.startupLogic()
         tryVerify(function() { return findChild(app, "homeView") !== null; }, 5000, "homeView should exist")
         
         var mainContent = findChild(app, "homeView")

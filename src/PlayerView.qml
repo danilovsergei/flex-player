@@ -48,8 +48,8 @@ Item {
     signal openLoginSettingsRequested()
 
     function exitPlayer() {
-        if (playerView.hdrWasEnabledByApp && playerView.rootApp && playerView._appSettings) {
-            playerView.rootApp.runHdrCommand(playerView._appSettings.hdrDisableCommand)
+        if (playerView.hdrWasEnabledByApp && playerView._ctrl && playerView._appSettings) {
+            playerView._ctrl.runHdrCommand(playerView._appSettings.hdrDisableCommand)
             playerView.hdrWasEnabledByApp = false
         }
         videoBlackout.visible = true
@@ -252,7 +252,7 @@ Item {
         target: mpvObject
         function onVideoIsHdrChanged() {
             if (mpvObject.videoIsHdr && playerView._appSettings && playerView._appSettings.autoToggleHdr && !playerView.hdrWasEnabledByApp) {
-                if (playerView.rootApp) playerView.rootApp.runHdrCommand(playerView._appSettings.hdrEnableCommand)
+                if (playerView._ctrl) playerView._ctrl.runHdrCommand(playerView._appSettings.hdrEnableCommand)
                 playerView.hdrWasEnabledByApp = true
             }
         }
@@ -572,8 +572,8 @@ Item {
     }
 
     function resetSession() {
-        if (playerView.hdrWasEnabledByApp && playerView.rootApp && playerView._appSettings) {
-            playerView.rootApp.runHdrCommand(playerView._appSettings.hdrDisableCommand)
+        if (playerView.hdrWasEnabledByApp && playerView._ctrl && playerView._appSettings) {
+            playerView._ctrl.runHdrCommand(playerView._appSettings.hdrDisableCommand)
             playerView.hdrWasEnabledByApp = false
         }
         singleClickTimer.stop()

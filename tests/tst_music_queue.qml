@@ -12,7 +12,7 @@ FlexMainTestCase {
         mainWindow.appSettings.enabledLibraries = JSON.stringify(fakeEnabled);
         mainWindow.appSettings.serverList = JSON.stringify([{name: "Server 1", enabled: true, connections: [{address: "127.0.0.1", port: 32400, local: true}]}]);
         mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:32400", true);
-        mainWindow.startupLogic();
+        mainWindow.controller.startupLogic();
 
         var sidebar = findChild(mainWindow, "sidebarView");
         var libraryRepeater = findChild(sidebar, "sidebarLibraryRepeater");

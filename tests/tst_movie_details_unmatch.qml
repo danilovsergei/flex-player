@@ -48,7 +48,7 @@ TestCase {
         cm.setIsTestMode(true)
         cm.setMockResponse("https://127.0.0.1:32400", true)
 
-        app.startupLogic()
+        app.controller.startupLogic()
         tryVerify(function() { return app.controller.connectionManager.activeUrl !== ""; }, 5000, "Connection manager should resolve")
     }
 

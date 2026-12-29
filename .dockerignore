@@ -8,4 +8,12 @@ repo/
 .flatpak-builder/
 assets/*.mp4
 !flatpak/patches/*.patch
+build-dir/
+flex-player.flatpak
+tests/results/
+.aider*
+__pycache__/
+*.pyc
+/*.py
+.TODO.md.kate-swp
 

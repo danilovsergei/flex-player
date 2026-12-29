@@ -207,9 +207,6 @@ FlexMainTestCase {
     }
 
     function test_60_playback_hdr_settings() {
-        var sidebarComponent = Qt.createComponent("qrc:/qt/qml/flex_player_test_module/src/SidebarView.qml");
-        verify(sidebarComponent.status === Component.Ready, "SidebarView should exist");
-        
         var settingsWin = findChild(mainWindow, "settingsWindow");
         verify(settingsWin !== null, "settingsWindow should exist");
         
@@ -219,6 +216,7 @@ FlexMainTestCase {
         
         mouseClick(playbackTab);
         tryVerify(function() { return findChild(settingsWin, "hdrEnableCheckbox") !== null; }, 5000, "HDR enable checkbox should exist");
+        var hdrEnableCheckbox = findChild(settingsWin, "hdrEnableCheckbox");
         
         var hdrEnableCommand = findChild(settingsWin, "hdrEnableCommand");
         verify(hdrEnableCommand !== null, "HDR enable command input should exist");
@@ -231,8 +229,17 @@ FlexMainTestCase {
         
         var testHdrDisableButton = findChild(settingsWin, "testHdrDisableButton");
         verify(testHdrDisableButton !== null, "Test HDR Disable button should exist");
-        
-        settingsWin.visible = false;
+
+        var prevAutoHdr = mainWindow.appSettings.autoToggleHdr;
+        try {
+            var expected = !prevAutoHdr;
+            hdrEnableCheckbox.checked = expected;
+            compare(mainWindow.appSettings.autoToggleHdr, expected, "Toggling hdrEnableCheckbox should update autoToggleHdr");
+        } finally {
+            mainWindow.appSettings.autoToggleHdr = prevAutoHdr;
+            hdrEnableCheckbox.checked = Qt.binding(function() { return mainWindow.appSettings ? mainWindow.appSettings.autoToggleHdr : false; });
+            settingsWin.visible = false;
+        }
     }
 
     function test_67_auto_fetch_servers_on_start() {

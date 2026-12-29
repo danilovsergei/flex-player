@@ -103,7 +103,7 @@ TestCase {
         cm.setMockResponse("https://127.0.0.1:32400", true)
 
         setRefreshMode(false)
-        app.startupLogic()
+        app.controller.startupLogic()
         waitForSseConnected()
     }
 
@@ -247,9 +247,9 @@ TestCase {
         }, 5000, "Movie details should refresh on SSE playing when unguarded")
 
         // Stale navigation guard: overlapping user navigation bumps _sseDetailsGen so in-flight SSE is ignored
-        var genBefore = app._sseDetailsGen
+        var genBefore = app.sseCoordinator._sseDetailsGen
         app.openDetails("101", "https://127.0.0.1:32400", "mocktoken")
-        verify(app._sseDetailsGen > genBefore, "Manual openDetails should invalidate pending SSE details generation")
+        verify(app.sseCoordinator._sseDetailsGen > genBefore, "Manual openDetails should invalidate pending SSE details generation")
         tryVerify(function() {
             return app.currentTab === 3 && movieView.detailsData && movieView.detailsData.ratingKey === "101"
         }, 5000, "Manual navigation to movie 101 should succeed")
@@ -274,9 +274,9 @@ TestCase {
             MediaContainer: { Metadata: [{ ratingKey: "2001", type: "season", title: "Season 1", leafCount: 10, viewedLeafCount: 2 }] }
         })
         app.currentTab = 5
-        var seasonGenBefore = app._sseDetailsGen
-        app.handleRealtimeUpdate("playing")
-        verify(app._sseDetailsGen > seasonGenBefore, "SeasonDetailsView SSE update should start a tracked fetchJson generation")
+        var seasonGenBefore = app.sseCoordinator._sseDetailsGen
+        app.sseCoordinator.handleRealtimeUpdate("playing")
+        verify(app.sseCoordinator._sseDetailsGen > seasonGenBefore, "SeasonDetailsView SSE update should start a tracked fetchJson generation")
         wait(200)
         compare(app.currentTab, 5, "SeasonDetailsView SSE refresh must not yank user off tab 5")
     }

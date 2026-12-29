@@ -44,9 +44,9 @@ If you want the test server to boot up using the exact live database, configurat
    ```bash
    ./start_gentoo_plex_server.sh
    ```
-   *This script runs via `sudo` under the hood to ensure it has read/write access to `/var/lib/plexmediaserver/...`. It automatically binds the native configuration directory, the `$HOME/Movies` directory, and the `$HOME/Series` directory directly to the container.*
+   *This script runs on `PORT=32401` using `$SCRIPT_DIR/config`, `$HOME/Movies`, and `$HOME/Series` (no `sudo`) via `./start.sh`.*
 
 3. **Access the Web UI:**
-   Navigate to `http://<your-host-ip>:32400/web`. It should appear identically to your primary server.
+   Navigate to `http://<your-host-ip>:32401/web`. It should appear identically to your primary server.
 
 **Important Note on Shared Library Testing:** Because cloning the Gentoo config results in the exact same Machine Identifier, Plex's central backend might get confused if you try to run both servers simultaneously on different ports. To test "Shared Libraries" cleanly with a second user account, it is heavily recommended to use **Method 1 (Clean Server)** so that Plex treats it as a distinctly separate piece of hardware.

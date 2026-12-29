@@ -78,7 +78,7 @@ TestCase {
         mouseClick(saveBtn)
         tryCompare(settingsWindow, "visible", false, 5000, "Settings should close after saving libraries")
         
-        app.startupLogic()
+        app.controller.startupLogic()
         
         var mainContent = findChild(app, "homeView")
         verify(mainContent !== null, "homeView should exist")

@@ -110,14 +110,14 @@ TestCase {
         verify(collectionsTimer !== null, "refreshCollectionsTimer should exist")
 
         tracker.startThumbPolling("https://127.0.0.1:32400", "revoked-tok", "100", "unmatch", "/thumb/old")
-        app.setMutationPending("https://127.0.0.1:32400", "100", "unmatch")
+        app.posterMutationTracker.setMutationPending("https://127.0.0.1:32400", "100", "unmatch")
         tracker.recordMatchPreThumb("https://127.0.0.1:32400", "100", "/thumb/old")
         collectionsTimer.start()
         var prevPollGen = pollTimer.pollGeneration
 
         compare(pollTimer.running, true, "Polling timer should be running before clearActiveSession")
         compare(Object.keys(pollTimer.activePolls).length, 1, "activePolls should contain the seeded entry")
-        compare(app.isMutationPending("https://127.0.0.1:32400", "100"), true, "Pending mutation should be set before clearActiveSession")
+        compare(app.posterMutationTracker.isMutationPending("https://127.0.0.1:32400", "100"), true, "Pending mutation should be set before clearActiveSession")
         compare(collectionsTimer.running, true, "refreshCollectionsTimer should be running before clearActiveSession")
 
         app.controller.clearActiveSession(false)
@@ -125,8 +125,8 @@ TestCase {
         compare(pollTimer.running, false, "clearActiveSession must stop unmatchThumbPollTimer")
         compare(Object.keys(pollTimer.activePolls).length, 0, "clearActiveSession must clear activePolls")
         verify(pollTimer.pollGeneration > prevPollGen, "clearActiveSession must bump pollGeneration to ignore in-flight replies")
-        compare(app.isMutationPending("https://127.0.0.1:32400", "100"), false, "clearActiveSession must clear pendingPosterMutations")
-        compare(Object.keys(app._pendingMatchPreThumbs).length, 0, "clearActiveSession must clear _pendingMatchPreThumbs")
+        compare(app.posterMutationTracker.isMutationPending("https://127.0.0.1:32400", "100"), false, "clearActiveSession must clear pendingPosterMutations")
+        compare(Object.keys(app.posterMutationTracker._pendingMatchPreThumbs).length, 0, "clearActiveSession must clear _pendingMatchPreThumbs")
         compare(collectionsTimer.running, false, "clearActiveSession must stop refreshCollectionsTimer")
     }
 

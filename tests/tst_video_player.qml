@@ -190,7 +190,7 @@ FlexMainTestCase {
         verify(mpvObject !== null, "mpvObject should exist");
         
         mpvObject.paused = false;
-        wait(200);
+        tryCompare(mpvObject, "paused", false, 2000, "mpvObject should report unpaused before clearing spy");
         spy.clear(); // Clear any existing signals
         
         // Trigger a pause

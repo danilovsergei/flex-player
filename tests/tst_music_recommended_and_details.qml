@@ -18,7 +18,7 @@ FlexMainTestCase {
         mainWindow.appSettings.minimizeSidebarOnMusic = true;
         mainWindow.sidebarCollapsed = false;
 
-        mainWindow.startupLogic();
+        mainWindow.controller.startupLogic();
 
         var sidebar = findChild(mainWindow, "sidebarView");
         var libraryRepeater = findChild(sidebar, "sidebarLibraryRepeater");
@@ -62,7 +62,7 @@ FlexMainTestCase {
         };
         mainWindow.appSettings.enabledLibraries = JSON.stringify(fakeEnabled);
         mainWindow.appSettings.serverList = JSON.stringify([{name: "Server 1", enabled: true, connections: [{address: "127.0.0.1", port: 32400, local: true}]}]);
-        mainWindow.startupLogic();
+        mainWindow.controller.startupLogic();
 
         var topToolbar = findChild(mainWindow, "topToolbar");
         verify(topToolbar !== null, "Top toolbar should exist");
@@ -93,7 +93,7 @@ FlexMainTestCase {
         };
         mainWindow.appSettings.enabledLibraries = JSON.stringify(fakeEnabled);
         mainWindow.appSettings.serverList = JSON.stringify([{name: "Server 1", enabled: true, connections: [{address: "127.0.0.1", port: 32400, local: true}]}]);
-        mainWindow.startupLogic();
+        mainWindow.controller.startupLogic();
 
         mainWindow.openAlbum("al1", "https://127.0.0.1:32400", "dummy");
         tryVerify(function() { return mainWindow.currentTab === 9; }, 5000, "Should switch to AlbumDetailsView (tab 9)");
@@ -141,7 +141,7 @@ FlexMainTestCase {
         };
         mainWindow.appSettings.enabledLibraries = JSON.stringify(fakeEnabled);
         mainWindow.appSettings.serverList = JSON.stringify([{name: "Server 1", enabled: true, connections: [{address: "127.0.0.1", port: 32400, local: true}]}]);
-        mainWindow.startupLogic();
+        mainWindow.controller.startupLogic();
 
         mainWindow.openAlbum("al1", "https://127.0.0.1:32400", "dummy");
         tryVerify(function() { return mainWindow.currentTab === 9; }, 5000, "Should switch to AlbumDetailsView (tab 9)");
@@ -239,7 +239,7 @@ FlexMainTestCase {
             mainWindow.appSettings.serverList = JSON.stringify([{name: "Server 1", enabled: true, connections: [{address: "127.0.0.1", port: 32400, local: true}]}]);
             mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:32400", true);
 
-            mainWindow.startupLogic();
+            mainWindow.controller.startupLogic();
             mainWindow.height = 1800;
             mainWindow.currentTab = 0;
 
@@ -290,7 +290,7 @@ FlexMainTestCase {
             mainWindow.appSettings.serverList = JSON.stringify([{name: "Server 1", enabled: true, connections: [{address: "127.0.0.1", port: 32400, local: true}]}]);
             mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:32400", true);
 
-            mainWindow.startupLogic();
+            mainWindow.controller.startupLogic();
 
             var sidebar = findChild(mainWindow, "sidebarView");
             var libraryRepeater = findChild(sidebar, "sidebarLibraryRepeater");
@@ -363,7 +363,7 @@ FlexMainTestCase {
             mainWindow.appSettings.serverList = JSON.stringify([{name: "Server 1", enabled: true, connections: [{address: "127.0.0.1", port: 32400, local: true}]}]);
             mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:32400", true);
 
-            mainWindow.startupLogic();
+            mainWindow.controller.startupLogic();
 
             var sidebar = findChild(mainWindow, "sidebarView");
             var libraryRepeater = findChild(sidebar, "sidebarLibraryRepeater");
@@ -438,7 +438,7 @@ FlexMainTestCase {
             mainWindow.appSettings.serverList = JSON.stringify([{name: "Server 1", enabled: true, connections: [{address: "127.0.0.1", port: 32400, local: true}]}]);
             mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:32400", true);
 
-            mainWindow.startupLogic();
+            mainWindow.controller.startupLogic();
 
             var sidebar = findChild(mainWindow, "sidebarView");
             var libraryRepeater = findChild(sidebar, "sidebarLibraryRepeater");

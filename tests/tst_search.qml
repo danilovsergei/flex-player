@@ -16,7 +16,7 @@ FlexMainTestCase {
             {name: "Server 1", enabled: true, accessToken: "mocktoken", connections: [{address: "127.0.0.1", port: 32400, local: true}]},
             {name: "Server 2", enabled: true, accessToken: "server2-token", connections: [{address: "127.0.0.1", port: 32401, local: true}]}
         ]);
-        mainWindow.startupLogic();
+        mainWindow.controller.startupLogic();
 
         var topToolbar = findChild(mainWindow, "topToolbar");
         verify(topToolbar !== null, "Top toolbar should exist");
@@ -86,7 +86,7 @@ FlexMainTestCase {
             {name: "Server 1", enabled: true, accessToken: "mocktoken", connections: [{address: "127.0.0.1", port: 32400, local: true}]},
             {name: "Server 2", enabled: true, accessToken: "server2-token", connections: [{address: "127.0.0.1", port: 32401, local: true}]}
         ]);
-        mainWindow.startupLogic();
+        mainWindow.controller.startupLogic();
 
         var topToolbar = findChild(mainWindow, "topToolbar");
         var searchField = findChild(topToolbar, "searchField");
@@ -134,7 +134,7 @@ FlexMainTestCase {
             {name: "Server 1", enabled: true, accessToken: "mocktoken", connections: [{address: "127.0.0.1", port: 32400, local: true}]},
             {name: "Server 2", enabled: true, accessToken: "server2-token", connections: [{address: "127.0.0.1", port: 32401, local: true}]}
         ]);
-        mainWindow.startupLogic();
+        mainWindow.controller.startupLogic();
 
         var topToolbar = findChild(mainWindow, "topToolbar");
         var searchField = findChild(topToolbar, "searchField");
@@ -188,7 +188,7 @@ FlexMainTestCase {
             {name: "Server 1", enabled: true, accessToken: "mocktoken", connections: [{address: "127.0.0.1", port: 32400, local: true}]},
             {name: "Server 2", enabled: true, accessToken: "server2-token", connections: [{address: "127.0.0.1", port: 32401, local: true}]}
         ]);
-        mainWindow.startupLogic();
+        mainWindow.controller.startupLogic();
 
         var topToolbar = findChild(mainWindow, "topToolbar");
         var searchField = findChild(topToolbar, "searchField");
@@ -212,7 +212,7 @@ FlexMainTestCase {
         };
         mainWindow.appSettings.enabledLibraries = JSON.stringify(fakeEnabled);
         mainWindow.appSettings.serverList = JSON.stringify([{name: "Server 1", enabled: true}]);
-        mainWindow.startupLogic();
+        mainWindow.controller.startupLogic();
 
         var topToolbar = findChild(mainWindow, "topToolbar");
         var searchField = findChild(topToolbar, "searchField");

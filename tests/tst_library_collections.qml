@@ -16,7 +16,7 @@ FlexMainTestCase {
         mainWindow.controller.connectionManager.setMockResponse("https://127.0.0.1:9999", false)
         mainWindow.appSettings.token = "test_token"
 
-        mainWindow.startupLogic()
+        mainWindow.controller.startupLogic()
         mainWindow.loadLibraryContent("1", "Test Movies", "movie", "https://127.0.0.1:32400", "Mock Server_1")
         mainWindow.currentTab = 1
 

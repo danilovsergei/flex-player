@@ -160,9 +160,30 @@ function parseDetailsItem(rawJson) {
             return parsed.MediaContainer.Metadata[0];
         }
     } catch (e) {
+        console.warn("PlexDetailsHelper parseDetailsItem error:", e);
         return null;
     }
     return null;
+}
+
+function formatTime(seconds) {
+    if (isNaN(seconds) || seconds < 0) return "00:00";
+    var m = Math.floor(seconds / 60);
+    var s = Math.floor(seconds % 60);
+    var h = Math.floor(m / 60);
+    m = m % 60;
+    var mStr = (m < 10 ? "0" : "") + m;
+    var sStr = (s < 10 ? "0" : "") + s;
+    if (h > 0) return h + ":" + mStr + ":" + sStr;
+    return mStr + ":" + sStr;
+}
+
+function isUnmatchedGuid(guid) {
+    return typeof guid === "string" && (
+        guid.indexOf("local://") === 0 ||
+        guid.indexOf("tv.plex.agents.none://") === 0 ||
+        guid.indexOf("com.plexapp.agents.none://") === 0
+    );
 }
 
 function popHistoryOrBack(view) {

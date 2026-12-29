@@ -250,14 +250,14 @@ TestCase {
             verify(overlay !== null, "posterMutatingOverlay must exist")
             verify(!overlay.visible, "posterMutatingOverlay must be hidden when idle")
 
-            app.setMutationPending("https://127.0.0.1:32400", "m1", "watched")
+            app.posterMutationTracker.setMutationPending("https://127.0.0.1:32400", "m1", "watched")
             verify(overlay.visible, "posterMutatingOverlay must show during watched mutation")
             compare(m0Watched.text, "Updating...")
             verify(!m0Watched.enabled)
             compare(m0Match.text, "Unmatch")
             verify(!m0Match.enabled)
 
-            app.setMutationPending("https://127.0.0.1:32400", "m1", "unmatch")
+            app.posterMutationTracker.setMutationPending("https://127.0.0.1:32400", "m1", "unmatch")
             verify(overlay.visible, "posterMutatingOverlay must show during unmatch mutation")
             waitForRendering(overlay)
             var spinner = findChild(m0, "posterMutatingSpinner")
@@ -270,14 +270,14 @@ TestCase {
             compare(m0Match.text, "Unmatching...")
             verify(!m0Match.enabled)
 
-            app.setMutationPending("https://127.0.0.1:32400", "m1", "match")
+            app.posterMutationTracker.setMutationPending("https://127.0.0.1:32400", "m1", "match")
             verify(overlay.visible, "posterMutatingOverlay must show during match mutation")
             compare(m0Watched.text, "Mark Watched")
             verify(!m0Watched.enabled)
             compare(m0Match.text, "Matching...")
             verify(!m0Match.enabled)
 
-            app.setMutationPending("https://127.0.0.1:32400", "m1", "")
+            app.posterMutationTracker.setMutationPending("https://127.0.0.1:32400", "m1", "")
             verify(!overlay.visible, "posterMutatingOverlay must hide once mutation clears")
             mouseClick(m0, m0.width / 2, m0.height / 2, Qt.RightButton)
             tryVerify(function() { return m0Menu.opened }, 2000)
@@ -290,10 +290,10 @@ TestCase {
     }
 
     function test_unmatched_guid_prefixes_and_search_results_forwarding() {
-        verify(app.isUnmatchedGuid("local://123"))
-        verify(app.isUnmatchedGuid("tv.plex.agents.none://123"))
-        verify(app.isUnmatchedGuid("com.plexapp.agents.none://123"))
-        verify(!app.isUnmatchedGuid("plex://movie/123"))
+        verify(app.posterMutationTracker.isUnmatchedGuid("local://123"))
+        verify(app.posterMutationTracker.isUnmatchedGuid("tv.plex.agents.none://123"))
+        verify(app.posterMutationTracker.isUnmatchedGuid("com.plexapp.agents.none://123"))
+        verify(!app.posterMutationTracker.isUnmatchedGuid("plex://movie/123"))
 
         var searchView = findChild(app, "searchResultsView")
         var searchGrid = findChild(searchView, "searchResultsGrid")
@@ -439,9 +439,9 @@ TestCase {
         movieDetailsView.isMatching = true
         movieDetailsView.unmatchError = ""
         app.currentTab = 0
-        app.handleWatchedMutation(detailsUrl, "mocktoken", "m1", true, false, "HTTP 500")
-        app.handleMetadataMutation(detailsUrl, "mocktoken", "m1", false, "HTTP 500", "unmatch", "")
-        app.handleMetadataMutation(detailsUrl, "mocktoken", "m1", true, "", "match", "")
+        app.posterMutationTracker.handleWatchedMutation(detailsUrl, "mocktoken", "m1", true, false, "HTTP 500")
+        app.posterMutationTracker.handleMetadataMutation(detailsUrl, "mocktoken", "m1", false, "HTTP 500", "unmatch", "")
+        app.posterMutationTracker.handleMetadataMutation(detailsUrl, "mocktoken", "m1", true, "", "match", "")
         verify(!movieDetailsView.isUpdatingWatched && !movieDetailsView.isUnmatching && !movieDetailsView.isMatching,
                "Off-tab watched/unmatch/match callbacks must clear local MovieDetailsView mutation flags")
         compare(movieDetailsView.unmatchError, "", "Off-tab errors must route to toast instead of inline unmatchError")
@@ -498,7 +498,7 @@ TestCase {
         usesMockServer = true
         resetMockState("/tests/reset_watched", "/tests/watched_state", function(s) { return s.watchedOverrideCount === 0 }, "Initial reset watched")
         resetMockState("/tests/reset_unmatched", "/tests/unmatch_state", function(s) { return s.unmatchedCount === 0 && s.matchedOverrideCount === 0 }, "Initial reset unmatched")
-        app.startupLogic()
+        app.controller.startupLogic()
         tryVerify(function() { return app.controller.connectionManager.activeUrl !== ""; }, 5000, "Connection manager should resolve")
 
         app.loadLibraryContent("1", "Test Movies", "movie", "https://127.0.0.1:32400", "omv_1", "mocktoken", "omv")
@@ -577,7 +577,7 @@ TestCase {
         var pollTimer = findChild(app, "unmatchThumbPollTimer")
         verify(pollTimer !== null)
         pollTimer.pollIntervalMs = 50
-        app.startupLogic()
+        app.controller.startupLogic()
         tryVerify(function() { return app.controller.connectionManager.activeUrl !== ""; }, 5000, "Connection manager should resolve")
 
         app.openCollection("302", "https://127.0.0.1:32400", "mocktoken")
@@ -646,7 +646,7 @@ TestCase {
 
     function test_poster_menu_mutation_failure_shows_error_toast_and_re_enables_item() {
         usesMockServer = true
-        app.startupLogic()
+        app.controller.startupLogic()
         tryVerify(function() { return app.controller.connectionManager.activeUrl !== ""; }, 5000, "Connection manager should resolve")
 
         var failModel = Qt.createQmlObject('import QtQuick; ListModel { ListElement { ratingKey: "998"; type: "movie"; title: "Failing Movie"; guid: "plex://movie/998"; year: 2026; thumbUrl: ""; mediaUrl: ""; viewOffset: 0; duration: 60000; isWatched: false; smart: false; parentTitle: ""; grandparentTitle: ""; parentIndex: 0; index: 0; childCount: 0; leafCount: 0; viewedLeafCount: 0; serverUrl: "https://127.0.0.1:32400"; serverToken: "mocktoken"; content: "" } }', app)
@@ -672,7 +672,7 @@ TestCase {
             tryVerify(function() {
                 return errorToast.visible &&
                        app.actionErrorToastMessage.indexOf("Failed to mark watched") === 0 &&
-                       !app.isMutationPending("https://127.0.0.1:32400", "998")
+                       !app.posterMutationTracker.isMutationPending("https://127.0.0.1:32400", "998")
             }, 5000, "Error toast should show watched failure and pending state clear on HTTP 500")
             verify(!app.hasActivePopupOrOverlay(), "actionErrorToast must not block overlay/scroll checks")
             mouseClick(poster, poster.width / 2, poster.height / 2, Qt.RightButton)
@@ -684,7 +684,7 @@ TestCase {
             tryVerify(function() {
                 return errorToast.visible &&
                        app.actionErrorToastMessage.indexOf("Failed to unmatch") === 0 &&
-                       !app.isMutationPending("https://127.0.0.1:32400", "998")
+                       !app.posterMutationTracker.isMutationPending("https://127.0.0.1:32400", "998")
             }, 5000, "Error toast should update to unmatch failure and pending state clear on HTTP 500")
             mouseClick(poster, poster.width / 2, poster.height / 2, Qt.RightButton)
             tryVerify(function() { return menu.opened }, 2000)
@@ -703,7 +703,7 @@ TestCase {
             tryVerify(function() {
                 return errorToast.visible &&
                        app.actionErrorToastMessage.indexOf("Failed to match") === 0 &&
-                       !app.isMutationPending("https://127.0.0.1:32400", "998")
+                       !app.posterMutationTracker.isMutationPending("https://127.0.0.1:32400", "998")
             }, 5000, "Error toast should update to match failure and pending state clear on HTTP 500")
             mouseClick(poster, poster.width / 2, poster.height / 2, Qt.RightButton)
             tryVerify(function() { return menu.opened }, 2000)

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import "Theme.js" as Theme
+import "PlexDetailsHelper.js" as PlexDetailsHelper
 
 Item {
     property var rootApp: null
@@ -25,11 +26,10 @@ Item {
     readonly property string mThumbUrl: (typeof model !== "undefined" && model !== null && model.thumbUrl !== undefined && model.thumbUrl !== null) ? model.thumbUrl.toString() : ((typeof thumbUrl !== "undefined" && thumbUrl !== null) ? thumbUrl.toString() : "")
     readonly property bool mIsWatchable: root.mRatingKey !== "" && (root.mType === "movie" || root.mType === "episode" || root.mType === "show" || root.mType === "season")
     readonly property bool mIsMovie: root.mRatingKey !== "" && root.mType === "movie"
-    readonly property bool mIsUnmatched: (root.rootApp && typeof root.rootApp.isUnmatchedGuid === "function")
-        ? root.rootApp.isUnmatchedGuid(root.mGuid)
-        : (root.mGuid.indexOf("local://") === 0 || root.mGuid.indexOf("tv.plex.agents.none://") === 0 || root.mGuid.indexOf("com.plexapp.agents.none://") === 0)
-    readonly property string mPendingKind: (root.rootApp && typeof root.rootApp.pendingMutationKind === "function")
-        ? root.rootApp.pendingMutationKind(root.mServerUrl, root.mRatingKey)
+    readonly property var _mutationTracker: (root.rootApp && root.rootApp.posterMutationTracker) ? root.rootApp.posterMutationTracker : null
+    readonly property bool mIsUnmatched: PlexDetailsHelper.isUnmatchedGuid(root.mGuid)
+    readonly property string mPendingKind: root._mutationTracker
+        ? root._mutationTracker.pendingMutationKind(root.mServerUrl, root.mRatingKey)
         : ""
     readonly property bool mIsMutating: root.mPendingKind !== ""
     readonly property string mPrimaryToken: (root.rootApp && root.rootApp.controller && root.rootApp.controller.primaryToken !== undefined) ? root.rootApp.controller.primaryToken : ((root.rootApp && root.rootApp.appSettings) ? root.rootApp.appSettings.token : "")
@@ -416,7 +416,7 @@ Item {
         
         background: Rectangle {
             anchors.fill: parent
-            color: Theme.textOnAccent
+            color: Theme.bgBase
             radius: 4
             border.color: Theme.border
             border.width: 1

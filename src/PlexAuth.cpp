@@ -32,6 +32,32 @@ PlexAuth::PlexAuth(QObject *parent) : QObject(parent), m_isPolling(false) {
     m_apiBaseUrl = normalizeApiBaseUrl(envBase);
 }
 
+PlexAuth::~PlexAuth() {
+    m_pollTimer.stop();
+    QList<QPointer<QNetworkReply>> replies;
+    replies.swap(m_activeReplies);
+    for (const QPointer<QNetworkReply> &reply : replies) {
+        if (reply) {
+            reply->disconnect(this);
+            if (reply->isRunning()) {
+                reply->abort();
+            }
+            reply->deleteLater();
+        }
+    }
+}
+
+void PlexAuth::trackReply(QNetworkReply *reply) {
+    if (!reply) return;
+    m_activeReplies.append(QPointer<QNetworkReply>(reply));
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        m_activeReplies.removeAll(reply);
+    });
+    connect(reply, &QObject::destroyed, this, [this]() {
+        m_activeReplies.removeIf([](const QPointer<QNetworkReply> &p) { return p.isNull(); });
+    });
+}
+
 void PlexAuth::setApiBaseUrl(const QString &url) {
     const QString normalized = normalizeApiBaseUrl(url);
     if (m_apiBaseUrl != normalized) {
@@ -70,6 +96,7 @@ void PlexAuth::requestPin() {
     QNetworkRequest request = buildPlexRequest(url);
 
     QNetworkReply *reply = sharedPlexNetworkManager()->post(request, QByteArray());
+    trackReply(reply);
     reply->setProperty("loginGen", m_loginGen);
     connect(reply, &QNetworkReply::finished, this, &PlexAuth::onPinRequested);
 }
@@ -135,6 +162,7 @@ void PlexAuth::pollPlex() {
     QNetworkRequest request = buildPlexRequest(url);
 
     QNetworkReply *reply = sharedPlexNetworkManager()->get(request);
+    trackReply(reply);
     reply->setProperty("loginGen", m_loginGen);
     connect(reply, &QNetworkReply::finished, this, &PlexAuth::onPollFinished);
 }
@@ -194,6 +222,7 @@ void PlexAuth::fetchServers(const QString &token) {
     request.setRawHeader("X-Plex-Client-Identifier", m_clientId.toUtf8());
 
     QNetworkReply *reply = sharedPlexNetworkManager()->get(request);
+    trackReply(reply);
     reply->setProperty("fetchServersGen", gen);
     m_activeServersReply = reply;
     connect(reply, &QNetworkReply::finished, this, &PlexAuth::onServersFetched);

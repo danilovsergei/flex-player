@@ -2,9 +2,10 @@
 
 - **Repository:** `flex-player` (Qt 6 / QML / C++17 Plex client using libmpv)
 - **Default branch:** `main`
-- **Submodules:** `3rdparty/mpvqt`, `shared-modules`
+- **Submodules:** `3rdparty/mpvqt`
 - **Structure:**
-  - `src/`: C++ backend and QML views (`CMakeLists.txt` compiles both `flex_player_app` and `flex_player_test`)
+  - `CMakeLists.txt`: compiles `flex_player_app`, `flex_player_test`, and `flex_player_cpp_test`
+  - `src/`: C++ backend and QML views
   - `assets/`: Monochrome SVG icons and app icon
   - `tests/`: Headless Weston QtQuickTest UI suite (`tst_*.qml`), `mock_server.py`, and physical-network/hardware tests under `tests/phys/`
   - `flatpak/patches/` and `io.github.danilovsergei.flex-player.json`: Flatpak packaging manifest and patches

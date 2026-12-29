@@ -18,23 +18,13 @@ Item {
     property bool isMatching: false
     property bool isUpdatingWatched: false
     property string unmatchError: ""
-    function isUnmatchedGuid(guid) {
-        if (rootApp && typeof rootApp.isUnmatchedGuid === "function") {
-            return rootApp.isUnmatchedGuid(guid);
-        }
-        return typeof guid === "string" && (
-            guid.indexOf("local://") === 0 ||
-            guid.indexOf("tv.plex.agents.none://") === 0 ||
-            guid.indexOf("com.plexapp.agents.none://") === 0
-        );
-    }
-
+    property var posterMutationTracker: (rootApp && rootApp.posterMutationTracker) ? rootApp.posterMutationTracker : null
     readonly property bool isMovieItem: detailsData !== null && detailsData !== undefined && Boolean(detailsData.ratingKey) && (!detailsData.type || detailsData.type === "movie")
-    readonly property bool isAlreadyUnmatched: detailsData !== null && detailsData !== undefined && isUnmatchedGuid(detailsData.guid)
+    readonly property bool isAlreadyUnmatched: detailsData !== null && detailsData !== undefined && PlexDetailsHelper.isUnmatchedGuid(detailsData.guid)
     readonly property bool isWatched: detailsData !== null && detailsData !== undefined && Number(detailsData.viewCount || 0) > 0
-    readonly property string externalPendingKind: (rootApp && typeof rootApp.pendingMutationKind === "function" && detailsData && detailsData.ratingKey)
-        ? rootApp.pendingMutationKind(
-            (typeof rootApp.resolveDetailsServerUrl === "function") ? rootApp.resolveDetailsServerUrl() : "",
+    readonly property string externalPendingKind: (posterMutationTracker && detailsData && detailsData.ratingKey)
+        ? posterMutationTracker.pendingMutationKind(
+            (rootApp && typeof rootApp.resolveDetailsServerUrl === "function") ? rootApp.resolveDetailsServerUrl() : "",
             detailsData.ratingKey.toString()
         )
         : ""

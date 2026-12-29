@@ -97,6 +97,7 @@ ApplicationWindow {
         connectionManager: connectionManager
         id: controller
         mainWindow: mainWindow
+        sseCoordinator: sseCoordinator
         appSettings: appSettings
         playerView: playerView
         settingsWindow: settingsWindow
@@ -106,7 +107,7 @@ ApplicationWindow {
         onSessionCleared: {
             posterMutationTracker.resetSession();
             refreshCollectionsTimer.stop();
-            clearPendingSseDetailsRefresh();
+            sseCoordinator.clearPendingSseDetailsRefresh();
             currentCollectionId = "";
             currentCollectionServerUrl = "";
             currentCollectionServerToken = "";
@@ -179,25 +180,8 @@ ApplicationWindow {
         matchMovieDialog: matchMovieDialog
     }
 
-    property alias _sseDetailsGen: sseCoordinator._sseDetailsGen
-    property alias _pendingMatchPreThumbs: posterMutationTracker._pendingMatchPreThumbs
-
-    function clearPendingSseDetailsRefresh() { sseCoordinator.clearPendingSseDetailsRefresh(); }
-    function clearSupersededSseRefresh() { sseCoordinator.clearSupersededSseRefresh(); }
-    function handleRealtimeUpdate(reason) { sseCoordinator.handleRealtimeUpdate(reason); }
-
-    function isLoadedDetailsItem(serverUrl, ratingKey) { return posterMutationTracker.isLoadedDetailsItem(serverUrl, ratingKey); }
-    function isCurrentDetailsItem(serverUrl, ratingKey) { return posterMutationTracker.isCurrentDetailsItem(serverUrl, ratingKey); }
-    function isUnmatchedGuid(guid) { return posterMutationTracker.isUnmatchedGuid(guid); }
-    function setMutationPending(serverUrl, ratingKey, kind) { posterMutationTracker.setMutationPending(serverUrl, ratingKey, kind); }
-    function pendingMutationKind(serverUrl, ratingKey) { return posterMutationTracker.pendingMutationKind(serverUrl, ratingKey); }
-    function isMutationPending(serverUrl, ratingKey) { return posterMutationTracker.isMutationPending(serverUrl, ratingKey); }
-    function handleMetadataMutation(serverUrl, token, ratingKey, success, errorMessage, mode, preThumb) {
-        posterMutationTracker.handleMetadataMutation(serverUrl, token, ratingKey, success, errorMessage, mode, preThumb);
-    }
-    function handleWatchedMutation(serverUrl, token, ratingKey, watched, success, errorMessage) {
-        posterMutationTracker.handleWatchedMutation(serverUrl, token, ratingKey, watched, success, errorMessage);
-    }
+    property alias sseCoordinator: sseCoordinator
+    property alias posterMutationTracker: posterMutationTracker
 
     function resolveNavigationEndpoint(itemServerUrl, itemServerToken) {
         var cmUrl = (controller && controller.connectionManager) ? controller.connectionManager.activeUrl : "";
@@ -240,7 +224,6 @@ ApplicationWindow {
         }
     }
 
-    function startupLogic() { controller.startupLogic() }
     function loadLibraryContent(id, title, type, serverUrl, uniqueId, serverToken, serverName) { 
         if (type === "artist" && appSettings && appSettings.minimizeSidebarOnMusic) {
             if (!mainWindow.sidebarCollapsed) {
@@ -250,7 +233,6 @@ ApplicationWindow {
         }
         controller.loadLibraryContent(id, title, type, serverUrl, uniqueId, serverToken, serverName) 
     }
-    function formatTime(seconds) { return controller.formatTime(seconds) }
     
     function openSearchResults() {
         if (mainWindow.currentTab !== AppTabs.Search) {
@@ -282,7 +264,7 @@ ApplicationWindow {
     function fetchDetailsItem(ratingKey, itemServerUrl, itemServerToken) {
         var ep = resolveNavigationEndpoint(itemServerUrl, itemServerToken);
         if (!ep) return;
-        clearPendingSseDetailsRefresh();
+        sseCoordinator.clearPendingSseDetailsRefresh();
         controller.apiClient.fetchItemDetails(ep.url, ep.token, ratingKey);
     }
     function openPlaylist(ratingKey, itemServerUrl, itemServerToken) { fetchDetailsItem(ratingKey, itemServerUrl, itemServerToken); }
@@ -292,7 +274,7 @@ ApplicationWindow {
     function openArtist(ratingKey, itemServerUrl, itemServerToken) {
         var ep = resolveNavigationEndpoint(itemServerUrl, itemServerToken);
         if (itemServerUrl && itemServerUrl !== "" && !ep) return;
-        clearPendingSseDetailsRefresh();
+        sseCoordinator.clearPendingSseDetailsRefresh();
         if (mainWindow.currentTab !== AppTabs.ArtistDetails) {
             contentStack.artistDetailsView.historyStack = [];
         } else {
@@ -308,7 +290,7 @@ ApplicationWindow {
     function openAlbum(ratingKey, itemServerUrl, itemServerToken) {
         var ep = resolveNavigationEndpoint(itemServerUrl, itemServerToken);
         if (itemServerUrl && itemServerUrl !== "" && !ep) return;
-        clearPendingSseDetailsRefresh();
+        sseCoordinator.clearPendingSseDetailsRefresh();
         if (mainWindow.currentTab !== AppTabs.AlbumDetails) {
             contentStack.albumDetailsView.historyStack = [];
         } else {
@@ -320,9 +302,6 @@ ApplicationWindow {
             controller.apiClient.fetchItemDetails(ep.url, ep.token, ratingKey);
         }
     }
-    function setLibraryEnabled(id, enabled, type, title, serverName) { controller.setLibraryEnabled(id, enabled, type, title, serverName) }
-    function runHdrCommand(cmd) { controller.runHdrCommand(cmd) }
-    function closeSettings() { controller.closeSettings() }
 
     Component.onCompleted: {
         controller.startupLogic()
@@ -332,7 +311,7 @@ ApplicationWindow {
         posterScrollController.stop()
         if (playerView.hdrWasEnabledByApp) {
             console.info("Main: App closing while HDR active. Disabling system HDR...")
-            runHdrCommand(appSettings.hdrDisableCommand)
+            controller.runHdrCommand(appSettings.hdrDisableCommand)
         }
     }
 
@@ -455,8 +434,8 @@ ApplicationWindow {
     signal globalRefreshTriggered()
 
     function refreshPage() {
-        clearPendingSseDetailsRefresh();
-        clearSupersededSseRefresh();
+        sseCoordinator.clearPendingSseDetailsRefresh();
+        sseCoordinator.clearSupersededSseRefresh();
         globalRefreshTriggered();
         toastOverlay.showRefreshToast();
         contentStack.refreshCurrentTab(currentTab);
@@ -551,6 +530,7 @@ ApplicationWindow {
         id: posterMutationTracker
         objectName: "posterMutationTracker"
         hostWindow: mainWindow
+        sseCoordinator: sseCoordinator
         movieDetailsView: contentStack.movieDetailsView
         appController: controller
         appSettings: mainWindow.appSettings
@@ -560,7 +540,7 @@ ApplicationWindow {
             matchMovieDialog.openForMovie(serverUrl, token, ratingKey, title, year, initialThumb);
         }
         onPollResolved: function(sUrl, rk, responseText) {
-            if (mainWindow.isCurrentDetailsItem(sUrl, rk)) {
+            if (posterMutationTracker.isCurrentDetailsItem(sUrl, rk)) {
                 contentStack.movieDetailsView.mediaRefreshNonce++;
                 if (contentStack.movieDetailsView.rawJson === responseText) contentStack.movieDetailsView.resetUnmatchState();
                 contentStack.movieDetailsView.rawJson = responseText;
@@ -649,6 +629,7 @@ ApplicationWindow {
                 playerView: playerView
                 rootLayout: rootLayout
                 posterMutationTracker: posterMutationTracker
+                sseCoordinator: sseCoordinator
                 matchMovieDialog: matchMovieDialog
                 movieDelegate: movieDelegate
             }
@@ -680,7 +661,7 @@ ApplicationWindow {
                         : PlexDetailsHelper.resolveDetailsEndpoint(mainWindow);
                     if (ep && ep.url !== "" && ep.token !== "") {
                         controller.apiClient.updateTimeline(ep.url, ep.token, playerView.currentRatingKey, "stopped", finalTimeMs, playerView.currentDuration);
-                        clearPendingSseDetailsRefresh();
+                        sseCoordinator.clearPendingSseDetailsRefresh();
                         controller.apiClient.fetchItemDetails(ep.url, ep.token, playerView.currentRatingKey);
                     }
                     
@@ -702,7 +683,7 @@ ApplicationWindow {
             var sUrl = matchMovieDialog.serverUrl;
             var sTok = matchMovieDialog.serverToken;
             var rk = matchMovieDialog.ratingKey;
-            var isCurrent = mainWindow.isCurrentDetailsItem(sUrl, rk);
+            var isCurrent = posterMutationTracker.isCurrentDetailsItem(sUrl, rk);
             var preThumb = (isCurrent && contentStack.movieDetailsView.detailsData && contentStack.movieDetailsView.detailsData.thumb && contentStack.movieDetailsView.detailsData.thumb !== "")
                 ? contentStack.movieDetailsView.detailsData.thumb.toString()
                 : (matchMovieDialog.initialThumb || "");

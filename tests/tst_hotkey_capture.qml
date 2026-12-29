@@ -24,7 +24,7 @@ Item {
             app.controller.connectionManager.setIsTestMode(true);
             app.controller.connectionManager.setMockResponse("https://127.0.0.1:32400", true);
             app.appSettings.token = "test_token";
-            app.startupLogic();
+            app.controller.startupLogic();
             var sw = findChild(app, "settingsWindow");
             if (sw) sw.closeSettings();
         }

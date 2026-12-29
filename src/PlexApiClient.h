@@ -22,7 +22,7 @@ public:
     explicit PlexApiClient(QObject *parent = nullptr);
     ~PlexApiClient() override;
 
-    PlexConnectionManager *connectionManager() const { return m_connectionManager; }
+    PlexConnectionManager *connectionManager() const { return m_connectionManager.data(); }
     void setConnectionManager(PlexConnectionManager *cm);
 
     QString currentServerUrl() const;
@@ -73,7 +73,7 @@ private:
 
     QString m_detailsServerUrl;
     QString m_detailsToken;
-    PlexConnectionManager *m_connectionManager = nullptr;
+    QPointer<PlexConnectionManager> m_connectionManager;
     QList<QPointer<QNetworkReply>> m_activeReplies;
     int m_detailsSeq = 0;
     int m_sessionGen = 0;

@@ -7,6 +7,7 @@ Item {
     visible: false
 
     property var mainWindow
+    property var sseCoordinator: null
     property var appSettings
     property var playerView
     property var settingsWindow
@@ -67,11 +68,6 @@ Item {
 
     PlexModel {
         connectionManager: root.connectionManager
-        id: m_collectionsModel
-        onRequestFailed: function(op, status, err) { root.handleModelRequestFailed(op, status, err); }
-    }
-    PlexModel {
-        connectionManager: root.connectionManager
         id: m_collectionMoviesModel
         onRequestFailed: function(op, status, err) { root.handleModelRequestFailed(op, status, err); }
     }
@@ -111,7 +107,6 @@ Item {
     }
 
 
-    property alias collectionsModel: m_collectionsModel
     property alias collectionMoviesModel: m_collectionMoviesModel
     property alias allLibrariesModel: m_allLibrariesModel
     property alias apiClient: m_apiClient
@@ -129,8 +124,8 @@ Item {
             if (playerView && playerView.visible) {
                 return;
             }
-            if (mainWindow && typeof mainWindow.handleRealtimeUpdate === "function") {
-                mainWindow.handleRealtimeUpdate(reason);
+            if (sseCoordinator && typeof sseCoordinator.handleRealtimeUpdate === "function") {
+                sseCoordinator.handleRealtimeUpdate(reason);
             }
         }
     }
@@ -453,7 +448,6 @@ Item {
             m_libraryContinueWatchingModel,
             m_libraryCollectionsModel,
             m_libraryAllModel,
-            m_collectionsModel,
             m_collectionMoviesModel,
             m_apiClient
         ];
@@ -635,18 +629,6 @@ Item {
         activeServersList = serverArray;
 
         // Fetching will happen in onResolutionFinished
-    }
-
-    function formatTime(seconds) {
-        if (isNaN(seconds) || seconds < 0) return "00:00";
-        var m = Math.floor(seconds / 60);
-        var s = Math.floor(seconds % 60);
-        var h = Math.floor(m / 60);
-        m = m % 60;
-        var mStr = (m < 10 ? "0" : "") + m;
-        var sStr = (s < 10 ? "0" : "") + s;
-        if (h > 0) return h + ":" + mStr + ":" + sStr;
-        return mStr + ":" + sStr;
     }
 
     Connections {

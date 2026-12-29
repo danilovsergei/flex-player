@@ -41,12 +41,33 @@ enabledLibraries={}
 EOF
 cp ~/.config/flex-player/config.ini /tmp/flex-player-test/config.ini
 
+mkdir -p /app/tests/results
 : > /app/tests/mock_server_requests.log
 python3 /app/tests/mock_server.py 32400 &
 MOCK_SERVER_PID=$!
 python3 /app/tests/mock_server.py 32401 &
 MOCK_SERVER_PID2=$!
-sleep 1
+python3 - "$MOCK_SERVER_PID" "$MOCK_SERVER_PID2" <<'PY' || { kill $MOCK_SERVER_PID $MOCK_SERVER_PID2 $WESTON_PID 2>/dev/null; exit 1; }
+import os, socket, ssl, sys, time
+ctx = ssl.create_default_context()
+ctx.check_hostname = False
+targets = ((32400, int(sys.argv[1])), (32401, int(sys.argv[2])))
+for port, pid in targets:
+    deadline = time.monotonic() + 10.0
+    while True:
+        try:
+            os.kill(pid, 0)
+        except OSError:
+            raise SystemExit(f"Mock server process {pid} for port {port} exited prematurely")
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=0.2) as raw:
+                with ctx.wrap_socket(raw, server_hostname="127.0.0.1"):
+                    break
+        except OSError:
+            if time.monotonic() >= deadline:
+                raise SystemExit(f"Mock server on port {port} did not become ready")
+            time.sleep(0.05)
+PY
 
 export PLEX_API_BASE_URL=""
 

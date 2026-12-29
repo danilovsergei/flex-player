@@ -1,5 +1,6 @@
 #pragma once
 #include <QByteArray>
+#include <QList>
 #include <QObject>
 #include <QNetworkReply>
 #include <QPointer>
@@ -17,6 +18,7 @@ class PlexAuth : public QObject {
 
 public:
     explicit PlexAuth(QObject *parent = nullptr);
+    ~PlexAuth() override;
 
     QString pinCode() const;
     bool isPolling() const;
@@ -61,4 +63,6 @@ private:
     quint64 m_loginGen = 0;
     quint64 m_fetchServersGen = 0;
     QPointer<QNetworkReply> m_activeServersReply;
+    QList<QPointer<QNetworkReply>> m_activeReplies;
+    void trackReply(QNetworkReply *reply);
 };

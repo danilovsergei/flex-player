@@ -101,7 +101,7 @@ TestCase {
             ])
             
             console.log("Calling startupLogic...")
-            mainWindow.startupLogic()
+            mainWindow.controller.startupLogic()
             var sw = findChild(mainWindow, "settingsWindow")
             if (sw) sw.closeSettings()
             

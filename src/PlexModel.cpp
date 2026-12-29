@@ -85,6 +85,9 @@ QVariantMap PlexModel::get(int index) const {
         map["serverToken"] = m.serverToken;
         map["guid"] = m.guid;
         map["year"] = m.year;
+        map["smart"] = m.isSmart;
+        map["content"] = m.content;
+        map["filePath"] = m.filePath;
     }
     return map;
 }

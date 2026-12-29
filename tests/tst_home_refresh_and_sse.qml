@@ -139,7 +139,7 @@ TestCase {
         cm.setMockResponse("https://127.0.0.1:32400", true)
 
         setOnDeckMode("empty", true, 0)
-        app.startupLogic()
+        app.controller.startupLogic()
         tryVerify(function() {
             var homeView = findChild(app, "homeView")
             var cwRail = homeView ? findChild(homeView, "continueWatchingRail_omv") : null

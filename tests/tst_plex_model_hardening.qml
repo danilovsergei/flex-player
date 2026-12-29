@@ -183,16 +183,16 @@ TestCase {
         receivedSpy.target = listener
         spy.target = listener
         try {
-            var genBefore = app._sseDetailsGen
+            var genBefore = app.sseCoordinator._sseDetailsGen
             app.controller.apiClient.postEndpoint(
                 "https://127.0.0.1:32400",
                 "mocktoken",
                 "/tests/push_sse_event?event=timeline&itemID=p1&sectionID=3&state=5"
             )
             tryVerify(function() { return receivedSpy.count >= 1 }, 5000, "SSE notification should arrive before cancelling debounce")
-            app.clearPendingSseDetailsRefresh()
-            app.clearSupersededSseRefresh()
-            compare(app._sseDetailsGen, genBefore + 1, "clearPendingSseDetailsRefresh should bump _sseDetailsGen")
+            app.sseCoordinator.clearPendingSseDetailsRefresh()
+            app.sseCoordinator.clearSupersededSseRefresh()
+            compare(app.sseCoordinator._sseDetailsGen, genBefore + 1, "clearPendingSseDetailsRefresh should bump _sseDetailsGen")
             wait(300)
             compare(spy.count, 0, "clearSupersededSseRefresh must cancel the debounced libraryRefreshNeeded emission")
         } finally {
@@ -205,8 +205,8 @@ TestCase {
         var prevEnabled = app.appSettings.enabledLibraries
         try {
             app.appSettings.enabledLibraries = "{}"
-            app.setLibraryEnabled("1", true, "movie", "Movies", "my_plex_server")
-            app.setLibraryEnabled("lib_1", true, "show", "Shows", "my_plex_server")
+            app.controller.setLibraryEnabled("1", true, "movie", "Movies", "my_plex_server")
+            app.controller.setLibraryEnabled("lib_1", true, "show", "Shows", "my_plex_server")
             var parsed = JSON.parse(app.appSettings.enabledLibraries)
             verify(parsed["my_plex_server_1"] !== undefined, "Composite key should be normalized when raw id + serverName are passed")
             compare(parsed["my_plex_server_1"].id, "1")

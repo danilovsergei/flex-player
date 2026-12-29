@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Effects
 import "Theme.js" as Theme
+import "PlexDetailsHelper.js" as PlexDetailsHelper
 
 RowLayout {
     id: barRoot
@@ -62,7 +63,7 @@ RowLayout {
     }
 
     Text {
-        text: (barRoot.rootApp && barRoot.mpvObject) ? barRoot.rootApp.formatTime(barRoot.mpvObject.position) : "00:00"
+        text: barRoot.mpvObject ? PlexDetailsHelper.formatTime(barRoot.mpvObject.position) : "00:00"
         color: Theme.textPrimary
         font.pixelSize: 14
         font.bold: true
@@ -77,7 +78,7 @@ RowLayout {
     }
 
     Text {
-        text: (barRoot.rootApp && barRoot.mpvObject) ? barRoot.rootApp.formatTime(barRoot.mpvObject.duration) : "00:00"
+        text: barRoot.mpvObject ? PlexDetailsHelper.formatTime(barRoot.mpvObject.duration) : "00:00"
         color: Theme.textPrimary
         font.pixelSize: 14
         font.bold: true

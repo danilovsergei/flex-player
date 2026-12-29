@@ -36,7 +36,7 @@ TestCase {
             cm.setMockResponse("https://127.0.0.1:32400", true)
         }
         
-        app.startupLogic()
+        app.controller.startupLogic()
     }
 
     function test_loading_spinner_visibility_lifecycle() {
