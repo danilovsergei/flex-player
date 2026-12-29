@@ -37,6 +37,12 @@
       "timeout": 120
     },
     {
+      "name": "cpp-unit",
+      "match": "^(src/.*\\.(cpp|h)|tests/cpp/|CMakeLists\\.txt$)",
+      "command": "BUILD_JOBS=\"$(./tests/calc_build_jobs.sh)\" && cmake -B build && cmake --build build --target flex_player_cpp_test -j \"$BUILD_JOBS\" && ctest --test-dir build -R '^flex_player_cpp_test$' --output-on-failure",
+      "timeout": 180
+    },
+    {
       "name": "app-headless",
       "match": "^(src/|tests/|assets/|3rdparty/mpvqt/|CMakeLists\\.txt$|Dockerfile\\.test$|flatpak/patches/)",
       "command": "BUILD_JOBS=\"$(./tests/calc_build_jobs.sh)\" && ([ -f build/CMakeCache.txt ] || cmake -B build) && cmake --build build -j \"$BUILD_JOBS\" && mkdir -p tests/results && docker build -t flex-player-test -f Dockerfile.test . && ./tests/run_headless_suite.sh -j \"$(nproc)\"",

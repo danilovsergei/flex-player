@@ -128,6 +128,7 @@ signals:
 
 private slots:
     void onReplyFinished(QNetworkReply *reply);
+    void onTrackedReplyFinished();
 
 private:
     static QString normalizeServerUrl(const QString &url);
@@ -152,5 +153,6 @@ private:
     int m_detailsSeq = 0;
     int m_sessionGen = 0;
     quint64 m_nextPlaylistMutationId = 0;
+    bool m_hasFlatpakSpawnPermission = true;
 };
 

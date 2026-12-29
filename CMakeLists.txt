@@ -33,6 +33,7 @@ qt_add_qml_module(flex_plex
     VERSION 1.0
     OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/flex/plex
     SOURCES
+        src/PlexJson.cpp src/PlexJson.h
         src/PlexModel.cpp src/PlexModel.h
         src/PlexAuth.cpp src/PlexAuth.h
         src/PlexConnectionManager.cpp src/PlexConnectionManager.h
@@ -79,6 +80,11 @@ qt_add_qml_module(flex_player_test
 target_link_libraries(flex_player_test PRIVATE flex_plex flex_plexplugin flex_mpv flex_mpvplugin Qt6::Quick Qt6::Network Qt6::OpenGL Qt6::DBus Qt6::Test Qt6::QuickTest MpvQt::MpvQt ${MPV_LIBRARIES})
 target_compile_definitions(flex_player_test PRIVATE QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
 add_test(NAME flex_player_test COMMAND flex_player_test)
+
+qt_add_executable(flex_player_cpp_test tests/cpp/tst_plex_cpp.cpp)
+target_link_libraries(flex_player_cpp_test PRIVATE flex_plex Qt6::Test)
+add_test(NAME flex_player_cpp_test COMMAND flex_player_cpp_test)
+set_tests_properties(flex_player_cpp_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;FLEX_PLAYER_TEST_MODE=1")
 
 option(BUILD_PHYS_PROBES "Build physical GPU/VAAPI/Wayland hardware probes in tests/phys" OFF)
 if(BUILD_PHYS_PROBES)

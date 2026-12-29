@@ -1,9 +1,11 @@
 #pragma once
+#include <QByteArray>
 #include <QObject>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QPointer>
 #include <QTimer>
+#include <QVariantList>
 #include <QtQml/qqml.h>
 #include <QUuid>
 
@@ -26,6 +28,8 @@ public:
     Q_INVOKABLE void setPinCode(const QString &code);
     Q_INVOKABLE void setIsPolling(bool polling);
     Q_INVOKABLE void fetchServers(const QString &token);
+
+    static bool parseServersResponse(const QByteArray &rawData, QVariantList *outServers, QString *outError = nullptr);
 
 signals:
     void pinCodeChanged();

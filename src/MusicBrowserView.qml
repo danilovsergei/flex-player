@@ -267,8 +267,9 @@ Item {
             }
             
             var trackObj = metaItems[0];
-            if (!trackObj.Media || trackObj.Media.length === 0 || !trackObj.Media[0].Part || trackObj.Media[0].Part.length === 0) return;
-            var filePath = trackObj.Media[0].Part[0].file;
+            var firstMedia = (trackObj.Media && trackObj.Media.length > 0) ? trackObj.Media[0] : null;
+            var firstPart = (firstMedia && firstMedia.Part && firstMedia.Part.length > 0) ? firstMedia.Part[0] : null;
+            var filePath = firstPart ? firstPart.file : "";
             if (!filePath) return;
             
             var parts = filePath.split("/").filter(function(p) { return p !== ""; });

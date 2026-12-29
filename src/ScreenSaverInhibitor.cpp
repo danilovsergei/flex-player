@@ -1,15 +1,18 @@
 #include "ScreenSaverInhibitor.h"
-#include <QDBusInterface>
-#include <QDBusReply>
+#include <QCoreApplication>
 #include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCall>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
 #include <QDebug>
+#include <QPointer>
 
 ScreenSaverInhibitor::ScreenSaverInhibitor(QObject *parent) : QObject(parent) {}
 
 ScreenSaverInhibitor::~ScreenSaverInhibitor() {
-    if (m_active) {
-        setInhibitionOff();
-    }
+    m_active = false;
+    setInhibitionOff();
 }
 
 bool ScreenSaverInhibitor::isActive() const {
@@ -18,7 +21,7 @@ bool ScreenSaverInhibitor::isActive() const {
 
 void ScreenSaverInhibitor::setActive(bool active) {
     if (m_active == active) return;
-    
+
     m_active = active;
     if (m_active) {
         setInhibitionOn();
@@ -29,28 +32,63 @@ void ScreenSaverInhibitor::setActive(bool active) {
 }
 
 void ScreenSaverInhibitor::setInhibitionOn() {
-    QDBusInterface iface("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver", "org.freedesktop.ScreenSaver", QDBusConnection::sessionBus());
-    if (iface.isValid()) {
-        QDBusReply<uint> reply = iface.call("Inhibit", "Flex Player", "Playing media file");
-        if (reply.isValid()) {
-            m_cookie = reply.value();
-            qDebug() << "ScreenSaver inhibited, cookie:" << m_cookie;
-        } else {
-            qWarning() << "Failed to inhibit ScreenSaver:" << reply.error().message();
-        }
-    } else {
-        qWarning() << "ScreenSaver DBus interface not available";
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) {
+        qWarning() << "ScreenSaver session D-Bus not connected";
+        return;
     }
+
+    const quint64 gen = ++m_requestGen;
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        QStringLiteral("org.freedesktop.ScreenSaver"),
+        QStringLiteral("/org/freedesktop/ScreenSaver"),
+        QStringLiteral("org.freedesktop.ScreenSaver"),
+        QStringLiteral("Inhibit"));
+    msg << QStringLiteral("Flex Player") << QStringLiteral("Playing media file");
+
+    QDBusPendingCall pending = bus.asyncCall(msg);
+    // Parent watcher to the application (not this) so an in-flight Inhibit cookie
+    // is still released cleanly if this object is destroyed before D-Bus replies.
+    auto *watcher = new QDBusPendingCallWatcher(pending, QCoreApplication::instance());
+    QPointer<ScreenSaverInhibitor> self(this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, watcher, [self, gen](QDBusPendingCallWatcher *w) {
+        w->deleteLater();
+        QDBusPendingReply<uint> reply = *w;
+        if (!reply.isValid()) {
+            qWarning() << "Failed to inhibit ScreenSaver:" << reply.error().message();
+            return;
+        }
+        const unsigned int cookie = reply.value();
+        if (!self || !self->m_active || gen != self->m_requestGen) {
+            ScreenSaverInhibitor::sendUnInhibit(cookie);
+            return;
+        }
+        self->m_cookie = cookie;
+        qDebug() << "ScreenSaver inhibited, cookie:" << self->m_cookie;
+    });
 }
 
 void ScreenSaverInhibitor::setInhibitionOff() {
+    ++m_requestGen;
     if (m_cookie == 0) return;
-    
-    QDBusInterface iface("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver", "org.freedesktop.ScreenSaver", QDBusConnection::sessionBus());
-    if (iface.isValid()) {
-        iface.call("UnInhibit", m_cookie);
-        qDebug() << "ScreenSaver uninhibited, cookie:" << m_cookie;
-    }
+
+    const unsigned int cookie = m_cookie;
     m_cookie = 0;
+    sendUnInhibit(cookie);
+}
+
+void ScreenSaverInhibitor::sendUnInhibit(unsigned int cookie) {
+    if (cookie == 0) return;
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) return;
+
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        QStringLiteral("org.freedesktop.ScreenSaver"),
+        QStringLiteral("/org/freedesktop/ScreenSaver"),
+        QStringLiteral("org.freedesktop.ScreenSaver"),
+        QStringLiteral("UnInhibit"));
+    msg << cookie;
+    bus.asyncCall(msg);
+    qDebug() << "ScreenSaver uninhibit requested, cookie:" << cookie;
 }
 

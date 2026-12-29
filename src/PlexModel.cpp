@@ -1,5 +1,6 @@
 #include <QSslError>
 #include "PlexModel.h"
+#include "PlexJson.h"
 #include <QUrlQuery>
 #include <QNetworkRequest>
 #include <QJsonDocument>
@@ -12,11 +13,35 @@
 #include <QDir>
 #include <QStandardPaths>
 #include <QTextStream>
-#include <QtDBus/QDBusInterface>
+#include <QCoreApplication>
 #include <QtDBus/QDBusConnection>
+#include <QtDBus/QDBusMessage>
+#include <QtDBus/QDBusPendingCall>
+#include <QtDBus/QDBusPendingCallWatcher>
+
+namespace {
+enum class FlatpakPermState { Unknown, Pending, Allowed, Denied };
+
+struct FlatpakPermCache {
+    FlatpakPermState state = FlatpakPermState::Unknown;
+    QList<QPointer<PlexModel>> waiters;
+};
+
+FlatpakPermCache &flatpakPermCache() {
+    static FlatpakPermCache cache;
+    return cache;
+}
+}
 
 PlexModel::PlexModel(QObject *parent)
     : QAbstractListModel(parent), m_networkManager(new QNetworkAccessManager(this)) {
+    if (isFlatpak()) {
+        const FlatpakPermState state = flatpakPermCache().state;
+        m_hasFlatpakSpawnPermission = (state == FlatpakPermState::Allowed);
+        if (state == FlatpakPermState::Unknown || state == FlatpakPermState::Pending) {
+            checkPermissions();
+        }
+    }
 }
 
 PlexModel::~PlexModel() {
@@ -73,14 +98,65 @@ QVariantMap PlexModel::get(int index) const {
 
 bool PlexModel::hasFlatpakSpawnPermission() const {
     if (!isFlatpak()) return true;
-    QDBusInterface iface("org.freedesktop.Flatpak", "/org/freedesktop/Flatpak", "org.freedesktop.Flatpak", QDBusConnection::sessionBus());
-    bool valid = iface.isValid();
-    qDebug() << "[PermissionCheck] org.freedesktop.Flatpak valid:" << valid;
-    return valid;
+    return m_hasFlatpakSpawnPermission;
 }
 
 void PlexModel::checkPermissions() {
-    emit permissionStatusChanged();
+    if (!isFlatpak()) {
+        if (!m_hasFlatpakSpawnPermission) {
+            m_hasFlatpakSpawnPermission = true;
+            emit permissionStatusChanged();
+        }
+        return;
+    }
+
+    auto &cache = flatpakPermCache();
+    if (cache.state == FlatpakPermState::Allowed || cache.state == FlatpakPermState::Denied) {
+        const bool allowed = (cache.state == FlatpakPermState::Allowed);
+        if (m_hasFlatpakSpawnPermission != allowed) {
+            m_hasFlatpakSpawnPermission = allowed;
+            emit permissionStatusChanged();
+        }
+        return;
+    }
+
+    if (!cache.waiters.contains(this)) {
+        cache.waiters.append(QPointer<PlexModel>(this));
+    }
+    if (cache.state == FlatpakPermState::Pending) return;
+
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) return;
+
+    // Flatpak talk permissions are process-wide; probe once and notify all waiting models.
+    cache.state = FlatpakPermState::Pending;
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        QStringLiteral("org.freedesktop.Flatpak"),
+        QStringLiteral("/org/freedesktop/Flatpak"),
+        QStringLiteral("org.freedesktop.DBus.Introspectable"),
+        QStringLiteral("Introspect"));
+    QDBusPendingCall pending = bus.asyncCall(msg);
+    auto *watcher = new QDBusPendingCallWatcher(pending, QCoreApplication::instance());
+    connect(watcher, &QDBusPendingCallWatcher::finished, watcher, [](QDBusPendingCallWatcher *w) {
+        w->deleteLater();
+        const bool allowed = !w->isError();
+        if (allowed) {
+            qDebug() << "[PermissionCheck] org.freedesktop.Flatpak allowed: true";
+        } else {
+            qDebug() << "[PermissionCheck] org.freedesktop.Flatpak allowed: false"
+                     << w->error().name() << w->error().message();
+        }
+        auto &c = flatpakPermCache();
+        c.state = allowed ? FlatpakPermState::Allowed : FlatpakPermState::Denied;
+        const auto waiters = std::move(c.waiters);
+        c.waiters.clear();
+        for (const QPointer<PlexModel> &model : waiters) {
+            if (model && model->m_hasFlatpakSpawnPermission != allowed) {
+                model->m_hasFlatpakSpawnPermission = allowed;
+                emit model->permissionStatusChanged();
+            }
+        }
+    });
 }
 
 int PlexModel::rowCount(const QModelIndex &parent) const {
@@ -157,12 +233,16 @@ QNetworkRequest PlexModel::buildPlexRequest(const QUrl &url, const QString &toke
     return request;
 }
 
+void PlexModel::onTrackedReplyFinished() {
+    auto *reply = qobject_cast<QNetworkReply *>(sender());
+    if (reply) {
+        m_activeReplies.removeAll(reply);
+    }
+}
+
 void PlexModel::attachReplyHandlers(QNetworkReply *reply) {
-    QPointer<QNetworkReply> guarded(reply);
-    m_activeReplies.append(guarded);
-    connect(reply, &QNetworkReply::finished, this, [this, guarded]() {
-        m_activeReplies.removeAll(guarded);
-    });
+    m_activeReplies.append(QPointer<QNetworkReply>(reply));
+    connect(reply, &QNetworkReply::finished, this, &PlexModel::onTrackedReplyFinished);
     connect(reply, &QObject::destroyed, this, [this]() {
         m_activeReplies.removeIf([](const QPointer<QNetworkReply> &p) { return p.isNull(); });
     });
@@ -185,22 +265,6 @@ QString formatReplyError(const QNetworkReply *reply) {
     return (httpStatus > 0)
         ? QStringLiteral("HTTP %1: %2").arg(httpStatus).arg(reply->errorString())
         : reply->errorString();
-}
-
-QJsonDocument parsePlexJson(const QByteArray &rawData, QJsonParseError *parseError, const QString &logPath = QString()) {
-    QJsonParseError localError;
-    QJsonDocument doc = QJsonDocument::fromJson(rawData, &localError);
-    if (localError.error == QJsonParseError::IllegalUTF8String) {
-        qWarning() << "[PlexModel] Sanitizing invalid UTF-8 bytes in JSON response for"
-                   << (logPath.isEmpty() ? QStringLiteral("(unknown)") : logPath)
-                   << "at offset:" << localError.offset;
-        const QByteArray sanitized = QString::fromUtf8(rawData).toUtf8();
-        doc = QJsonDocument::fromJson(sanitized, &localError);
-    }
-    if (parseError) {
-        *parseError = localError;
-    }
-    return doc;
 }
 }
 

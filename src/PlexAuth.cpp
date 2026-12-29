@@ -1,4 +1,5 @@
 #include "PlexAuth.h"
+#include "PlexJson.h"
 #include <QNetworkRequest>
 #include <QUrlQuery>
 #include <QJsonDocument>
@@ -10,6 +11,7 @@
 #include <QStandardPaths>
 #include <QDebug>
 #include <cmath>
+#include <utility>
 
 PlexAuth::PlexAuth(QObject *parent) : QObject(parent), m_isPolling(false) {
     const QString envVal = qEnvironmentVariable("FLEX_PLAYER_TEST_MODE");
@@ -83,7 +85,12 @@ void PlexAuth::onPinRequested() {
         return;
     }
 
-    QJsonDocument doc = QJsonDocument::fromJson(reply->readAll());
+    QJsonParseError parseError;
+    QJsonDocument doc = parsePlexJson(reply->readAll(), &parseError, QStringLiteral("/api/v2/pins"));
+    if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
+        emit authError(QStringLiteral("Invalid PIN response from Plex."));
+        return;
+    }
     QJsonObject obj = doc.object();
     constexpr double kMaxSafeJsonInt = 9007199254740991.0;
     const QJsonValue idVal = obj["id"];
@@ -143,7 +150,12 @@ void PlexAuth::onPollFinished() {
         return;
     }
 
-    QJsonDocument doc = QJsonDocument::fromJson(reply->readAll());
+    QJsonParseError parseError;
+    QJsonDocument doc = parsePlexJson(reply->readAll(), &parseError, QStringLiteral("/api/v2/pins/poll"));
+    if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
+        qWarning() << "[PlexAuth] Ignoring malformed PIN poll response:" << parseError.errorString();
+        return;
+    }
     QJsonObject obj = doc.object();
 
     if (obj.contains("authToken") && !obj["authToken"].isNull() && !obj["authToken"].toString().isEmpty()) {
@@ -213,11 +225,24 @@ void PlexAuth::onServersFetched() {
         return;
     }
 
-    QJsonParseError parseError;
-    QJsonDocument doc = QJsonDocument::fromJson(reply->readAll(), &parseError);
-    if (parseError.error != QJsonParseError::NoError || !doc.isArray()) {
-        emit serversFetchError(QStringLiteral("Failed to fetch servers: Invalid response from Plex."));
+    QVariantList servers;
+    QString parseErr;
+    if (!parseServersResponse(reply->readAll(), &servers, &parseErr)) {
+        emit serversFetchError(parseErr);
         return;
+    }
+
+    emit serversReceived(servers);
+}
+
+bool PlexAuth::parseServersResponse(const QByteArray &rawData, QVariantList *outServers, QString *outError) {
+    QJsonParseError parseError;
+    QJsonDocument doc = parsePlexJson(rawData, &parseError, QStringLiteral("/api/v2/resources"));
+    if (parseError.error != QJsonParseError::NoError || !doc.isArray()) {
+        if (outError) {
+            *outError = QStringLiteral("Failed to fetch servers: Invalid response from Plex.");
+        }
+        return false;
     }
     QJsonArray array = doc.array();
     QVariantList servers;
@@ -252,7 +277,10 @@ void PlexAuth::onServersFetched() {
         }
     }
 
-    emit serversReceived(servers);
+    if (outServers) {
+        *outServers = std::move(servers);
+    }
+    return true;
 }
 
 void PlexAuth::cancelLogin() {
